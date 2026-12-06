@@ -8,10 +8,9 @@
   Every claim carries a verification label: [verified], [verified by running], or [reported].
 -->
 
-- **Milestone:** M<n> — <name>
-- **Versions:** `6.0.0-alpha.<n>.<first>` → `6.0.0-alpha.<n>.<last>`
+- **Release:** `<vX.Y.Z-beta.N>` (builds from `<last release>` to `git describe` at the end)
 - **Specs delivered:** <specs/NNNN-…, …>
-- **Branch:** `<type>/m<n>-<slug>`
+- **Branch:** `<last release>/toward-<this release>`
 
 ## Summary
 

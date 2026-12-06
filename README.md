@@ -5,7 +5,7 @@
 ### Turning cosmic-ray detectors across Latin America into one open, living observatory.
 
 <img src="https://img.shields.io/badge/status-v6%20rebuild-5BD6A0" alt="Status: v6 rebuild">
-<img src="https://img.shields.io/badge/version-6.0.0--alpha.2-4CC9F0" alt="Version">
+<img src="https://img.shields.io/github/v/tag/alexanderkholodov1/muonhub?include_prereleases&sort=semver&label=release&color=4CC9F0" alt="Latest release">
 <img src="https://img.shields.io/badge/license-MIT-3FB950" alt="License: MIT">
 <img src="https://img.shields.io/badge/data-CC--BY%204.0-3FB950" alt="Data: CC-BY 4.0">
 
@@ -23,8 +23,8 @@ places, and external references such as neutron monitors and space-weather data.
 >   **[munhub-lab.web.app](https://munhub-lab.web.app)** from the
 >   [`v5-production`](https://github.com/alexanderkholodov1/MuonHub/tree/v5-production) branch.
 >   It is frozen while a detector records with it.
-> - **`main` is the v6 rebuild.** v6 will be published at **muonhub.web.app** when its milestones are
->   complete. Nothing on `main` deploys automatically.
+> - **`main` is the v6 rebuild,** released as betas (`v6.0.0-beta.N`) on a temporary link while v5
+>   stays in production; v6 replaces v5 at `v6.0.0`. Nothing on `main` deploys automatically.
 
 ---
 

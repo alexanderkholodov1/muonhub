@@ -7,8 +7,7 @@
 -->
 
 - **Goal:** <one paragraph: what "done" means for this milestone>
-- **Pull request:** #<n> of 8 · **Branch:** `<type>/m<n>-<slug>` · **Versions:**
-  `6.0.0-alpha.<n>.x`
+- **Release:** `<vX.Y.Z-beta.N>` · **Branch:** `<last release>/toward-<this release>`
 - **Depends on:** <merged milestones, decisions, things the maintainer must do first>
 
 ## Steps

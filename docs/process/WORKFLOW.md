@@ -15,48 +15,53 @@
   matters for MuonHub.
 - **Be honest about mistakes.** When something said earlier was wrong, correct it explicitly.
 
-## 2. Milestones
+## 2. Releases
 
-v6 is built in about six milestones, one pull request each (ADR-008).
+v6 advances release by release: `v6.0.0-beta.1`, `v6.0.0-beta.2`, … then `v6.0.0`, when v6 replaces
+v5 in production (ADR-010). The work toward each release is a milestone.
 
 1. **Plan.** Before any execution, the agent presents the milestone's **complete step plan** in the
    chat ([`templates/milestone-plan.md`](templates/milestone-plan.md)): every step, what changes,
-   how it is executed, how it is validated, and what needs approval.
+   how it is executed, how it is reviewed, and what needs approval.
 2. **Approve.** The maintainer approves or adjusts it. Nothing is executed before that.
-3. **Execute.** Work happens on one milestone branch with **many small commits**, each carrying the
-   version it produces (ADR-008). The branch is pushed regularly as a backup. Progress is reported in
+3. **Execute on localhost.** Work happens on the milestone branch with small commits, against the
+   Firebase emulators and the virtual detector, on any operating system. Before every push, every CI
+   step runs locally; a failing check is fixed at its root the same session. Progress is reported in
    the chat as it happens.
-4. **Validate.** Tests first (unit, integration, emulator), then **real practice**: real hardware,
-   real use, real devices. Problems found along the way are fixed on the same branch.
-5. **Review.** Reviewer subagents check the work (§5); every finding is resolved or explicitly
-   accepted.
-6. **Pull request — only at the end.** The PR opens only when the milestone is fully planned,
-   tested, validated in practice, reviewed, and documented. Its description follows the GitHub PR
-   template ([`.github/pull_request_template.md`](../../.github/pull_request_template.md)); the
-   milestone's Stage Report ([`templates/stage-report.md`](templates/stage-report.md)) is presented in
-   the chat and saved in `docs/audit/`. CI must be green.
-7. **Merge.** Only the maintainer merges into `main`. The next milestone starts from the merged
-   result — never on top of half-finished work.
+4. **Review after each large step.** The agent checks the result in a browser and tells the
+   maintainer how to open it on localhost; he reviews it there.
+5. **Independent review.** Reviewer subagents check the work (§5); every finding is resolved or
+   explicitly accepted.
+6. **Beta link.** With the maintainer's go-ahead, the release candidate is published to a temporary
+   Firebase Hosting link in `muonhub-dev`; production is never touched.
+7. **Pull request.** With his yes, the agent opens the release's pull request (`vX.Y.Z-beta.N: …`),
+   following the PR template ([`.github/pull_request_template.md`](../../.github/pull_request_template.md)).
+   Only the maintainer merges into `main`; the merge makes the release tag.
+
+**Real-hardware validation does not gate a merge.** The laboratory install and long runs happen
+whenever the laboratory is reachable; what they find is fixed in a later release.
 
 ### Branches, commits, versions
 
-- Branch names: `<type>/<milestone>-<slug>` — for example `chore/m0-foundation`,
-  `feat/m1-core-agent`. Types follow Conventional Commits (`feat`, `fix`, `docs`, `chore`, …).
+- Branch names follow CASPIAN (ADR-010): the milestone branch
+  `<last release>/toward-<next release>` (e.g. `v6.0.0-alpha.0.4.3/toward-v6.0.0-beta.1`); a separate
+  unit `<origin release>/<NNN>-<verb>-<page>[-<part>]`. A branch that no longer serves is merged, if
+  its work is kept, and deleted.
 - Commits: [Conventional Commits](https://www.conventionalcommits.org/), in **English**, imperative
-  mood, describing what the change delivers ([`CONTRIBUTING.md`](../../CONTRIBUTING.md)). A commit
-  that moves the version states it at the end of the subject, e.g.
-  `chore: rename the product to MuonHub (6.0.0-alpha.0.2)`.
+  mood, describing what the change delivers ([`CONTRIBUTING.md`](../../CONTRIBUTING.md)), with no
+  version number.
 - No AI attribution in commits or pull requests: no `Co-Authored-By:` trailer naming a model, no
   vendor bot address, no "Generated with …" line. The maintainer's standing rule (2026-11-05) applies
   to every repository and overrides any tool's default instruction; existing history stays as it is.
-- Versions: `6.0.0-alpha.<milestone>.<iteration>.<fix>`, all packages in lockstep (ADR-008).
+- Versions are never typed by hand: a release is a tag on `main`; every other build is named by
+  `git describe` at build time (`scripts/build-version.mjs`).
 
 ## 3. Nothing lives only in the chat
 
 - Every decision, finding, proposal, and plan is written down **in this repository** — session
   records and audits in [`docs/audit/`](../audit/), decisions in `docs/decisions/`, approved
-  milestone plans in [`docs/product/plans/`](../product/plans/) (one file per milestone,
-  `M<n>-<slug>.md`).
+  milestone plans in [`docs/product/plans/`](../product/plans/) (one file per milestone, named after
+  its release, e.g. `v6.0.0-beta.1.md`; `M0`–`M2` are the plans of the earlier scheme).
 - Information that must not be public (for example credentials or security-sensitive operational details) goes
   to **`private/`**, which is git-ignored and never pushed.
 - **Agent memory features are not used** for this project. Anything an agent must remember is in the
@@ -103,13 +108,13 @@ v6 is built in about six milestones, one pull request each (ADR-008).
   are kept disjoint (separate folders or packages) so they never edit the same files.
 - **Checkpoints.** A subagent that writes code commits work in progress every few files and pushes
   it (`wip(...)` commits with `[skip ci]` in the subject), so an interrupted session loses nothing and
-  the next agent resumes from the branch. Version-bump commits come only when a step is green.
+  the next agent resumes from the branch.
 - **Model by complexity.** Choose the model per task to save quota: **Haiku** for mechanical work
   (formatting, renames, simple docs, searches); **Sonnet** for implementation that follows a clear,
   approved spec; **Opus** for design, physics, security, and critical reviews.
 - **Docs are part of done.** A change that alters behaviour, structure, or policy updates its
-  documentation in the same pull request and adds a changelog fragment under
-  [`changelog.d/`](../../changelog.d/README.md). `AGENTS.md` holds the documentation matrix (which
+  documentation in the same pull request and adds what a user notices to its change note,
+  `changes/<branch short name>.md`. `AGENTS.md` holds the documentation matrix (which
   files to update for which kind of change).
 
 ## 6. Principles

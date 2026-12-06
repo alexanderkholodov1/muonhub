@@ -13,14 +13,15 @@ analysing data from cosmic-ray detectors (CosmicWatch-class and other devices), 
 multi-university research network across Latin America. It started at the USFQ physics laboratory
 (Quito, Ecuador).
 
-**Current state: v6 rebuild (pre-alpha).** The first v6 attempt (June 2026) is being rebuilt
-milestone by milestone; its code stays in place until each milestone replaces it. Live state:
+**Current state: v6 rebuild, toward the first beta (`v6.0.0-beta.1`).** Work advances release by
+release (ADR-010); production stays on v5 until v6 replaces it at `v6.0.0`. Live state:
 [`docs/STATUS.md`](docs/STATUS.md) · plan: [`docs/product/ROADMAP.md`](docs/product/ROADMAP.md) ·
 decisions: [`docs/decisions/`](docs/decisions/).
 
 **v5 is frozen.** The previous version runs in production from the `v5-production` branch (Firebase
 project `munhub-1`, `munhub-lab.web.app`) with a real detector attached. Never modify that branch,
-that project, or its data. v6 lives entirely in the Firebase project `muonhub`.
+that project, or its data. v6 lives in the Firebase project `muonhub`; published betas go to a
+temporary link in `muonhub-dev`; development runs on localhost against the emulators.
 
 ---
 
@@ -78,13 +79,18 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
 
 ## Guardrails (non-negotiable)
 
-1. **Git and PR policy (ADR-008).** Each milestone lives on one branch named `<type>/m<n>-<slug>`
-   (e.g. `chore/m0-foundation`, `feat/m1-core-agent`). Commit often (Conventional Commits, English,
-   authored by the maintainer's account, with no AI attribution) and push the branch so work is never
-   only local. A milestone has **one PR, opened only when the milestone is
-   planned, tested, validated in real practice, and corrected**. Never commit to `main`, never merge,
-   never force-push a shared branch. Versions: `6.0.0-alpha.<milestone>.<iteration>.<fix>`, lockstep
-   across all packages.
+1. **Versions, branches and pull requests follow CASPIAN (ADR-010).** A release is a tag
+   `vX.Y.Z[-beta.N]` on `main`, made when the maintainer merges; every other build is named by
+   `git describe` at build time, and **no version is typed by hand** into code, packages, documents
+   or commits. The milestone branch says where it starts and where it goes
+   (`v6.0.0-alpha.0.4.3/toward-v6.0.0-beta.1`); separate branches only for a unit he may accept on
+   its own (`<origin release>/<NNN>-<verb>-<page>`). Commit often (Conventional Commits, English,
+   authored by the maintainer's account, with no AI attribution) and push. Before every push, run
+   every CI step locally; never push past a red check. A release is done when CI is green, it is
+   independently reviewed, and the maintainer has reviewed it on localhost or the beta link;
+   **real-hardware validation does not gate a merge**. Ask before opening a pull request. Never
+   commit to `main`, never merge, never force-push a pushed branch; delete branches that no longer
+   serve once their work is merged.
 2. **No code without a spec.** Implementation follows a spec in `specs/NNNN-*/` (new specs start at
    0083; template: [`docs/process/templates/spec.md`](docs/process/templates/spec.md)), approved as
    part of the milestone plan. Approved milestone plans live in
@@ -124,7 +130,7 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
 
    | If your change touches… | Update in the same PR |
    |---|---|
-   | User-visible behavior | the relevant `docs/` page · `docs/user-manual/` · spec status · changelog fragment |
+   | User-visible behavior | the relevant `docs/` page · `docs/user-manual/` · spec status · change note |
    | Architecture, packages, stack | `docs/architecture/` · README structure/stack · `CLAUDE.md` commands |
    | Data contracts or schema | the data-model document of the current milestone · migration notes |
    | Physics or scientific wording | `docs/science/THEORETICAL-FOUNDATION.md` (physicist-persona review) |
@@ -132,7 +138,7 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
    | Process or agent policy | `AGENTS.md`, `CLAUDE.md`, `docs/process/` — they must never drift |
    | Decisions | a new or amended ADR in `docs/decisions/` |
    | Milestone state | `docs/STATUS.md` |
-   | Anything | a `changelog.d/<slug>.<category>.md` fragment |
+   | Anything a user notices | a line in `changes/<branch short name>.md` |
 
 10. **Commit and PR style.** State what the change delivers, for a reader of the history; never narrate
     the process or frame a change as a reaction to review. **Commits and pull requests never carry

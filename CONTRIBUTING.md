@@ -5,23 +5,28 @@ proposed, written, described, versioned, and documented. It applies to **every c
 human or automated agent** — and complements [`AGENTS.md`](AGENTS.md).
 
 ## Workflow at a glance
-1. Work is organised in milestones ([`docs/product/ROADMAP.md`](docs/product/ROADMAP.md)). Each
-   milestone's step plan is approved by the maintainer before execution
+1. Work is organised in releases ([`docs/product/ROADMAP.md`](docs/product/ROADMAP.md)). The step
+   plan toward each release is approved by the maintainer before execution
    ([`docs/process/WORKFLOW.md`](docs/process/WORKFLOW.md)).
 2. Implementation follows a spec in [`specs/`](specs/) (new specs start at 0083).
 3. Work on a branch, commit often, push the branch, and keep documentation in sync.
-4. Open **one pull request per milestone**, only when the milestone is planned, tested, validated in
-   real practice, and corrected. CI must pass; the maintainer merges into the protected `main`.
+4. Ask the maintainer before opening a pull request. A release's pull request opens when CI is
+   green, the work is independently reviewed, and the maintainer has reviewed it on localhost or the
+   beta link. Real-hardware validation does not gate it (ADR-010). The maintainer merges into the
+   protected `main`, and the merge makes the release tag.
 
 ## Branches
-One branch per milestone, named `<type>/m<n>-<slug>` (e.g. `chore/m0-foundation`,
-`feat/m1-core-agent`), with many commits (ADR-008).
+The milestone branch says where it starts and where it goes: `v6.0.0-alpha.0.4.3/toward-v6.0.0-beta.1`.
+A separate branch only for a unit the maintainer may accept or reject on its own, a helper working
+in parallel, or a production fix: `<origin release>/<NNN>-<verb>-<page>[-<part>]`, with `verb` one
+of `add`, `redo`, `rework`, `polish`, `fix`, `cut` (ADR-010). A branch that no longer serves is
+merged into the milestone, if its work is kept, and deleted.
 
 ## Commit messages
 - [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`
   (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, …), in **English**, imperative mood.
 - The body explains **what** changed and **why it matters**, in product/engineering terms.
-- Commits that mark a version step carry it in the subject, e.g. `(6.0.0-alpha.1.4)`.
+- Commits never carry a version number; the build computes its version from the git tags.
 
 ## Pull request descriptions — the standard
 
@@ -31,8 +36,8 @@ and the public. Write them as a professional record of **what the change deliver
 **Do**
 - State the change and the value it adds, neutrally and concretely.
 - Describe it from the product's / codebase's point of view (features, structure, behavior).
-- Fill in the PR template (`.github/pull_request_template.md`): milestone, approved plan, validation
-  evidence, guardrails, known limitations.
+- Fill in the PR template (`.github/pull_request_template.md`): release, approved plan, review and
+  validation evidence, guardrails, known limitations.
 
 **Don't**
 - Narrate the authoring process, the options weighed, or the reasoning that led here — that belongs
@@ -60,24 +65,26 @@ A change is not done until its documentation is updated **in the same PR**:
 - Touch a feature, the stack, the architecture, or the roadmap → update the README and the relevant
   `docs/` page (`product/`, `architecture/`, `science/`, `operations/`, `user-manual/`, `design/`)
   and the spec. The full matrix is in [`AGENTS.md`](AGENTS.md) (guardrail 9).
-- **Always** add a changelog entry (see below).
+- Add a change note for anything a user notices (see below).
 - Update [`docs/STATUS.md`](docs/STATUS.md) when a milestone or spec changes state.
 
-## Changelog
-We follow [Keep a Changelog](https://keepachangelog.com/). To keep parallel PRs from colliding on a
-single file, **each PR adds a small fragment** under [`changelog.d/`](changelog.d/) instead of
-editing `CHANGELOG.md` directly. Fragments are compiled into `CHANGELOG.md` at release time. See
-[`changelog.d/README.md`](changelog.d/README.md) for the format.
+## Change notes and the changelog
+Each branch writes its change note as its own file, [`changes/<branch short name>.md`](changes/):
+what a user gets, in one or two sentences per change, never sensitive detail (a vulnerability, a
+person's data, what is there "for now"). At release the notes become the `CHANGELOG.md` section of
+the number the maintainer chose ([Keep a Changelog](https://keepachangelog.com/) format) and are
+removed.
 
 ## Versioning
-[Semantic Versioning](https://semver.org/) with pre-release identifiers (ADR-008):
+CASPIAN versioning (ADR-010), on [Semantic Versioning](https://semver.org/):
 
-- During the rebuild: **`6.0.0-alpha.<milestone>.<iteration>.<fix>`** (e.g. `6.0.0-alpha.1.4.2`),
-  lockstep across every package. Then `6.0.0-beta.N` → `6.0.0-rc.N` → **`6.0.0`**, the launch of
-  MuonHub 6.
-- After launch: **`6.0.x`** = backward-compatible fixes; **`6.x.0`** = backward-compatible features;
-  **`7.0.0`** = a breaking change to public contracts (schema, API, the `DataProvider` interface).
-- Tags are created when a milestone PR is merged.
+- **A release is a git tag on `main`,** made when the maintainer merges: `v6.0.0-beta.1`,
+  `v6.0.0-beta.2`, … then **`v6.0.0`**, when v6 replaces v5 in production. A fix to a live beta
+  `v6.0.0-beta.N` is `v6.0.0-beta.N.M`.
+- **Every other build is named by `git describe`** from the last release (e.g.
+  `v6.0.0-beta.1-21-g1a2b3c4`), computed at build time by `scripts/build-version.mjs`. No version is
+  typed by hand into code, `package.json` files, documents or commits.
+- After `6.0.0`: the middle digit for new capabilities, the last for fixes to what is in production.
 
 ## Quality gates
 Every PR runs CI (typecheck · lint · build · test, the Firebase emulator tests, and a secret scan)

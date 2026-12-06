@@ -3,13 +3,61 @@
 All notable changes to MuonHub are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html) with the pre-release scheme of ADR-008
-(`6.0.0-alpha.<milestone>.<iteration>.<fix>`).
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html) as CASPIAN uses it (ADR-010): a release is
+a git tag on `main`; every other build is named by `git describe`.
 
 ## [Unreleased]
 
-> Each pull request adds fragments under [`changelog.d/`](changelog.d/); they are compiled here when
-> a milestone is released. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+> Each branch writes what a user gets in [`changes/`](changes/); the notes are compiled here when
+> the maintainer merges a release.
+
+## [6.0.0-alpha.0.4.3] — 2026-10-04
+
+> Foundation of the v6 rebuild (former milestone M0, pull request #57). Versions before ADR-010
+> were typed by hand as `6.0.0-alpha.<milestone>.<iteration>.<fix>` (ADR-008).
+
+### Added
+- Decision records ADR-004 (terminology and domain model), ADR-005 (Firebase-only architecture and
+  free-tier budget), ADR-006 (data integrity: raw, canonical, derived), ADR-007 (headless agent
+  daemon), ADR-008 (versioning and milestone PR policy), ADR-009 (security baseline), and the
+  status of the historical decision log D1–D46.
+- Product vision, roadmap (milestones M0–M5), backlog with the mapping of the archived backlog, and
+  the public site plan.
+- Architecture overview of the v6 rebuild.
+- Research notes on open cosmic-ray data, simulation tools, muography, seismic correlation, and
+  offline timestamping; the serial-formats reference in English.
+- Operations guides: environments, a step-by-step Firebase setup guide, and remote access to
+  detector machines with Tailscale.
+- Workflow guide and templates for specs, stage reports, and milestone plans; approved milestone
+  plans live in `docs/product/plans/`.
+- A `physicist` reviewer subagent with veto over incorrect scientific claims; the other reviewer
+  subagents carry MuonHub-specific checks.
+- Session records of 2026-10-03 and 2026-10-04.
+- v6 reset session record (`docs/audit/2026-10-02-V6-RESET-SESSION-RECORD.md`): maintainer
+  decisions for the rebuild on the `muonhub` Firebase project, data-integrity principles, product
+  requirements, verified audit findings, Firebase inspection, research results, and open topics.
+
+### Changed
+- The product is named **MuonHub** everywhere; packages use the `@muonhub/*` scope.
+- Lockstep versioning `6.0.0-alpha.<milestone>.<iteration>.<fix>` and one pull request per
+  milestone (ADR-008).
+- Documentation reorganized into product, decisions, architecture, science, operations, process,
+  and archive; the June 2026 planning corpus and first-attempt documents are archived intact.
+- `AGENTS.md`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, the user manual, the design language,
+  the PR template, and `CODEOWNERS` describe the v6 rebuild, the approved terminology, and the
+  maintainer's data-integrity rule.
+- Firebase tooling targets the `muonhub` project (`infra/firebase/.firebaserc`); `.env.example`
+  lists only the variables the code reads.
+- First-attempt specs 0001–0077 are marked superseded; the changelog fragments of the first attempt
+  are compiled into a historical section of `CHANGELOG.md`.
+
+### Removed
+- The v5 copy (`public/`) and the root v5 Firebase files are no longer on the v6 branch; v5 lives on
+  in the `v5-production` branch.
+- The AFLEK fleet kit copy, fleet scripts, the PowerShell session hook, the Gemini/Cursor/Copilot
+  instruction files, and the empty `services/api` and `services/ai` stubs.
+- First-attempt spec branches 0078–0082 and the preserved status-pill branch, archived as `archive/*`
+  git tags.
 
 ## First v6 attempt — unreleased work (June–July 2026, superseded by the v6 rebuild)
 

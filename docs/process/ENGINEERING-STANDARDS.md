@@ -36,10 +36,11 @@
 - **ADRs — Architecture Decision Records.** Significant choices are recorded in
   [`docs/decisions/`](../decisions/README.md) with context, decision, and consequences. Decisions
   change only through a new ADR approved by the maintainer.
-- **Conventional Commits + Semantic Versioning.** Readable history and honest version numbers —
-  lockstep `6.0.0-alpha.<milestone>.<iteration>.<fix>` until `6.0.0` (**ADR-008**).
-- **Keep a Changelog.** Every notable change adds a fragment in `changelog.d/`, compiled into
-  `CHANGELOG.md` at release time.
+- **Conventional Commits + Semantic Versioning.** Readable history and honest version numbers: a
+  release is a tag on `main`, every other build is named by `git describe` at build time, and no
+  version is typed by hand (**ADR-010**).
+- **Keep a Changelog.** Every change a user notices adds a line to its branch's note in `changes/`,
+  compiled into `CHANGELOG.md` at release time.
 - **12-factor habits** for the agent daemon (**ADR-007**) and scheduled jobs: configuration through
   the environment, logs as streams (stdout / journald), restartable stateless processes around a
   durable local store.

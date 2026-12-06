@@ -29,10 +29,18 @@ pnpm typecheck      # strict TypeScript across the workspace
 pnpm --filter @muonhub/shared test                   # single-package run
 pnpm --filter @muonhub/data-provider test:emulator   # Firebase emulator tests (needs Java 21)
 pnpm format:check   # Prettier check (code only; Markdown is formatted by hand)
+pnpm --filter @muonhub/agent test:emulator           # the agent writing through the rules
+pnpm --filter @muonhub/web e2e                       # Playwright against the emulators
+node scripts/build-version.mjs                       # this build's version (git describe)
 ```
 
-CI runs `typecheck · lint · build · test`, the emulator tests, and gitleaks on every PR; `main` is
-protected and only the maintainer merges.
+Everything runs on Linux, macOS and Windows; the emulators start and always stop through
+`infra/firebase/with-emulators.mjs`.
+
+CI runs `typecheck · lint · format:check · build · test`, the emulator tests, the web end-to-end
+tests and gitleaks on pushes to `main` and to `v*/**` branches; run every step locally before each
+push. `main` is protected and only the maintainer merges. Versions and branches follow CASPIAN
+(ADR-010): no version is ever typed by hand.
 
 ## Monorepo map
 
@@ -51,5 +59,5 @@ docs/                  product, decisions, architecture, science, operations, pr
 ## Reviewer subagents
 
 `.claude/agents/` holds `code-reviewer`, `security-reviewer`, `silent-failure-hunter`,
-`docs-auditor`, and `physicist`. Use them before a milestone PR opens; the author is never the only
+`docs-auditor`, and `physicist`. Use them before a release's PR opens; the author is never the only
 reviewer.

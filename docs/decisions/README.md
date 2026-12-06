@@ -28,8 +28,9 @@ This folder is the single place where MuonHub records **why** the project is bui
 | [005](adr/005-firebase-only-architecture-and-free-tier-budget.md) | Firebase-only architecture and free-tier budget | Accepted (2026-10-03); public live demo (§6), job list, and App Check token lifetime Proposed |
 | [006](adr/006-data-integrity-raw-canonical-derived.md) | Data integrity: raw, canonical, derived | Accepted (2026-10-03; rules 7–9 confirmed 2026-10-04 — partial minutes are discarded, as in v5) |
 | [007](adr/007-agent-runtime-headless-daemon.md) | Agent runtime: headless daemon | Accepted (2026-10-03) |
-| [008](adr/008-versioning-and-milestone-pr-policy.md) | Versioning and milestone PR policy | Accepted (2026-10-03; pre-scheme note confirmed 2026-10-04) |
+| [008](adr/008-versioning-and-milestone-pr-policy.md) | Versioning and milestone PR policy | Superseded by ADR-010 (2026-12-05) |
 | [009](adr/009-security-baseline.md) | Security baseline | Accepted (2026-10-04, with the maintainer's correction: owners can share and transfer ownership) |
+| [010](adr/010-caspian-versioning-and-release-gated-validation.md) | CASPIAN versioning, local development and release-gated validation | Accepted (2026-12-05) |
 
 ## Historical decision log (D1–D46)
 
@@ -77,7 +78,7 @@ session ([session record](../audit/2026-10-02-V6-RESET-SESSION-RECORD.md)).
 | D29 | Document language: hybrid | Amended (M0 plan, 2026-10-03) | All new content is English; archived historical documents in `docs/archive/` are exempt from translation. |
 | D30 | One checkpoint commit per milestone by the maintainer | Superseded by D32 | — |
 | D31 | Ingestion: installable agent as the standard path; Web Serial as an optional demo | Amended by ADR-007 | The standard path is the headless daemon agent, signed in with the user's MuonHub account; the optional Web Serial demo idea remains. |
-| D32 | Feature branches + PR + CI; protected `main`; only the maintainer merges | Amended by ADR-008 | One PR per milestone, opened only when the milestone is complete; many versioned commits inside. |
+| D32 | Feature branches + PR + CI; protected `main`; only the maintainer merges | Amended by ADR-008, then ADR-010 | One PR per release, with the maintainer's yes; release tags on `main`; versions from `git describe`. |
 | D33 | Multi-provider agent fleet | Retired (maintainer, 2026-10-02) | No other AI providers for now; one Claude Code session (the Adjutant) working with parallel subagents. |
 | D34 | Defense-in-depth quality gates | Amended | CI (build, test, lint, typecheck, emulator tests, secret scan) plus independent reviewer subagents (code, security, silent-failure, docs); Bugbot and Copilot review are not used. |
 | D35 | Cross-review by a different provider | Amended | The author is never the only reviewer; independent reviewer subagents provide the second view. |
@@ -90,5 +91,5 @@ session ([session record](../audit/2026-10-02-V6-RESET-SESSION-RECORD.md)).
 | D42 | Documentation standards; docs are part of done | Active | ADRs now live in `docs/decisions/adr/`. |
 | D43 | Mixture-of-experts in spirit only | Active (ML part) | The fleet-routing part retired with D33. |
 | D44 | Commit/PR style: state what the change delivers | Active | Unchanged. |
-| D45 | Versioning: SemVer, `6.0.0` = launch | Superseded by ADR-008 | `6.0.0-alpha.<milestone>.<iteration>.<fix>` → beta → rc → `6.0.0`. |
+| D45 | Versioning: SemVer, `6.0.0` = launch | Superseded by ADR-008, then ADR-010 | Release tags `v6.0.0-beta.N` → `v6.0.0`; every other build named by `git describe`. |
 | D46 | Command structure: maintainer → Adjutant → supervisors → workers | Amended (maintainer, 2026-10-02/03) | Maintainer → Adjutant (one Claude Code session) → parallel subagents. The maintainer reads only the chat: every step is explained and approved there before it is built, and nothing lives only in the chat (ADR-008). |

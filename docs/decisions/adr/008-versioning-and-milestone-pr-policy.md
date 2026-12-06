@@ -1,6 +1,6 @@
 # ADR-008 — Versioning and milestone PR policy
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-010](010-caspian-versioning-and-release-gated-validation.md) (2026-12-05)
 - **Date:** 2026-10-03 (versioning agreed on 2026-10-02)
 - **Supersedes:** D45. **Amends:** D32, D46.
 

@@ -13,7 +13,7 @@
 -->
 
 - **Status:** draft
-- **Milestone:** M<n> — <milestone name> (version range `6.0.0-alpha.<n>.x`)
+- **Release:** `<vX.Y.Z-beta.N>` (the milestone toward it)
 - **Owner:** <Adjutant / lane — who writes it, who implements it, who reviews it>
 - **Depends on:** <specs, ADRs, merged milestones>
 
@@ -67,4 +67,4 @@
 - [ ] T1:
 - [ ] T2:
 - [ ] T-N: update the affected documentation (documentation matrix in `AGENTS.md`)
-- [ ] T-N+1: changelog fragment in `changelog.d/`
+- [ ] T-N+1: change note in `changes/<branch short name>.md`

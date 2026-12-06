@@ -21,8 +21,8 @@ Given a diff, verify the documentation matrix in the repo's `AGENTS.md` was hono
    domain rules, UI, process/policy, phase state.
 2. **Check the matrix row** — does the PR update every doc the matrix demands for that
    class **in the same PR**? Missing rows are findings, not suggestions.
-3. **Changelog fragment** — present in `changelog.d/`, correctly named
-   (`<slug>.<category>.md`), written as "what the change delivers" (no process narration).
+3. **Change note** — anything a user notices is in `changes/<branch short name>.md`, written as
+   "what the user gets" (no process narration, no sensitive detail, no version numbers).
 4. **Entry-point drift check** — if the PR touches agent or process policy, `AGENTS.md`,
    `CLAUDE.md`, and `docs/process/` must change together and agree. A policy PR touching only
    one entry point is an automatic HIGH.
