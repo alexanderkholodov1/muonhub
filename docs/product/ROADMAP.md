@@ -1,165 +1,82 @@
 # MuonHub v6 — Roadmap
 
-> Status: approved by the maintainer on 2026-10-03 (milestone structure). Items marked
-> **Proposed** are not yet approved. Detailed items: [`BACKLOG.md`](BACKLOG.md).
+> Status: approved by the maintainer on 2026-12-05 (ADR-010), replacing the M0–M7 milestone
+> roadmap of 2026-10-03. Items marked **Proposed** are not yet approved. Detailed items:
+> [`BACKLOG.md`](BACKLOG.md) (their `B-M<n>-NN` identifiers are kept as names).
 
 ## Rules of the road
 
-- **Eight milestones, one pull request each** (M5 and M6 added on 2026-11-06). A milestone's PR opens only when everything in it is
-  planned, tested (unit and integration), **validated in real practice with real hardware**, and
-  corrected along the way. Inside each PR there are many commits carrying minor versions
-  (ADR-008).
-- **Plan first.** Before a milestone starts, its complete step-by-step plan is shown to the
-  maintainer in the chat and approved; nothing is built that the maintainer has not seen explained
-  (ADR-008).
-- **Versions:** `6.0.0-alpha.<milestone>.<iteration>.<fix>` during development, then
-  `6.0.0-beta.N` → `6.0.0-rc.N` → **`6.0.0`**, then normal SemVer.
+- **Releases, not gated milestones.** v6 advances release by release: `v6.0.0-beta.1`,
+  `v6.0.0-beta.2`, … then **`v6.0.0`**, when v6 replaces v5 in production. The work toward each
+  release is a milestone on one branch (`<last release>/toward-<next release>`).
+- **Plan first.** The complete step plan toward a release is shown to the maintainer in the chat and
+  approved before it is built ([`plans/`](plans/)).
+- **Production lives normally.** v5 keeps serving `munhub-lab.web.app` with the real detector,
+  untouched, until `v6.0.0`.
+- **Develop on localhost, review after each large step, publish betas to a temporary link** in the
+  Firebase project `muonhub-dev`.
+- **A release is done** when CI is green, it is independently reviewed, and the maintainer has
+  reviewed it. **Real-hardware validation does not gate a release:** laboratory runs happen whenever
+  the laboratory is reachable, and what they find is fixed in a later release.
+- **Versions** are git tags on `main`; every other build is named by `git describe` (ADR-010).
 - **Nothing lives only in a chat:** every decision and finding is written to this repository (or to
   the git-ignored `private/` when it must not be public).
 
-## Milestones
+## Releases
 
-### M0 — Foundation · `6.0.0-alpha.0.x`
+### `v6.0.0-alpha.0.4.3` — Foundation (released 2026-10-04)
 
-**Goal:** a clean, coherent base that every later milestone can trust.
+Cleanup, the MuonHub name, documentation structure, decisions ADR-004…009, roadmap and backlog
+(former milestone M0, plan [`plans/M0-foundation.md`](plans/M0-foundation.md)).
 
-- Archive the first-attempt spec branches as tags; keep only `main`, `v5-production`, and the
-  active work branch.
-- Remove the v5 copy and the root v5 Firebase files from `main`; point Firebase tooling at the
-  `muonhub` project.
-- Rename the product to MuonHub everywhere (`@muonhub/*`), keeping historical records intact.
-- Fold the AFLEK fleet tooling into the repository's own process docs; remove the other AI
-  providers' configuration.
-- Reorganize the documentation (product, decisions, science, architecture, operations, process,
-  archive); write the new decisions (ADR-004 … ADR-009) and the decision log for D1–D46.
-- Write the vision, roadmap, backlog, and public-site plan; rewrite the root documents.
-- Write the Firebase setup guide the maintainer follows to configure the project himself.
+### `v6.0.0-beta.1` — Perfect what exists (in progress)
 
-**Validation before the PR opens:** CI green, documentation links verified, independent review.
+**Goal:** what was built as M1 and M2 works, looks right and can be used by people on a beta link.
 
-### M1 — Core + Agent · `6.0.0-alpha.1.x`
+- The agent, contracts v2, corrected physics, simulator, data layer and security rules v2 (built as
+  M1, plan [`plans/M1-core-agent.md`](plans/M1-core-agent.md)).
+- Accounts, stations, devices, streams and sharing with member names, the stream dashboard, the
+  network map, the landing page with the live laboratory detector (built as M2, plan
+  [`plans/M2-web-platform.md`](plans/M2-web-platform.md)).
+- The remaining public pages (science, about, join, data), polish of everything above on phone and
+  computer, accounts enabled in Firebase, CASPIAN versioning, tests that guard real behaviour only.
 
-**Goal:** trustworthy data from a real detector into the `muonhub` project, end to end, without a
-web interface yet.
+Step plan: [`plans/v6.0.0-beta.1.md`](plans/v6.0.0-beta.1.md).
 
-- Domain contracts v2 (devices, device types, stations, assemblies, streams, sessions,
-  calibrations, recipes, views; multichannel events and sampled streams designed now for the
-  muograph and the seismic sensor).
-- Physics corrected (see the audit findings in the backlog).
-- Synthetic data generator, tier 1, usable as a **virtual detector**.
-- Data layer v2 on Firestore + Realtime Database; security rules with negative tests.
-- Agent as a headless daemon (ADR-007): SQLite, durable sync, raw-line mirror, format-capture tool.
-- Measure whether short REST requests count toward the Realtime Database connection limit (decides
-  the public live design for M2).
+### Next betas (each planned in the chat before it starts)
 
-**Validation before the PR opens:** **72 hours with the real detector** writing to `muonhub`,
-including USB disconnections and network cuts, plus the virtual detector.
+Ordered by what using the beta shows first; the groups below are the candidates.
 
-### M2 — Web platform · `6.0.0-alpha.2.x`
+- **The agent at the laboratory:** install it on the laboratory PC when it is reachable (Tailscale),
+  capture the detector's format, run it for long periods next to v5, and measure whether short REST
+  requests count toward the Realtime Database connection limit (decides the public live mechanism,
+  ADR-005 §6).
+- **Science** (backlog M3): comparison between streams and views; coincidences of stacked devices;
+  geometry and assemblies; versioned calibration; recipes and views (pure vs filtered); export.
+- **Open platform** (backlog M4): Bring Your Own Detector (configuration terminal and a reviewed
+  catalogue of device types); operations (encrypted backups, alerts, usage and quota monitor);
+  external and open data; offline collection with precise timestamps.
 
-**Goal:** people use MuonHub on phones and computers.
+### `v6.0.0` — v6 replaces v5
 
-- Accounts, stations, devices, and streams management; sharing.
-- Live dashboard (mobile-first), honest labelling.
-- Network map with the owner-chosen public location precision; public live demo for public
-  stations; the public site ([`PUBLIC-SITE-PLAN.md`](PUBLIC-SITE-PLAN.md)).
-- Deployment to `muonhub.web.app`.
+**Goal:** v5 users and data move to v6, and v6 takes over production (backlog M7).
 
-**Validation before the PR opens:** real use on a phone and on a computer with the real detector.
-
-### M3 — Science · `6.0.0-alpha.3.x`
-
-**Goal:** the deterministic scientific toolkit, fully controlled by the user.
-
-- Comparison between streams and views; stacked-device coincidences.
-- Geometry and assemblies (area, thickness, material, orientation, stacking).
-- Versioned calibration; recipes and views (pure vs filtered).
-
-**Validation before the PR opens:** stacked CosmicWatch devices (or simulated ones) — known results
-recovered.
-
-### M4 — Open platform · `6.0.0-alpha.4.x` (moving to beta is **Proposed**)
-
-**Goal:** anyone can bring a detector; the platform operates itself safely.
-
-- Bring Your Own Detector: configuration terminal and a reviewed catalogue of device types.
-- Operations: encrypted backups to a private vault repository, alerts (push notifications), usage
-  and quota monitor.
-- External and open data (space weather, neutron monitors, other networks).
-- Offline collection (e.g. Raspberry Pi) with precise timestamps.
-
-**Validation before the PR opens:** a new detector configured from scratch; a backup actually
-restored.
-
-### The seismic channel and muography in v6
-
-> **Maintainer decisions:** "quisiera que lo probemos integrar EN la v6, antes de sacar el release
-> oficial" (2026-11-05) — integrate the seismic channel and muography into v6 before the official
-> `6.0.0` release, instead of leaving them for 6.x. The placement below was approved on 2026-11-06
-> ("Me gusta"), and so was the software-only fallback for muography ("Si, perfecto, e idealmente los
-> datos deben comprobarse y no tener un error demasiado grande").
-
-They are two milestones after M4, and Migration + launch becomes the last one (M7).
-
-Why this placement:
-- **Both come after M4** because they reuse what M2–M4 build. Bring Your Own Detector (M4) defines
-  the two new device types from their output, and their models are still unknown. The coincidence
-  and comparison toolkit (M3) groups the muograph's channels and correlates the seismic series. The
-  dashboards come from M2.
-- **They are two milestones, not one,** because they are different instruments with different
-  validations. One pull request per milestone means that a joint milestone would hold the seismic
-  work back until the larger, less certain muograph is ready.
-- **The muography feasibility study is offline** (simulation with the planned geometry), so it
-  can start early, in parallel with M2–M4, and its result fixes the demonstrator's geometry and
-  target before M6 starts.
-
-Items: [`BACKLOG.md`](BACKLOG.md#m5--seismic-channel) and
-[`BACKLOG.md`](BACKLOG.md#m6--muography).
-
-### M5 — Seismic channel · `6.0.0-alpha.5.x`
-
-**Goal:** the seismic sensor, identified from its output, is defined as a sampled device type; raw
-samples stay on the agent machine and only per-minute features and an event catalogue reach the
-cloud; the seismometer also serves as a systematics channel for the particle detectors; an
-exploratory correlation analysis with a pre-registered protocol and controls — never presented as
-earthquake prediction.
-
-**Validation before the PR opens:** the real sensor beside the CosmicWatch for 72 hours as an
-acquisition and systematics test — the cloud features recomputed independently from the local
-samples with a versioned recipe, complete-minute coverage with every gap explained, and the
-correlation protocol committed and checked on synthetic data before any correlation result is
-inspected. A positive correlation is not a pass condition.
-
-### M6 — Muography · `6.0.0-alpha.6.x`
-
-**Goal:** feasibility simulation (EcoMug, PUMAS) → the muograph identified from its output as a
-multichannel device type → event building and tracks in the agent → open-sky angular rate maps
-compared with an acceptance-folded flux model → transmission ratio maps with counting uncertainty
-from both exposures and an exposure-time estimate → a first-order line-of-sight opacity; heavy
-inversion stays in an offline service on free compute.
-
-**Validation before the PR opens:** quantitative criteria (including the maximum acceptable error)
-fixed by the feasibility study before acquisition; the open-sky counts tested against the
-acceptance-folded prediction, and the transmission of an independently characterized target
-measured to the declared precision. If the hardware is not ready, the milestone may close as a
-clearly labelled software-only milestone (approved 2026-11-06): simulated open-sky and target data
-whose planted values are recovered within the declared error, with the physical validation left
-explicitly outstanding.
-
-### M7 — Migration + launch · `6.0.0-beta.x` → `6.0.0-rc.x` → **`6.0.0`** (stages **Proposed**)
-
-**Goal:** v5 users and data move to v6; MuonHub 6 launches.
-
-- v5 → v6 data migration.
+- v5 → v6 data migration, with a dry run whose counts reconcile with the sources.
 - Internationalization (English source; Spanish, Brazilian Portuguese), user manual, DOI.
+- The maintainer decides when; until then v5 stays in production.
 
-**Validation before the PR opens (Proposed):** a full migration dry run whose counts reconcile with
-the sources; real users signing in to v6 and finding their history.
+## Parallel projects
+
+Research projects inside MuonHub, advanced later and only when the maintainer says so: the
+**seismic channel** and **muography** ([`parallel/`](parallel/)). The multichannel and sampled data
+model designed in M1 means neither forces a rewrite when it starts.
+
+## Research articles
+
+The technical article and the data-analysis article are not planned until the maintainer confirms
+that the platform is ready.
 
 ## After 6.0.0 (6.x)
 
-- The seismic channel and muography moved before `6.0.0` (M5 and M6; maintainer decision of
-  2026-11-05). The multichannel and sampled data model was designed in M1 so that neither forces a
-  rewrite.
-- Other candidates (Proposed): LLM assistance, machine learning, station networks, public API — see
-  the backlog.
+Other candidates (Proposed): LLM assistance, machine learning, station networks, public API — see
+the backlog.

@@ -9,7 +9,8 @@
 
 | Project | Role | Status |
 |---|---|---|
-| `muonhub` | **All of v6** — databases, authentication, hosting | Clean slate, being prepared |
+| `muonhub` | **v6** — databases, authentication, hosting | v2 rules and indexes deployed |
+| `muonhub-dev` | **Beta links** — each published beta, on a temporary Hosting link, with its own databases (ADR-010) | Created by the maintainer 2026-12-05; services not yet set up |
 | `munhub-1` | **v5 production** (`munhub-lab.web.app`) | Live, **frozen** |
 | `munra-1` | Legacy v5 project (the original database) | Retired |
 
@@ -123,11 +124,13 @@ the architecture.
   `create()` fails if the entry already exists. Further admins are added by admins from the admin
   area; the rules never trust a role field a user can write (ADR-009 rule 4).
 
-## Staging — open question
+## Development and betas (ADR-010, 2026-12-05)
 
-How v6 is tested before production is decided in the **M1 plan**. Options: a dedicated Firebase
-project, or Hosting preview channels plus the emulator. Note that an extra Hosting site inside
-`muonhub` would still use the **production databases**, so it is not a real staging environment.
+- **Development** runs on localhost against the Firebase emulators and the virtual detector, on any
+  operating system (`infra/firebase/with-emulators.mjs`); nothing touches a cloud project.
+- **Published betas** go to a temporary Hosting link (preview channel) in **`muonhub-dev`**, a
+  separate free project with its own databases, so trying a beta never touches `muonhub` or v5.
+  Preview channels expire after at most 30 days and are renewed with each beta.
 
 ## Machines
 

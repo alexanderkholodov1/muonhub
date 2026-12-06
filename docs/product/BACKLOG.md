@@ -1,7 +1,8 @@
 # MuonHub v6 — Backlog
 
 > Status: living document · Last updated: 2026-10-03 (milestone M0)
-> Milestones: [`ROADMAP.md`](ROADMAP.md). Items are `B-<milestone>-NN`; a spec gets a number
+> Releases: [`ROADMAP.md`](ROADMAP.md) (since ADR-010 the `M<n>` groups below are names, not
+> gated milestones; M5 and M6 are parked parallel projects). Items are `B-<milestone>-NN`; a spec gets a number
 > (from **0083** upward) only when it is written. Every item names its source: an approved
 > requirement or decision (session records), a **[verified]** finding, a **[reported]** finding
 > (re-checked when its spec is written), or a proposal. **Proposed** marks items or milestone
