@@ -46,6 +46,11 @@ for (const colorScheme of ["light", "dark"] as const) {
         page.getByRole("region", { name: t("network.mapLabel") }).locator("canvas"),
       ).toBeVisible();
       await expectAccessible(page, "/network");
+      for (const path of ["/science", "/about", "/join", "/data"]) {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expectAccessible(page, path);
+      }
     });
 
     test("signed-in pages have no axe violations", async ({ page, seed }) => {

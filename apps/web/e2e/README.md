@@ -37,7 +37,7 @@ Providers close even if setup fails. Randomized fixture IDs allow repeated
 runs without deleting other data. Test account credentials and IDs live only in ignored
 `.state/seed.json` (mode 0600).
 
-Each of the six flows runs in a fresh browser context in both Chromium projects: desktop
+Each flow runs in a fresh browser context in both Chromium projects: desktop
 (1366×900) and phone (390×844, touch enabled), with one worker and no retries. Assertions use
 accessible roles and the application's `t()` strings. Every test fails on any `console.error`
 or uncaught page exception, including errors during sign-in and navigation.
@@ -50,6 +50,7 @@ or uncaught page exception, including errors during sign-in and navigation.
 | Public network | Signed-out station list, private station absent, visible map canvas and module worker |
 | Private access | Second account gets the access error; private name, location and details absent |
 | Password reset | Known and unknown addresses show the same confirmation |
+| Information pages | Science and Join from the header, Data and About from the footer, each with its heading and tab title; axe clean in both themes and viewports (spec 0093) |
 
 The dashboard test fixes browser `Date` at 30 seconds after the fixture boundary so freshness does
 not depend on runner speed; timers still run. The network test supplies a minimal, tile-free style

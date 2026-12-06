@@ -3,7 +3,7 @@
  * rendering, no dynamic route segments — entity ids travel as query parameters.
  */
 import type { NextConfig } from "next";
-import { buildVersion } from "../../scripts/build-version.mjs";
+import { buildCommit, buildVersion } from "../../scripts/build-version.mjs";
 
 const nextConfig: NextConfig = {
   output: "export",
@@ -11,7 +11,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: { unoptimized: true },
   // Shown in the footer: the release tag, or `git describe` from it (ADR-010). Never typed by hand.
-  env: { NEXT_PUBLIC_BUILD_VERSION: buildVersion() },
+  // The commit pins the public pages' links to the repository's documents of this very build.
+  env: { NEXT_PUBLIC_BUILD_VERSION: buildVersion(), NEXT_PUBLIC_BUILD_COMMIT: buildCommit() },
 };
 
 export default nextConfig;

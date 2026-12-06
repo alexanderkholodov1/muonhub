@@ -28,6 +28,8 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
     { href: "/#live-data", label: t("nav.live"), current: false },
     { href: "/#detectors", label: t("nav.detectors"), current: false },
     { href: "/network", label: t("nav.network"), current: pathname.startsWith("/network") },
+    { href: "/science", label: t("nav.science"), current: pathname.startsWith("/science") },
+    { href: "/join", label: t("nav.join"), current: pathname.startsWith("/join") },
   ];
   async function signOut(): Promise<void> {
     if (provider === null || busy) return;

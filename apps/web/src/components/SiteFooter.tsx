@@ -3,13 +3,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { FolderGit2 } from "lucide-react";
-import { t } from "@/i18n/t";
+import { t, type MessageKey } from "@/i18n/t";
+import { BUILD_VERSION, REPO_URL } from "@/lib/build";
 
-const REPO_URL = "https://github.com/alexanderkholodov1/MuonHub";
-/** Set at build time from the git tags (next.config.ts); never typed by hand. */
-const BUILD_VERSION = process.env.NEXT_PUBLIC_BUILD_VERSION ?? "unknown";
+const PAGES: readonly { href: string; label: MessageKey }[] = [
+  { href: "/", label: "nav.home" },
+  { href: "/#live-data", label: "nav.live" },
+  { href: "/network", label: "nav.network" },
+  { href: "/science", label: "nav.science" },
+  { href: "/join", label: "nav.join" },
+  { href: "/data", label: "nav.data" },
+  { href: "/about", label: "nav.about" },
+];
 
-/** The public pages' footer, a night band in both themes, with the same links as the header. */
+/** The public pages' footer, a night band in both themes, with every public page. */
 export function SiteFooter(): ReactNode {
   return (
     <footer className="surface-night border-t border-border">
@@ -26,18 +33,11 @@ export function SiteFooter(): ReactNode {
           </p>
         </div>
         <nav aria-label={t("nav.footer")} className="flex flex-col gap-2">
-          <Link href="/" className="hover:text-text">
-            {t("nav.home")}
-          </Link>
-          <Link href="/#live-data" className="hover:text-text">
-            {t("nav.live")}
-          </Link>
-          <Link href="/#detectors" className="hover:text-text">
-            {t("nav.detectors")}
-          </Link>
-          <Link href="/network" className="hover:text-text">
-            {t("nav.network")}
-          </Link>
+          {PAGES.map((page) => (
+            <Link key={page.href} href={page.href} className="hover:text-text">
+              {t(page.label)}
+            </Link>
+          ))}
           <a className="inline-flex items-center gap-2 hover:text-text" href={REPO_URL}>
             <FolderGit2 size={16} aria-hidden="true" />
             {t("landing.footer.source")}

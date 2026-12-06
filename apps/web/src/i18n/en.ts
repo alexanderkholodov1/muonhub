@@ -387,6 +387,146 @@ export const en = {
   "landing.footer.version": "Version {version}",
   "landing.footer.dataNote":
     "The live data on this page is read, read-only, from munhub-lab (MunHub v5) until the new MuonHub agent runs at the lab.",
+  "nav.science": "Science",
+  "nav.about": "About",
+  "nav.join": "Join",
+  "nav.data": "Open data",
+  "science.eyebrow": "Science",
+  "science.title": "What a cosmic-ray detector really measures",
+  "science.lead":
+    "The physics behind MuonHub, told honestly: where the particles come from, what a small detector can and cannot tell apart, and why one minute of data proves nothing on its own.",
+  "science.showers.title": "Cosmic rays and air showers",
+  "science.showers.p1":
+    "Cosmic rays are atomic nuclei from space, about 89 % of them protons. When one strikes the upper atmosphere, 15 to 20 km up, it sets off an air shower: a cascade of secondary particles that spreads as it falls.",
+  "science.showers.p2":
+    "The shower has three parts: a core of hadrons that the air absorbs quickly; an electromagnetic part of electrons, positrons and photons; and penetrating muons, born from the decay of pions and kaons.",
+  "science.showers.p3":
+    "At sea level about 75–80 % of the charged particles are muons. Higher up the air has absorbed less of the shower, so electrons, photons and hadrons make up a larger share: the first MuonHub station, on the USFQ campus, is at about 2,400 m.",
+  "science.muon.title": "The muon, and relativity every minute",
+  "science.muon.p1":
+    "A muon is a heavier cousin of the electron, about 207 times its mass, and it lives 2.2 microseconds at rest. Even at nearly the speed of light it would cover only about 660 m in that time, yet muons made 15 km up reach the ground.",
+  "science.muon.p2":
+    "At a typical energy of 4 GeV, time for the muon runs about 38 times slower as seen from the ground, which stretches its reach to about 25 km. That muons reach the ground at all is direct evidence for special relativity. About one muon per square centimetre per minute crosses a horizontal surface at sea level.",
+  "science.detector.title": "What the detector sees",
+  "science.detector.p1":
+    "MuonHub's first detectors are of the CosmicWatch kind: a block of plastic scintillator about 5 × 5 × 1 cm and a silicon photomultiplier (SiPM). A fast charged particle that crosses the plastic straight through leaves about 2 MeV in it; the plastic gives off a flash of light, and the SiPM turns the flash into an electric pulse.",
+  "science.detector.p2":
+    "One SiPM cannot tell particles apart. A muon, an electron, and a gamma ray that knocks an electron loose all leave pulses of the same kind. So MuonHub reports a rate of charged particles (MIP-type events) and never labels a single event as a muon. Because muons dominate the charged flux — less so at altitude, as in Quito — the slow changes of the total rate largely follow the cosmic muons.",
+  "science.detector.p3":
+    "The sizes of many pulses, drawn as a spectrum, show a broad peak — the most probable deposit of a particle crossing the plastic — and a long tail of larger deposits. The electronics clip pulses at about 180–200 mV, so the largest deposits all read the same.",
+  "science.noise.title": "Why one minute is not enough",
+  "science.noise.p1":
+    "Particles arrive at random. A count of N therefore spreads by about √N from chance alone. A 25 cm² detector at about 2.4 events per second counts about 144 a minute: ±8.3 %. Over an hour the spread is ±1.1 %; reaching ±0.3 % takes about 12 hours.",
+  "science.noise.p2":
+    "A real change of the cosmic-ray rate is often one per cent or less. Seeing one needs hours of data, a rate corrected for the effects below, and a difference that stays above three standard deviations — never a single noisy minute.",
+  "science.corrections.title": "Corrections before calling it a cosmic signal",
+  "science.corrections.deadTime.title": "Dead time",
+  "science.corrections.deadTime.body":
+    "After each event the detector is blind for a moment. Devices that report their own dead time give the true rate directly: counts divided by the time the detector was actually listening.",
+  "science.corrections.pressure.title": "Pressure",
+  "science.corrections.pressure.body":
+    "More air above the detector absorbs more particles, so the rate falls when pressure rises. The size of the effect differs between sites (published stations range from about −0.08 to −0.24 % per hPa), so it is fitted from each station's own data, never assumed.",
+  "science.corrections.temperature.title": "Temperature",
+  "science.corrections.temperature.body":
+    "When the atmosphere warms, showers start higher up, muons travel farther, and more of them decay on the way: at the surface the rate falls slightly. A fine correction needs temperature profiles of the whole atmosphere.",
+  "science.corrections.note":
+    "The counts shown on this site today are not corrected yet: they are raw counts of charged particles.",
+  "science.coincidence.title": "When the word muon is right",
+  "science.coincidence.p1":
+    "Stack two or more detectors and keep only the particles that cross all of them within a short time window. Electrons, photons and electronic noise rarely do; muons do. With an absorber such as lead between the detectors, the muon purity can exceed 99 %, and because the stack only accepts particles from a cone of directions, it can measure where they come from on average.",
+  "science.ecuador.title": "Why measure in Ecuador",
+  "science.ecuador.p1":
+    "Earth's magnetic field turns charged particles away unless they carry enough rigidity — momentum per unit of charge. Near the poles the cutoff is about 1 GV; in the Ecuadorian Andes it is about 12–13 GV, among the highest on Earth (the highest, about 17 GV, is over Southeast Asia).",
+  "science.ecuador.p2":
+    "Low-energy particles from the Sun are turned away, so the cosmic-ray part of what a detector records here comes from energetic galactic cosmic rays, a view that few stations in the world have. For the same reason, bursts of solar particles that reach the ground near the poles are practically not expected here.",
+  "science.space.title": "Space weather",
+  "science.space.p1":
+    "When the Sun throws a cloud of magnetised plasma toward Earth, the cloud sweeps galactic cosmic rays aside: the rate drops within hours by 1 % to about 10 %, depending on the site, and recovers over days or weeks. This is a Forbush decrease, and confirming one means comparing with neutron monitors (NMDB) and with solar-wind and solar-event data (NOAA SWPC, NASA DONKI).",
+  "science.space.p2":
+    "Over the Sun's 11-year cycle the rate also moves the other way from solar activity: more activity, fewer cosmic rays.",
+  "science.references.title": "References",
+  "about.eyebrow": "About",
+  "about.title": "An open platform for cosmic-ray detectors",
+  "about.lead":
+    "MuonHub collects what each detector records, keeps it safe, and lets its owner decide what to share. It started with one detector at a university laboratory in Quito.",
+  "about.who.title": "Who is behind it",
+  "about.who.creator.title": "Created by Alexander Kholodov",
+  "about.who.creator.body": "Leads the project, at Universidad San Francisco de Quito (USFQ).",
+  "about.who.lab.title": "LEOPARD Lab, USFQ",
+  "about.who.lab.body": "The laboratory where the first detector runs and records every day.",
+  "about.who.firmware.title": "MuNRa firmware",
+  "about.who.firmware.body":
+    "The detector's firmware, derived from the open CosmicWatch v3X design.",
+  "about.history.title": "From MuNRa to MuonHub",
+  "about.history.intro": "Six versions, each one rebuilt on what the last one taught.",
+  "about.history.v1":
+    "A desktop application in Python that read the detector and kept its data on the computer.",
+  "about.history.v2": "The move to the web, with a shared database.",
+  "about.history.v3": "Accounts with roles, recording sessions, and an administration panel.",
+  "about.history.v4":
+    "Reading the detector straight from the browser, security hardening, translations, fast charts, and shared profiles.",
+  "about.history.v5":
+    "A full rewrite under a new name: efficient live data, a bridge for browsers without serial access, session upload, and organizations. It still runs in production.",
+  "about.history.v6":
+    "A rebuild from the ground up: a headless agent beside the detector, stations shared on your terms, data you can trust minute by minute, and a design that stays within the free tier of its cloud services.",
+  "about.history.table": "Table of MuonHub versions",
+  "about.history.version": "Version",
+  "about.history.name": "Name",
+  "about.history.what": "What it was",
+  "about.now.title": "Where it stands",
+  "about.now.p1":
+    "This is a beta of MuonHub 6. Accounts, stations, devices, streams and their dashboards work; the live data on the landing still comes, read-only, from the previous version (MunHub 5) until the new agent runs at the laboratory.",
+  "about.now.p2":
+    "The code is free software under the MIT licence, and anyone can read it on GitHub.",
+  "join.eyebrow": "Join",
+  "join.title": "Bring your detector to the network",
+  "join.lead":
+    "Anyone with a CosmicWatch-type detector and a computer can add a station. Your data stays yours: you decide what is public, and how precisely your location is shown.",
+  "join.steps.title": "Six steps",
+  "join.step.account.title": "Create an account",
+  "join.step.account.body": "With your email and a password. It is free.",
+  "join.step.station.title": "Register your station",
+  "join.step.station.body":
+    "Where the detector is. The exact location stays private; you choose what visitors see: exact, approximate, city, country, or nothing.",
+  "join.step.device.title": "Add your device",
+  "join.step.device.body":
+    "CosmicWatch v2, CosmicWatch v3X or MuNRa today, with its size and orientation.",
+  "join.step.stream.title": "Start a stream",
+  "join.step.stream.body": "One stream is one device's recording, kept minute by minute.",
+  "join.step.agent.title": "Run the agent",
+  "join.step.agent.body":
+    "A small program on a Linux computer (Ubuntu, x64) connected to the detector by USB. It saves every line on the computer first and uploads only complete minutes, so a network failure loses nothing.",
+  "join.step.share.title": "Share it",
+  "join.step.share.body":
+    "Invite people to view or edit, or make the station public so it appears on the network map.",
+  "join.agentGuide": "Agent installation guide",
+  "join.later":
+    "Coming later: other detectors, with a terminal to configure an unknown device and a reviewed catalogue of device types.",
+  "data.eyebrow": "Open data",
+  "data.title": "Public data, free to use and credit",
+  "data.lead":
+    "MuonHub is open science: anyone may use a station's public data as long as they credit it, and the code is free software.",
+  "data.licences.title": "Licences",
+  "data.licence.data.title": "Public data: CC BY 4.0",
+  "data.licence.data.body":
+    "Use, share and adapt it for any purpose, crediting MuonHub and the station.",
+  "data.licence.code.title": "Code: MIT",
+  "data.licence.code.body": "Free to use, copy and change, keeping the copyright notice.",
+  "data.licence.private.title": "Private stays private",
+  "data.licence.private.body":
+    "Data the owner has not made public is seen only by the owner and the people they invite.",
+  "data.record.title": "What a minute holds",
+  "data.record.p1":
+    "Each stream is kept as complete minutes: the number of events (pulses) counted, the time the detector was actually listening, a summary of the pulse sizes, and the temperature and pressure when the device reports them. Incomplete minutes are never stored, and a gap stays a gap, never a zero.",
+  "data.cite.title": "How to cite",
+  "data.cite.p1":
+    "Until each dataset has its own DOI, which is planned for MuonHub 6.0, cite the software and the station:",
+  "data.cite.software": "Kholodov, A. MuonHub, version {version}. {url}",
+  "data.cite.station":
+    "Station <name>, MuonHub, data from <first day> to <last day>, licensed CC BY 4.0.",
+  "data.download.title": "Downloads",
+  "data.download.p1":
+    "Public downloads are not available yet. In this beta, owners see their streams in the dashboard; export and public downloads come in a later version.",
 } as const;
 
 export type MessageKey = keyof typeof en;

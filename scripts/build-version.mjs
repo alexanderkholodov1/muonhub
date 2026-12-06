@@ -23,6 +23,22 @@ export function buildVersion() {
   }
 }
 
+/** The full commit a build comes from (`MUONHUB_BUILD_COMMIT` when set), else "main". Links to the
+ * repository's files use it, so a beta links to the documents of its own code. */
+export function buildCommit() {
+  const set = process.env["MUONHUB_BUILD_COMMIT"]?.trim();
+  if (set) return set;
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: dirname(fileURLToPath(import.meta.url)),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "main";
+  }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const version = buildVersion();
   const out = process.argv[2];

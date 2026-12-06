@@ -24,7 +24,7 @@ Versions, branches and releases follow CASPIAN (ADR-010); the plan is
 | 2 | Roadmap rewritten; parallel projects | ✅ |
 | 3 | Branch up to date; useless tests and CI removed; every suite runs on Windows, macOS, Linux | ✅ CI green on GitHub |
 | 4 | Accounts in Firebase (`muonhub-dev`: email and password on; Google waits for a support email) | ✅ |
-| 5 | Remaining public pages (science, about, join, data) | ⏳ |
+| 5 | Remaining public pages (science, about, join, data) — spec 0093 | 🔄 built; waits for his review on localhost |
 | 6 | Polish what exists, phone and computer | ⏳ |
 | 7 | Independent review | ⏳ |
 | 8 | Beta on a temporary link in `muonhub-dev` | ⏳ |

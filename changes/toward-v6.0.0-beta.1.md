@@ -68,6 +68,15 @@ Data layer v2 in `packages/data-provider` (`v2` namespace): a `DataProviderV2` i
   before the first paint (no dark flash). Checked by axe (WCAG 2.2 A/AA and best practices) in the
   end-to-end suite on both themes and both viewports, plus keyboard and reduced-motion tests.
 
+- Four public pages (spec 0093), in English and Spanish, reviewed by the physicist: **Science**
+  (cosmic rays, the muon and relativity, what the detector can and cannot tell apart, counting noise,
+  corrections, coincidence, Ecuador's cutoff rigidity, space weather, references), **About** (who is
+  behind MuonHub and its history from MuNRa), **Join** (the six steps to add a station) and **Open
+  data** (licences, what a minute holds, how to cite). The header links Science and Join; the footer
+  every public page; each new page has its own tab title.
+- `muonhub-dev`, the Firebase project of the betas: web app, accounts by email and password, Firestore
+  and the Realtime Database with the v2 rules.
+
 ### Changed
 - `@muonhub/agent` hardening: the panel port is held by `muonhub-agent-panel.socket` (systemd socket activation) so it survives restarts; `muonhub-agent status` uses a Unix control socket instead of TCP and the token; `panel-url` verifies the listener belongs to the service user; the v5 bridge refuses a missing `Origin` and no longer allows `"null"` by default; the panel has a per-connection failure delay instead of a global lockout; stricter systemd sandboxing; installer validates `--serial`, supports `--bundle-sha256`, stops on a failed GPG check and makes the Node tree `root:root`; a binding-triggered restart now flushes buffered raw lines first.
 - zod 4; the first-attempt contracts compile on its `zod/v3` compatibility layer until M1 step 7.
@@ -97,6 +106,9 @@ Data layer v2 in `packages/data-provider` (`v2` namespace): a `DataProviderV2` i
   Migration + launch becomes M7 and the migration backlog items are renumbered B-M7-01…06.
 
 ### Fixed
+- Three tests that failed on a loaded machine: a Landau sample computed at 13 times the needed
+  resolution, a deep comparison of 10⁵ simulated lines (30 s, now 5 s), and a 150 ms timing margin
+  in the panel's wrong-token delay (now 1 s).
 - Stream coverage rounds down: 100.0 % only when no minute of the range is missing (1439 of 1440
   minutes reads 99.9 %, not 100.0 %).
 - The device-type list asks only for what the rules grant (published types, plus the signed-in

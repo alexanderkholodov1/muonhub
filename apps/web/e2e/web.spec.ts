@@ -82,6 +82,27 @@ test("the pages link to each other and switch to Spanish", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("the information pages are reached from the header and the footer (spec 0093)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const header = page.getByRole("navigation", { name: t("nav.main") });
+  const footer = page.getByRole("navigation", { name: t("nav.footer") });
+  await header.getByRole("link", { name: t("nav.science"), exact: true }).click();
+  await expect(page).toHaveURL("/science");
+  await expect(page.getByRole("heading", { level: 1, name: t("science.title") })).toBeVisible();
+  await expect(page).toHaveTitle(new RegExp(`^${t("nav.science")} · `));
+  await header.getByRole("link", { name: t("nav.join"), exact: true }).click();
+  await expect(page).toHaveURL("/join");
+  await expect(page.getByRole("heading", { level: 1, name: t("join.title") })).toBeVisible();
+  await footer.getByRole("link", { name: t("nav.data"), exact: true }).click();
+  await expect(page).toHaveURL("/data");
+  await expect(page.getByRole("heading", { level: 1, name: t("data.title") })).toBeVisible();
+  await footer.getByRole("link", { name: t("nav.about"), exact: true }).click();
+  await expect(page).toHaveURL("/about");
+  await expect(page.getByRole("heading", { level: 1, name: t("about.title") })).toBeVisible();
+});
+
 test("signed-out app redirects and sign-in returns to owned stations", async ({ page, seed }) => {
   await page.goto("/app");
   await expect(page).toHaveURL("/signin?next=%2Fapp");
