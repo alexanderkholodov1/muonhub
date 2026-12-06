@@ -1,6 +1,5 @@
 // @ts-check
-// Root ESLint configuration for the TypeScript packages and the agent. The first-attempt web app
-// (legacy/web-first-attempt) is outside the workspace until the M2 rebuild.
+// Root ESLint configuration for the TypeScript packages and the agent.
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 

@@ -5,7 +5,6 @@ pnpm-lock.yaml
 **/.next/**
 **/coverage/**
 **/node_modules/**
-legacy/
 
 # Prose is formatted by hand (tables, line breaks); historical records stay as they were
 **/*.md

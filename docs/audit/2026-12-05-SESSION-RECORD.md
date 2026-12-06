@@ -40,5 +40,5 @@
 
 ## 3. Open
 
-`legacy/web-first-attempt` (outside the workspace, never built; its README ties its removal to the
-end of M2) waits for his decision. Next steps: the plan's steps 4–9.
+`legacy/web-first-attempt` (outside the workspace, never built) was deleted on 2026-12-06 at his
+decision; it remains in the git history. Next steps: the plan's steps 4–9.

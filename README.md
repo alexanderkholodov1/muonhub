@@ -63,11 +63,13 @@ Plan and status: [roadmap](docs/product/ROADMAP.md) · [status](docs/STATUS.md).
 ## Repository structure
 
 ```
-legacy/                First-attempt web app kept as reference (rebuilt in M2)
-apps/agent             Device agent (headless Node.js daemon from milestone M1)
+apps/web               Web app: public site, accounts, stations, dashboards, map (Next.js static export)
+apps/agent             Device agent (headless Node.js daemon)
+apps/v5-mirror         Read-only mirror of a public v5 detector into the local emulators (never writes to v5)
 packages/shared        zod contracts and types
 packages/physics       Pure scientific functions (no I/O, numerically tested)
 packages/data-provider Data-access interface + Firebase implementation
+packages/simulator     Synthetic event streams and a virtual detector, for tests
 packages/ui            Design system "Observatory Dark"
 infra/firebase         Firebase configuration and security rules
 specs/                 Specifications (one per unit of work)

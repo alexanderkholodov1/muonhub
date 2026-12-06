@@ -45,11 +45,13 @@ push. `main` is protected and only the maintainer merges. Versions and branches 
 ## Monorepo map
 
 ```
-legacy/web-first-attempt first-attempt web app, outside the build (reference for the M2 rebuild)
-apps/agent             device agent (rebuilt in M1 as a headless Node daemon — ADR-007)
+apps/web               web app — public site, accounts, stations, dashboards, map (Next.js static export)
+apps/agent             device agent, a headless Node daemon (ADR-007)
+apps/v5-mirror         read-only mirror of a public v5 detector into the emulators; never writes to v5
 packages/shared        zod contracts and inferred types
 packages/physics       pure scientific functions (no I/O; numeric tests mandatory)
 packages/data-provider DataProvider interface + Firebase implementation (the only SDK boundary)
+packages/simulator     synthetic event streams and a virtual detector, for tests
 packages/ui            design system "Observatory Dark"
 infra/firebase         Firebase config, security rules, emulator settings (project `muonhub`)
 specs/                 specifications (0001–0077: first attempt, superseded; new specs from 0083)

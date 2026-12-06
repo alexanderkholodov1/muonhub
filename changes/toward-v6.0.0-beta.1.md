@@ -109,6 +109,8 @@ Data layer v2 in `packages/data-provider` (`v2` namespace): a `DataProviderV2` i
 - Removed the first-attempt v1 contracts (`@muonhub/shared`, non-v2), the first-attempt Firebase provider and its serializer and legacy emulator tests (`@muonhub/data-provider`, non-v2), and the unused `firebase-admin` dependency; nothing imported them since the v2 rebuild.
 - The first-attempt Realtime Database rules and the Cloud Storage rules and emulator (no Cloud
   Storage on the free tier); the first-attempt emulator tests no longer run.
+- The first-attempt web app (`legacy/web-first-attempt`, about 6 000 lines never built since the
+  v2 rebuild); it remains in the git history.
 - The Tauri/Rust shell of the agent (superseded by the headless daemon, ADR-007).
 
 ### Changed (2026-12-05)
