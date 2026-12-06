@@ -17,4 +17,12 @@ paths = [
 regexes = [
   # The Firebase WEB apiKey is public by design (shipped to the browser, protected by rules).
   '''AIzaSyBCa4PGXr0MpqkibBQpg4ja_RHZtdQPXYI''',
+  # RFC 6455 §1.3 sample Sec-WebSocket-Key ("the sample nonce"), used by the agent's bridge tests.
+  '''dGhlIHNhbXBsZSBub25jZQ==''',
+]
+commits = [
+  # v5 browser code (public/js) with the first v5 project's public Firebase web config, and a placeholder.
+  "8d2a1b1e4d9fc42ecb2db704d5f5a57e4431a16f",
+  "2e4afd622f6b8e99d19946e3400a8f9722924e4e",
+  "e20ed3612cfbb0c20db7d91b6e861e838dedcd29",
 ]
