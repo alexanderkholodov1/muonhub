@@ -72,7 +72,7 @@ the architecture.
 - Tests run against the demo project **`demo-muonhub`**: the `demo-` prefix guarantees no real
   project is contacted.
 - The emulators are Java applications and need **Java 21**. CI provides it (job
-  "data-provider · emulator tests"); locally, a portable JDK 21 works.
+  "data-provider and agent · emulator tests"); locally, a portable JDK 21 works.
 - Command: `pnpm --filter @muonhub/data-provider test:emulator` (starts
   `--only auth,firestore,database`). It runs the security-rules v2 matrix
   (`packages/data-provider/src/rules-v2/`, spec 0084) and the v2 data-layer tests.
