@@ -4,7 +4,7 @@ M2 step 7 / B-M2-14, covering specs 0088–0091. The suite runs the static expor
 Auth, Firestore and Realtime Database emulators for `demo-muonhub`. It never uses production
 credentials or data. All fixture names identify TEST data.
 
-From the repository root, with Node 24, pnpm, Java 21 and Chromium installed:
+From the repository root, on Linux, macOS or Windows, with Node, pnpm, Java 21 and Chromium installed:
 
 ```sh
 pnpm turbo run build --filter='./packages/*' --concurrency=1
@@ -13,15 +13,15 @@ pnpm --filter @muonhub/web e2e
 ```
 
 For an existing Chromium installation, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to its executable.
-The suite uses the agent package's existing Firebase CLI, without adding dependencies or changing
-the lockfile. Firebase CLI configuration is isolated under ignored `e2e/.state/config` through
-`XDG_CONFIG_HOME`, so it can exit cleanly without writing to the workstation's configuration; update
-notifications are disabled for this test command. On a small machine,
+The emulators are started and always stopped by `infra/firebase/with-emulators.mjs` (shared with the
+data-provider emulator tests), which uses the installed Firebase CLI with an isolated configuration
+in the system's temporary folder, so it never sees a signed-in account; update notifications are
+disabled. On a small machine,
 `JAVA_TOOL_OPTIONS=-Xmx256m` limits each emulator JVM's heap.
 Run only one build or test command at a time.
 
-`e2e` starts the emulators on `127.0.0.1` (9099, 8080, 9000), builds the web with explicit emulator
-configuration, then invokes Playwright. Its static server binds to `127.0.0.1:4173`, serves clean
+`e2e` starts the emulators on `127.0.0.1` (9099, 8080, 9000), then `e2e/run.mjs` builds the web with
+explicit emulator configuration and invokes Playwright. Its static server binds to `127.0.0.1:4173`, serves clean
 URLs and module workers, and is stopped by Playwright. Existing servers are never reused.
 
 Global setup creates two accounts with profiles, a public station with exact public precision,

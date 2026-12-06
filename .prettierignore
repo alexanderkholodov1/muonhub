@@ -20,3 +20,9 @@ apps/web/public/maplibre/
 
 # Generated data (apps/web/scripts/make-land-dots.mjs), kept minified
 apps/web/public/globe/
+
+# Local test output (apps/web/.gitignore)
+apps/web/e2e/.state/
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/next-env.d.ts

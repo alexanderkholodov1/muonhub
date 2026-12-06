@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 
 const executablePath = process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE"];
@@ -34,7 +35,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "node e2e/static-server.mjs",
-    cwd: new URL("..", import.meta.url).pathname,
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
     url: "http://127.0.0.1:4173/signin",
     reuseExistingServer: false,
     timeout: 15_000,
