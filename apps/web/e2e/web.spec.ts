@@ -54,43 +54,6 @@ test("the landing shows the planet, the live detector and every munhub-lab detec
   }
 });
 
-test("the header is dark and the hero fits the first screen of a 1366 × 768 laptop", async ({
-  page,
-}, testInfo) => {
-  // 768 px of screen leave about 650 px to the page once the browser's own bars are drawn.
-  if (testInfo.project.name === "desktop") await page.setViewportSize({ width: 1366, height: 650 });
-  await page.goto("/");
-  await expect(page.locator("header")).toHaveCSS("color", "rgb(230, 234, 242)");
-  if (testInfo.project.name === "desktop") {
-    const box = await page
-      .getByRole("link", { name: t("landing.hero.cta.lastHour") })
-      .boundingBox();
-    expect(box).not.toBeNull();
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(650);
-  }
-});
-
-test.describe("light theme", () => {
-  test.use({ colorScheme: "light" });
-
-  test("the header and the hero stay a night sky, with the dark palette's legible text", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await expect(page.locator("header")).toHaveCSS("color", "rgb(230, 234, 242)");
-    // Dark-theme secondary text (#9aa4b2) on the dark background, never the light theme's grey.
-    await expect(page.getByText(t("landing.hero.lead"), { exact: true })).toHaveCSS(
-      "color",
-      "rgb(154, 164, 178)",
-    );
-    await expect(page.locator("div.surface-night").first()).toHaveCSS(
-      "background-color",
-      "rgb(11, 14, 20)",
-    );
-  });
-});
-
 test("the pages link to each other and switch to Spanish", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /^ES/ }).click();

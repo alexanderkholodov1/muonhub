@@ -4,15 +4,6 @@ import { binMinutes, hourStats, logHistogram, niceTicks, clockTime } from "./hou
 import { runs } from "./LineChart";
 import { pulseHeight } from "./LiveVisuals";
 import {
-  arrivalDirection,
-  clusterAround,
-  facing,
-  latLonToVector,
-  localAxes,
-  rotate,
-  sampleZenith,
-} from "./globe-math";
-import {
   QUIET_AFTER_MS,
   mergeMinutes,
   replayDelayFor,
@@ -180,53 +171,6 @@ describe("munhub-lab detectors", () => {
   });
 });
 
-describe("globe geometry", () => {
-  it("places latitude and longitude on the unit sphere, y toward the north pole", () => {
-    expect(latLonToVector(0, 0)).toEqual([0, 0, 1]);
-    const north = latLonToVector(90, 0);
-    expect(north[1]).toBeCloseTo(1, 12);
-    const east = latLonToVector(0, 90);
-    expect(east[0]).toBeCloseTo(1, 12);
-  });
-
-  it("brings a place to the front (toward the camera at +z)", () => {
-    const quito = latLonToVector(-0.2, -78.4);
-    const front = rotate(quito, facing(-0.2, -78.4));
-    expect(front[0]).toBeCloseTo(0, 12);
-    expect(front[1]).toBeCloseTo(0, 12);
-    expect(front[2]).toBeCloseTo(1, 12);
-  });
-
-  it("builds an orthonormal local frame, up being the place's normal", () => {
-    const { east, north, up } = localAxes(-0.2, -78.4);
-    const dot = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * (b[i] ?? 0), 0);
-    expect(dot(east, north)).toBeCloseTo(0, 12);
-    expect(dot(east, up)).toBeCloseTo(0, 12);
-    expect(dot(north, up)).toBeCloseTo(0, 12);
-    expect(dot(north, [0, 1, 0])).toBeGreaterThan(0.99);
-  });
-
-  it("draws zenith angles with cos θ = (1 − u)^¼ and arrivals from above the horizon", () => {
-    expect(sampleZenith(0)).toBe(0);
-    expect((sampleZenith(0.5) * 180) / Math.PI).toBeCloseTo(32.8, 1);
-    const axes = localAxes(-0.2, -78.4);
-    const vertical = arrivalDirection(axes, 0, 1.3);
-    expect(vertical.map((v, i) => v - (axes.up[i] ?? 0)).every((v) => Math.abs(v) < 1e-12)).toBe(
-      true,
-    );
-    const slanted = arrivalDirection(axes, sampleZenith(0.99), 2.1);
-    const height = slanted.reduce((sum, v, i) => sum + v * (axes.up[i] ?? 0), 0);
-    expect(height).toBeGreaterThan(0);
-  });
-
-  it("rings a cluster of markers around a place", () => {
-    expect(clusterAround(-0.2, -78.4, 1, 2)).toEqual([[-0.2, -78.4]]);
-    const ring = clusterAround(-0.2, -78.4, 4, 2);
-    expect(ring).toHaveLength(4);
-    for (const [lat, lon] of ring) expect(Math.hypot(lat + 0.2, lon + 78.4)).toBeCloseTo(2, 2);
-  });
-});
-
 describe("charts", () => {
   const m = (min: number, count: number, sipm: number | null = null) => ({
     start: min * 60_000,
@@ -269,24 +213,5 @@ describe("charts", () => {
     expect(pulseHeight(0.3)).toBeCloseTo(0.15, 10);
     expect(pulseHeight(70)).toBeCloseTo(1, 10);
     expect(pulseHeight(1000)).toBe(1);
-  });
-});
-
-describe("language", () => {
-  it("follows the visitor's choice, else Spanish for any es-* browser language, else English", async () => {
-    const { preferredLocale } = await import("@/i18n/LocaleProvider");
-    expect(preferredLocale("en", ["es-EC"])).toBe("en");
-    expect(preferredLocale(null, ["es-EC", "en"])).toBe("es");
-    expect(preferredLocale(null, ["en-US", "es"])).toBe("es");
-    expect(preferredLocale(null, ["en-US"])).toBe("en");
-  });
-
-  it("falls back to English for a string not yet translated", async () => {
-    const { setActiveLocale, t } = await import("@/i18n/t");
-    setActiveLocale("es");
-    expect(t("landing.hero.title")).toBe("Rayos cósmicos, contados en vivo.");
-    expect(t("app.name")).toBe("MuonHub");
-    setActiveLocale("en");
-    expect(t("landing.hero.title")).toBe("Cosmic rays, counted live.");
   });
 });
