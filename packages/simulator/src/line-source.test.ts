@@ -67,7 +67,10 @@ describe("createVirtualDetector", () => {
     const a = renderDeviceLines(simulate(big));
     const b = renderDeviceLines(simulate(big));
     expect(a.length).toBeGreaterThan(100_000);
-    expect(a).toEqual(b);
+    expect(b.length).toBe(a.length);
+    // Line by line, serialised: toEqual on 10⁵ objects took ~30 s and timed out under load.
+    const firstDifference = a.findIndex((line, i) => JSON.stringify(line) !== JSON.stringify(b[i]));
+    expect(firstDifference).toBe(-1);
   });
 
   it("paced mode with an injected clock emits at the expected host times (CA10)", async () => {

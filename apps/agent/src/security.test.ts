@@ -118,17 +118,20 @@ describe("panel authentication", () => {
   });
 
   it("delays each wrong token a little, per connection", async () => {
-    const { daemon } = await daemonWith({ failDelayMs: 150 });
+    // A delay large against scheduling noise (a loaded machine adds a few hundred ms): two wrong
+    // tokens at once take ≈ 1 s when the delay is per connection, ≥ 2 s when it is serialised.
+    const delay = 1_000;
+    const { daemon } = await daemonWith({ failDelayMs: delay });
     await until(() => daemon.panel?.state === "listening");
     const port = daemon.panel!.port;
     const t0 = Date.now();
     await Promise.all([get(port, "/auth?token=a"), get(port, "/auth?token=b")]);
     const dt = Date.now() - t0;
-    expect(dt).toBeGreaterThanOrEqual(140);
-    expect(dt).toBeLessThan(290); // concurrent: the delay is per connection, not serialised
+    expect(dt).toBeGreaterThanOrEqual(delay - 10);
+    expect(dt).toBeLessThan(1.8 * delay); // concurrent: the delay is per connection, not serialised
     const t1 = Date.now();
     expect(await get(port, `/auth?token=${"t".repeat(64)}`)).toBe(303);
-    expect(Date.now() - t1).toBeLessThan(140);
+    expect(Date.now() - t1).toBeLessThan(delay - 10); // the right token is never delayed
   });
 });
 

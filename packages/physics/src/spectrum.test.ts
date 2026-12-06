@@ -132,8 +132,10 @@ describe("fitMpv", () => {
   it("MPV (robustness): Landau sample, noise = 0, within 3 % of the Landau MPV", () => {
     // Landau density φ(λ) = (1/π)∫₀^∞ exp(−t ln t − λt) sin(πt) dt, mode ≈ −0.2228.
     const landau = (lam: number): number => {
-      const n = 4000;
-      const tmax = 60;
+      // The integrand falls as exp(−t ln t): below 1e-26 by t = 20, so t ≤ 30 in steps of 0.02 is
+      // exact to the test's precision at a fraction of the cost (it timed out under a loaded run).
+      const n = 1500;
+      const tmax = 30;
       const h = tmax / n;
       let s = 0;
       for (let i = 1; i < n; i++) {
@@ -144,7 +146,7 @@ describe("fitMpv", () => {
     };
     const mpv = 60;
     const xi = 6; // x = mpv + xi·(λ + 0.2228)
-    const grid = 4000;
+    const grid = 800; // steps of 0.24 for a density about 6 wide
     const hi = 190;
     const xs: number[] = [];
     const cs: number[] = [];
@@ -176,7 +178,7 @@ describe("fitMpv", () => {
     expect(fit.status).toBe("ok");
     // The Moyal approximation is biased for the true Landau shape; documented tolerance 3 %.
     expect(Math.abs((fit.mpv as number) - mpv) / mpv).toBeLessThan(0.03);
-  });
+  }, 30_000);
 
   it("is not computable for poor or invalid histograms", () => {
     expect(fitMpv(buildAmplitudeHistogram([], { edges: [0, 1], unit: "mV" }, sat)).status).toBe(
