@@ -16,6 +16,10 @@ import { memoryLogger } from "./log.js";
 import { createShutdown } from "./shutdown.js";
 import { makeHarness, scriptedFactory, until } from "./testing/harness.js";
 
+// Unix file modes, Unix sockets and /proc exist on Linux and macOS only, where the agent is installed
+// (ADR-007); these tests run there (CI is Linux) and are skipped on Windows.
+const onWindows = process.platform === "win32";
+
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -128,7 +132,7 @@ describe("panel authentication", () => {
   });
 });
 
-describe("control socket and status", () => {
+describe.skipIf(onWindows)("control socket and status", () => {
   it("status is served over a Unix socket (mode 0660), without the panel and without the token", async () => {
     const { daemon, dir } = await daemonWith({ panel: false });
     expect(daemon.panel).toBeNull();
@@ -200,7 +204,7 @@ describe("systemd socket activation", () => {
   });
 });
 
-describe("panel-url listener verification", () => {
+describe.skipIf(onWindows)("panel-url listener verification", () => {
   const tcp = (inode: string, port = 8787): string =>
     "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n" +
     `   0: 0100007F:${port.toString(16).toUpperCase()} 00000000:0000 0A 00000000:00000000 00:00000000 00000000   999        0 ${inode} 1 0000000000000000 100 0 0 10 0\n`;

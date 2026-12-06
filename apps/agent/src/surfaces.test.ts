@@ -21,6 +21,10 @@ import {
   munraLine,
 } from "./testing/harness.js";
 
+// Unix file modes, Unix sockets and /proc exist on Linux and macOS only, where the agent is installed
+// (ADR-007); these tests run there (CI is Linux) and are skipped on Windows.
+const onWindows = process.platform === "win32";
+
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   for (const c of cleanups.splice(0).reverse()) await c();
@@ -337,7 +341,7 @@ describe("CA18: local surface", () => {
     await until(() => daemon.panel?.state === "listening");
   });
 
-  it("the panel token file is created with mode 0600", () => {
+  it.skipIf(onWindows)("the panel token file is created with mode 0600", () => {
     const dir = mkdtempSync(join(tmpdir(), "mh-tok-"));
     cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
     const p = join(dir, "panel-token");
@@ -349,46 +353,49 @@ describe("CA18: local surface", () => {
 });
 
 describe("raw mirror (FR16, CA18)", () => {
-  it("tees every raw line to a daily log and to a socket; a slow reader is dropped without stalling", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "mh-mirror-"));
-    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
-    const logger = memoryLogger();
-    const mirror = new RawMirror({
-      logDir: join(dir, "raw"),
-      socketPath: join(dir, "raw.sock"),
-      reporter: new Reporter(logger),
-      bufferLimit: 64 * 1024,
-    });
-    await mirror.start();
-    cleanups.push(() => mirror.stop());
-    expect(statSync(join(dir, "raw.sock")).mode & 0o777).toBe(0o660);
-    // a fast reader
-    const fast = createConnection(join(dir, "raw.sock"));
-    let received = "";
-    fast.on("data", (d) => (received += d.toString()));
-    // a reader that never reads
-    const slow = createConnection(join(dir, "raw.sock"));
-    slow.pause();
-    await until(() => mirror.stats.clients === 2);
-    const t0 = Date.now();
-    const line = "x".repeat(1000);
-    for (let i = 0; i < 4000; i++) {
-      mirror.write(`${String(i)} ${line}`, T0);
-      if (i % 20 === 0) await new Promise((r) => setImmediate(r)); // lines arrive over time
-    }
-    expect(Date.now() - t0).toBeLessThan(2000); // acquisition is never blocked
-    await until(() => mirror.stats.droppedClients >= 1);
-    expect(mirror.stats.clients).toBe(1);
-    await until(() => received.includes("3999 "));
-    fast.destroy();
-    slow.destroy();
-    await mirror.stop();
-    const log = readFileSync(join(dir, "raw", "2026-01-01.log"), "utf8")
-      .trim()
-      .split("\n");
-    expect(log).toHaveLength(4000);
-    expect(log[0]).toMatch(/^2026-01-01T00:00:00.000Z\t0 x/);
-  });
+  it.skipIf(onWindows)(
+    "tees every raw line to a daily log and to a socket; a slow reader is dropped without stalling",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "mh-mirror-"));
+      cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+      const logger = memoryLogger();
+      const mirror = new RawMirror({
+        logDir: join(dir, "raw"),
+        socketPath: join(dir, "raw.sock"),
+        reporter: new Reporter(logger),
+        bufferLimit: 64 * 1024,
+      });
+      await mirror.start();
+      cleanups.push(() => mirror.stop());
+      expect(statSync(join(dir, "raw.sock")).mode & 0o777).toBe(0o660);
+      // a fast reader
+      const fast = createConnection(join(dir, "raw.sock"));
+      let received = "";
+      fast.on("data", (d) => (received += d.toString()));
+      // a reader that never reads
+      const slow = createConnection(join(dir, "raw.sock"));
+      slow.pause();
+      await until(() => mirror.stats.clients === 2);
+      const t0 = Date.now();
+      const line = "x".repeat(1000);
+      for (let i = 0; i < 4000; i++) {
+        mirror.write(`${String(i)} ${line}`, T0);
+        if (i % 20 === 0) await new Promise((r) => setImmediate(r)); // lines arrive over time
+      }
+      expect(Date.now() - t0).toBeLessThan(2000); // acquisition is never blocked
+      await until(() => mirror.stats.droppedClients >= 1);
+      expect(mirror.stats.clients).toBe(1);
+      await until(() => received.includes("3999 "));
+      fast.destroy();
+      slow.destroy();
+      await mirror.stop();
+      const log = readFileSync(join(dir, "raw", "2026-01-01.log"), "utf8")
+        .trim()
+        .split("\n");
+      expect(log).toHaveLength(4000);
+      expect(log[0]).toMatch(/^2026-01-01T00:00:00.000Z\t0 x/);
+    },
+  );
 });
 
 describe("capture analysis (FR17)", () => {

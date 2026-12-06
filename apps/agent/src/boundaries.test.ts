@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { v2 as dp } from "@muonhub/data-provider";
 import { v2 } from "@muonhub/shared";
@@ -22,7 +23,7 @@ const code = (text: string): string =>
   text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 describe("CA8: provider boundary and no admin keys", () => {
-  const files = sources(new URL("./", import.meta.url).pathname);
+  const files = sources(fileURLToPath(new URL("./", import.meta.url)));
   it("imports no Firebase SDK; backend access goes through @muonhub/data-provider", () => {
     for (const f of files) {
       const text = readFileSync(f, "utf8");
@@ -125,7 +126,9 @@ describe("setup wizard backend (FR15)", () => {
       deviceId: string;
     };
     expect(v2.StreamIdSchema.safeParse(binding.streamId).success).toBe(true);
-    expect((statSync(w.bindingPath).mode & 0o777).toString(8)).toBe("600");
+    // Unix file modes exist on Linux and macOS only, where the agent is installed (ADR-007).
+    if (process.platform !== "win32")
+      expect((statSync(w.bindingPath).mode & 0o777).toString(8)).toBe("600");
     const station = await w.provider.getStation(binding.stationId);
     expect(station?.visibility).toBe("private");
     expect(station?.location.countryCode).toBe("EC");

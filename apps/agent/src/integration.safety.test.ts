@@ -18,11 +18,20 @@ import {
   type Harness,
 } from "./testing/harness.js";
 
+// Unix file modes, Unix sockets and /proc exist on Linux and macOS only, where the agent is installed
+// (ADR-007); these tests run there (CI is Linux) and are skipped on Windows.
+const onWindows = process.platform === "win32";
+
 const MIN = 60_000;
 const harnesses: Harness[] = [];
 const dirs: string[] = [];
+// Database files a test opens itself (one per simulated process): an agent does not close a store it
+// was given, and a killed process's store is closed by the operating system, so the test closes them.
+const openedStores: LocalStore[] = [];
+
 afterEach(async () => {
   for (const h of harnesses.splice(0)) await h.agent.stop().catch(() => undefined);
+  for (const s of openedStores.splice(0)) s.close();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -44,19 +53,22 @@ const settle = async (h: Harness): Promise<void> => {
 };
 
 describe("CA5: sign-in persistence", () => {
-  it("creates the credential file with mode 0600 and refuses a file others can read", () => {
-    const dir = mkdtempSync(join(tmpdir(), "mh-cred-"));
-    dirs.push(dir);
-    const path = join(dir, "credentials");
-    const store = createFileCredentialStore(path);
-    store.write("refresh-token-xyz");
-    expect(statSync(path).mode & 0o777).toBe(0o600);
-    expect(store.read()).toBe("refresh-token-xyz");
-    chmodSync(path, 0o644);
-    expect(() => store.read()).toThrow(/0600/);
-    store.clear();
-    expect(store.read()).toBeNull();
-  });
+  it.skipIf(onWindows)(
+    "creates the credential file with mode 0600 and refuses a file others can read",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "mh-cred-"));
+      dirs.push(dir);
+      const path = join(dir, "credentials");
+      const store = createFileCredentialStore(path);
+      store.write("refresh-token-xyz");
+      expect(statSync(path).mode & 0o777).toBe(0o600);
+      expect(store.read()).toBe("refresh-token-xyz");
+      chmodSync(path, 0o644);
+      expect(() => store.read()).toThrow(/0600/);
+      store.clear();
+      expect(store.read()).toBeNull();
+    },
+  );
 
   it("a restarted process restores the session from the stored token and uploads", async () => {
     const { h, src } = await boot({ signedIn: false, withProvider: true });
@@ -312,6 +324,7 @@ describe("CA15: crash recovery", () => {
     dirs.push(dir);
     const dbPath = join(dir, "agent.db");
     const storeA = await openLocalStore({ path: dbPath });
+    openedStores.push(storeA);
     const a = await boot({ store: storeA });
     // 4.5 minutes of data: 3 complete minutes stored, the 4th is in progress in memory
     a.src.push(...dataChunks({ fromHost: T0 + 30_000, count: 4 * 60 + 30, firstId: 1 }));
@@ -320,6 +333,7 @@ describe("CA15: crash recovery", () => {
     expect(stored).toBeGreaterThanOrEqual(3);
     // the process is killed: nothing runs again for A; a new process starts on the same file
     const storeB = await openLocalStore({ path: dbPath });
+    openedStores.push(storeB);
     const factory = scriptedFactory();
     const b = await makeHarness({
       factory,
@@ -348,10 +362,12 @@ describe("CA15: crash recovery", () => {
     dirs.push(dir);
     const dbPath = join(dir, "agent.db");
     const storeA = await openLocalStore({ path: dbPath });
+    openedStores.push(storeA);
     const a = await boot({ store: storeA });
     a.src.push(...dataChunks({ fromHost: T0, count: 150, firstId: 1 }));
     await settle(a.h);
     const storeB = await openLocalStore({ path: dbPath });
+    openedStores.push(storeB);
     const b = await makeHarness({
       factory: scriptedFactory(),
       store: storeB,

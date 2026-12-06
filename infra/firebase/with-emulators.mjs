@@ -1,6 +1,6 @@
 // Runs a command against local Firebase emulators (auth, firestore, database) and always stops them after,
 // on any operating system:
-//   node <repo>/infra/firebase/with-emulators.mjs <command> [args...]
+//   node <repo>/infra/firebase/with-emulators.mjs [NAME=value...] <command> [args...]
 // `firebase emulators:exec` leaves its Java emulators running on Windows after the command ends, holding
 // their ports for the next run. This starts them, waits for their ports, runs the command with the same
 // *_EMULATOR_HOST variables emulators:exec sets, then stops the whole process tree.
@@ -20,7 +20,14 @@ const emulators = JSON.parse(readFileSync(config, "utf8")).emulators;
 const address = (name) => `${emulators[name].host}:${emulators[name].port}`;
 const windows = process.platform === "win32";
 
-const [command, ...args] = process.argv.slice(2);
+// Leading NAME=value arguments are set in the command's environment, as a POSIX shell would.
+const argv = process.argv.slice(2);
+const extraEnv = {};
+while (argv[0] !== undefined && /^[A-Z_][A-Z0-9_]*=/.test(argv[0])) {
+  const [name, ...value] = argv.shift().split("=");
+  extraEnv[name] = value.join("=");
+}
+const [command, ...args] = argv;
 if (!command) {
   console.error("usage: node infra/firebase/with-emulators.mjs <command> [args...]");
   process.exit(2);
@@ -117,6 +124,7 @@ try {
     shell: windows && !command.endsWith(".exe") && command !== process.execPath,
     env: {
       ...process.env,
+      ...extraEnv,
       GCLOUD_PROJECT: project,
       FIREBASE_AUTH_EMULATOR_HOST: address("auth"),
       FIRESTORE_EMULATOR_HOST: address("firestore"),
