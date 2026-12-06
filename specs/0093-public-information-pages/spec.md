@@ -26,7 +26,8 @@ the agent at the laboratory; Contact waits for an address from the maintainer).
 - **FR2 — About (`/about`):** what MuonHub is; who is behind it, as far as known (created by
   Alexander Kholodov; first detector at LEOPARD Lab, USFQ; MuNRa firmware from CosmicWatch v3X; MIT
   code on GitHub); the history from MuNRa 1.0 to MuonHub 6; that this is a beta whose live data
-  still comes, read-only, from v5. No contact address.
+  still comes, read-only, from v5. Contact: the maintainer's Google account (his decision, 2026-12-06),
+  also in the footer of every public page.
 - **FR3 — Join (`/join`):** the steps to add a station as they exist today: account, station (exact
   location private, public precision chosen by the owner), device (CosmicWatch v2, v3X, MuNRa),
   stream, the agent on Linux (Ubuntu x64, link to its guide), sharing; what comes later (other

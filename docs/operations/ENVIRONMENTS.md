@@ -129,7 +129,7 @@ the architecture.
 | Resource | State (2026-12-06, set up by the agent at the maintainer's word) |
 |---|---|
 | Web app registration | `MuonHub web (dev)`, App ID `1:711539499385:web:3d05283e7b14845e8dcfa8` (public configuration) **[verified by running]** |
-| Authentication | Initialised; **email and password enabled**; authorized domains `muonhub-dev.firebaseapp.com`, `muonhub-dev.web.app` (preview-channel domains are added by Hosting when a channel is deployed) **[verified by running]**. **Google sign-in not enabled:** Google's consent screen requires a support email, which is shown to whoever signs in; waits for the maintainer to name one. |
+| Authentication | Initialised; **email and password enabled**; authorized domains `muonhub-dev.firebaseapp.com`, `muonhub-dev.web.app` (preview-channel domains are added by Hosting when a channel is deployed) **[verified by running]**. **Google sign-in enabled** 2026-12-06, consent-screen name "MuonHub (dev)", support email the maintainer's Google account (his choice) **[verified by running]**. |
 | Cloud Firestore | `(default)`, Standard, `nam5`, delete protection on; v2 rules and indexes deployed from `efa8976`; anonymous list denied (403) **[verified by running]** |
 | Realtime Database | `muonhub-dev-default-rtdb`, `us-central1`; v2 rules deployed from `efa8976`; anonymous read of the root denied (401) **[verified by running]** |
 
@@ -142,7 +142,8 @@ API (`type: DEFAULT_DATABASE`), because the CLI only offers it through `firebase
 ## Development and betas (ADR-010, 2026-12-05)
 
 - **Development** runs on localhost against the Firebase emulators and the virtual detector, on any
-  operating system (`infra/firebase/with-emulators.mjs`); nothing touches a cloud project.
+  operating system (`infra/firebase/with-emulators.mjs`); nothing touches a cloud project. One command:
+  `pnpm --filter @muonhub/web dev:local` serves <http://localhost:3000> against them.
 - **Published betas** go to a temporary Hosting link (preview channel) in **`muonhub-dev`**, a
   separate free project with its own databases, so trying a beta never touches `muonhub` or v5.
   Preview channels expire after at most 30 days and are renewed with each beta.

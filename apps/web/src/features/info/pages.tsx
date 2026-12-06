@@ -3,7 +3,7 @@
 import React, { type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { t } from "@/i18n/t";
-import { BUILD_VERSION, REPO_URL, repoFile } from "@/lib/build";
+import { BUILD_VERSION, CONTACT_EMAIL, REPO_URL, repoFile } from "@/lib/build";
 import { HISTORY, REFERENCES } from "./content";
 import { InfoPage } from "./InfoPage";
 
@@ -166,6 +166,18 @@ export function AboutPage(): ReactNode {
               <a className={linkClass} href={REPO_URL}>
                 {t("landing.footer.source")}
                 <ExternalLink size={16} aria-hidden="true" />
+              </a>
+            </p>
+          ),
+        },
+        {
+          id: "contact",
+          title: "about.contact.title",
+          extra: (
+            <p className="mt-6 max-w-3xl text-lg text-secondary">
+              {t("about.contact.body")}{" "}
+              <a className={linkClass} href={`mailto:${CONTACT_EMAIL}`}>
+                {CONTACT_EMAIL}
               </a>
             </p>
           ),

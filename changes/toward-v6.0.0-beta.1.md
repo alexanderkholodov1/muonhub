@@ -74,7 +74,8 @@ Data layer v2 in `packages/data-provider` (`v2` namespace): a `DataProviderV2` i
   behind MuonHub and its history from MuNRa), **Join** (the six steps to add a station) and **Open
   data** (licences, what a minute holds, how to cite). The header links Science and Join; the footer
   every public page; each new page has its own tab title.
-- `muonhub-dev`, the Firebase project of the betas: web app, accounts by email and password, Firestore
+- A contact address in the footer of every public page and on `/about`.
+- `muonhub-dev`, the Firebase project of the betas: web app, accounts by email and password or Google, Firestore
   and the Realtime Database with the v2 rules.
 
 ### Changed

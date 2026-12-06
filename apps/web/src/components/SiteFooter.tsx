@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { FolderGit2 } from "lucide-react";
+import { FolderGit2, Mail } from "lucide-react";
 import { t, type MessageKey } from "@/i18n/t";
-import { BUILD_VERSION, REPO_URL } from "@/lib/build";
+import { BUILD_VERSION, CONTACT_EMAIL, REPO_URL } from "@/lib/build";
 
 const PAGES: readonly { href: string; label: MessageKey }[] = [
   { href: "/", label: "nav.home" },
@@ -38,6 +38,13 @@ export function SiteFooter(): ReactNode {
               {t(page.label)}
             </Link>
           ))}
+          <a
+            className="inline-flex items-center gap-2 hover:text-text"
+            href={`mailto:${CONTACT_EMAIL}`}
+          >
+            <Mail size={16} aria-hidden="true" />
+            {t("landing.footer.contact")}
+          </a>
           <a className="inline-flex items-center gap-2 hover:text-text" href={REPO_URL}>
             <FolderGit2 size={16} aria-hidden="true" />
             {t("landing.footer.source")}

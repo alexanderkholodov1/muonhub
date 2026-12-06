@@ -1,3 +1,6 @@
+/** The project's public contact address (the maintainer's choice, 2026-12-06). */
+export const CONTACT_EMAIL = "kholodov.alexander1@gmail.com";
+
 /** The public repository. */
 export const REPO_URL = "https://github.com/alexanderkholodov1/MuonHub";
 

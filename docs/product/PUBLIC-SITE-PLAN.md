@@ -103,7 +103,7 @@
 
 ### 10. Contact (`/contact`)
 - **Purpose:** reach the team.
-- **Content:** the real contact address (open question — the current landing shows an unverified
+- **Content (2026-12-06: the address is in the footer and on `/about`; a page of its own is not needed yet):** the real contact address (open question — the current landing shows an unverified
   address) and the project's public repository.
 
 ### Signed-in area (outside this plan)

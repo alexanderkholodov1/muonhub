@@ -265,8 +265,8 @@ So that neither instrument forces a rewrite later:
 
 ## Open questions
 
-1. **Contact address:** the current landing page shows `contact@munhub.usfq.edu.ec`, which is
-   unverified and likely invented. The real address is needed before M2 ships.
+1. ~~**Contact address:**~~ resolved 2026-12-06: the maintainer's Google account, in the footer and on
+   `/about` (spec 0093).
 2. **Bring Your Own DataBase:** scope of the PoC, and whether it could ever become paid (decision D26
    says no billing in v6).
 3. **Raw cloud upload (admin-gated):** milestone placement and the quota it may use.

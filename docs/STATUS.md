@@ -23,7 +23,7 @@ Versions, branches and releases follow CASPIAN (ADR-010); the plan is
 | 1 | CASPIAN versioning (ADR-010) | ✅ |
 | 2 | Roadmap rewritten; parallel projects | ✅ |
 | 3 | Branch up to date; useless tests and CI removed; every suite runs on Windows, macOS, Linux | ✅ CI green on GitHub |
-| 4 | Accounts in Firebase (`muonhub-dev`: email and password on; Google waits for a support email) | ✅ |
+| 4 | Accounts in Firebase (`muonhub-dev`: email and password, Google) | ✅ |
 | 5 | Remaining public pages (science, about, join, data) — spec 0093 | 🔄 built; waits for his review on localhost |
 | 6 | Polish what exists, phone and computer | ⏳ |
 | 7 | Independent review | ⏳ |
@@ -46,11 +46,10 @@ suites. Details: [`product/plans/M1-core-agent.md`](product/plans/M1-core-agent.
 
 ## Open questions for the maintainer
 
-1. **Contact address for the website:** the site shows none until he gives one.
-2. **Remote access to the lab PC:** a separate lab tailnet whose PC is shared to his account,
+1. **Remote access to the lab PC:** a separate lab tailnet whose PC is shared to his account,
    proposed in [`audit/2026-11-06-SESSION-RECORD.md`](audit/2026-11-06-SESSION-RECORD.md) §6. Not
    blocking: the laboratory work runs beside the releases.
-3. **The two new instruments** (seismic sensor, muograph): read once the lab PC is reachable; their
+2. **The two new instruments** (seismic sensor, muograph): read once the lab PC is reachable; their
    projects are parked.
 
 **Open, decided later:**
@@ -63,7 +62,8 @@ suites. Details: [`product/plans/M1-core-agent.md`](product/plans/M1-core-agent.
 **Decided 2026-12-05:** CASPIAN versioning and release-gated validation (ADR-010); first release
 `v6.0.0-beta.1`; public profiles (member names) ship in it; OpenFreeMap for map tiles; betas on
 `muonhub-dev` (created by the maintainer that day); the seismic channel and muography parked as
-parallel projects; the articles wait for his word.
+parallel projects; the articles wait for his word. **2026-12-06:** the site's contact address is his Google
+account; `main` keeps its history (no rewrite) and receives the merge when `6.0.0` is ready.
 
 ## Environment
 
