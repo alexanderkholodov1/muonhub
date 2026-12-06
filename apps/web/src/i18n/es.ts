@@ -9,6 +9,9 @@ export const es: Partial<Record<MessageKey, string>> = {
   "nav.signIn": "Iniciar sesión",
   "nav.signUp": "Crear cuenta",
   "nav.signOut": "Cerrar sesión",
+  "auth.demo": "Demo",
+  "auth.demoHint":
+    "Solo con los emuladores locales: entra en una cuenta de prueba, sin correo real.",
   "nav.myStations": "Mis estaciones",
   "nav.account": "Cuenta",
   "nav.skipToContent": "Saltar al contenido",

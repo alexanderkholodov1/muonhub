@@ -14,6 +14,7 @@ import { RequireAuth } from "@/features/auth/RequireAuth";
 import { SignedInHome } from "@/features/home/SignedInHome";
 import { VerificationBanner } from "@/features/auth/VerificationBanner";
 import { SiteHeader } from "@/components/SiteHeader";
+import { DEMO_ACCOUNT } from "@/features/auth/demo";
 import { safeNext } from "@/features/auth/safe-next";
 import { t } from "@/i18n/t";
 
@@ -274,6 +275,26 @@ describe("protected routes and sign-in (CA5)", () => {
     await userEvent.click(screen.getByRole("button", { name: t("auth.google") }));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/app"));
     expect(provider.currentUser()).not.toBeNull();
+  });
+  it("shows Demo only against the emulators and signs in to the demo account, created once", async () => {
+    const { provider } = fixture();
+    vi.stubEnv("NEXT_PUBLIC_DEMO_LOGIN", "1");
+    vi.stubEnv("NEXT_PUBLIC_USE_EMULATORS", "0");
+    let view = mount(provider, <SignInForm />);
+    expect(screen.queryByRole("button", { name: t("auth.demo") })).toBeNull();
+    view.unmount();
+    vi.stubEnv("NEXT_PUBLIC_USE_EMULATORS", "1");
+    for (let visit = 0; visit < 2; visit += 1) {
+      navigation.replace.mockClear();
+      view = mount(provider, <SignInForm />);
+      await userEvent.click(screen.getByRole("button", { name: t("auth.demo") }));
+      await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/app"));
+      const user = provider.currentUser();
+      expect(user?.email).toBe(DEMO_ACCOUNT.email);
+      expect((await provider.getUser(user?.uid ?? ""))?.username).toBe(DEMO_ACCOUNT.username);
+      await provider.signOut();
+      view.unmount();
+    }
   });
 });
 

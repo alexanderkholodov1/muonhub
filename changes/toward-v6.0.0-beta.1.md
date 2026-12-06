@@ -77,6 +77,9 @@ Data layer v2 in `packages/data-provider` (`v2` namespace): a `DataProviderV2` i
 - A contact address in the footer of every public page and on `/about`.
 - `muonhub-dev`, the Firebase project of the betas: web app, accounts by email and password or Google, Firestore
   and the Realtime Database with the v2 rules.
+- A **Demo** button on the sign-in page, only when the site runs against the local emulators: it
+  signs in to a test account (created the first time) so trying the site needs no real address. A
+  build for a cloud project never shows it.
 
 ### Changed
 - `@muonhub/agent` hardening: the panel port is held by `muonhub-agent-panel.socket` (systemd socket activation) so it survives restarts; `muonhub-agent status` uses a Unix control socket instead of TCP and the token; `panel-url` verifies the listener belongs to the service user; the v5 bridge refuses a missing `Origin` and no longer allows `"null"` by default; the panel has a per-connection failure delay instead of a global lockout; stricter systemd sandboxing; installer validates `--serial`, supports `--bundle-sha256`, stops on a failed GPG check and makes the Node tree `root:root`; a binding-triggered restart now flushes buffered raw lines first.

@@ -143,7 +143,9 @@ API (`type: DEFAULT_DATABASE`), because the CLI only offers it through `firebase
 
 - **Development** runs on localhost against the Firebase emulators and the virtual detector, on any
   operating system (`infra/firebase/with-emulators.mjs`); nothing touches a cloud project. One command:
-  `pnpm --filter @muonhub/web dev:local` serves <http://localhost:3000> against them.
+  `pnpm --filter @muonhub/web dev:local` serves <http://localhost:3000> against them. Its sign-in page
+  has a **Demo** button (`demo@muonhub.test`, an emulator-only account created on first use); it
+  needs both `NEXT_PUBLIC_DEMO_LOGIN=1` and `NEXT_PUBLIC_USE_EMULATORS=1`, so no cloud build shows it.
 - **Published betas** go to a temporary Hosting link (preview channel) in **`muonhub-dev`**, a
   separate free project with its own databases, so trying a beta never touches `muonhub` or v5.
   Preview channels expire after at most 30 days and are renewed with each beta.

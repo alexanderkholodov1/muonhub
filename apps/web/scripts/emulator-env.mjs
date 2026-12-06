@@ -11,4 +11,6 @@ export const EMULATOR_ENV = {
   NEXT_PUBLIC_USE_EMULATORS: "1",
   NEXT_PUBLIC_EMULATOR_HOST: "127.0.0.1",
   NEXT_PUBLIC_AUTH_GOOGLE: "0",
+  // The Demo sign-in button (features/auth/demo.ts); shown only when USE_EMULATORS is also "1".
+  NEXT_PUBLIC_DEMO_LOGIN: "1",
 };

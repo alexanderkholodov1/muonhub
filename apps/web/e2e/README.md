@@ -50,6 +50,7 @@ or uncaught page exception, including errors during sign-in and navigation.
 | Public network | Signed-out station list, private station absent, visible map canvas and module worker |
 | Private access | Second account gets the access error; private name, location and details absent |
 | Password reset | Known and unknown addresses show the same confirmation |
+| Demo sign-in | The Demo button reaches the signed-in home without typing an address (emulators only) |
 | Information pages | Science and Join from the header, Data and About from the footer, each with its heading and tab title; axe clean in both themes and viewports (spec 0093) |
 
 The dashboard test fixes browser `Date` at 30 seconds after the fixture boundary so freshness does

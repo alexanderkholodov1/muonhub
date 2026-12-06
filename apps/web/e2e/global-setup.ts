@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { v2 as dp } from "@muonhub/data-provider";
 import { v2 } from "@muonhub/shared";
+import { signInAsDemo } from "../src/features/auth/demo";
 import { StateSchema, stateFile } from "./state";
 
 const PROJECT = "demo-muonhub";
@@ -59,6 +60,10 @@ export default async function globalSetup(): Promise<void> {
 
   try {
     const owner = await account("owner");
+    // The Demo button's account exists before any page asks for it (no failed request in a page).
+    await signInAsDemo(owner.provider);
+    await owner.provider.signOut();
+    await owner.provider.signInWithEmail(owner.credentials.email, owner.credentials.password);
     const second = await account("second");
     const station = { id: dp.newStationId(), name: `TEST E2E public station ${run}` };
     const privateStation = {

@@ -34,6 +34,8 @@ export const en = {
   "auth.usernameBoundary": "Start and end your username with a letter or digit.",
   "auth.usernameTaken": "This username is already taken. Choose another.",
   "auth.google": "Sign in with Google",
+  "auth.demo": "Demo",
+  "auth.demoHint": "Local emulators only: signs in to a test account, no real email needed.",
   "auth.forgotPassword": "Forgot password?",
   "auth.resetTitle": "Reset your password",
   "auth.sendReset": "Send reset email",

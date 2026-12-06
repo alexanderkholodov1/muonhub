@@ -103,6 +103,13 @@ test("the information pages are reached from the header and the footer (spec 009
   await expect(page.getByRole("heading", { level: 1, name: t("about.title") })).toBeVisible();
 });
 
+test("the Demo button signs in without a real address (local emulators only)", async ({ page }) => {
+  await page.goto("/signin?next=%2Fapp");
+  await page.getByRole("button", { name: t("auth.demo"), exact: true }).click();
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("region", { name: t("nav.myStations"), exact: true })).toBeVisible();
+});
+
 test("signed-out app redirects and sign-in returns to owned stations", async ({ page, seed }) => {
   await page.goto("/app");
   await expect(page).toHaveURL("/signin?next=%2Fapp");

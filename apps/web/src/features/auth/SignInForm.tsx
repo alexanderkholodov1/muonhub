@@ -9,6 +9,7 @@ import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { Field } from "./fields";
+import { demoLoginEnabled, signInAsDemo } from "./demo";
 import { safeNext } from "./safe-next";
 
 export function SignInForm(): ReactNode {
@@ -17,15 +18,20 @@ export function SignInForm(): ReactNode {
   const params = useSearchParams();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function signIn(event?: FormEvent<HTMLFormElement>): Promise<void> {
+  async function signIn(
+    event?: FormEvent<HTMLFormElement>,
+    method: "google" | "demo" = "google",
+  ): Promise<void> {
     event?.preventDefault();
     if (provider === null || busy) return;
     const data = event ? new FormData(event.currentTarget) : null;
     setBusy(true);
     setError(null);
     try {
-      if (data === null) await provider.signInWithGoogle();
-      else await provider.signInWithEmail(String(data.get("email")), String(data.get("password")));
+      if (data !== null)
+        await provider.signInWithEmail(String(data.get("email")), String(data.get("password")));
+      else if (method === "demo") await signInAsDemo(provider);
+      else await provider.signInWithGoogle();
       router.replace(safeNext(params.get("next")));
     } catch (error) {
       setError(errorMessage(error));
@@ -66,6 +72,19 @@ export function SignInForm(): ReactNode {
         >
           {t("auth.google")}
         </Button>
+      )}
+      {demoLoginEnabled() && (
+        <div className="space-y-2">
+          <Button
+            size="lg"
+            variant="secondary"
+            disabled={provider === null || busy}
+            onClick={() => void signIn(undefined, "demo")}
+          >
+            {t("auth.demo")}
+          </Button>
+          <p className="text-sm text-muted">{t("auth.demoHint")}</p>
+        </div>
       )}
       <div className="flex flex-wrap gap-6">
         <Link className="underline" href="/reset">
