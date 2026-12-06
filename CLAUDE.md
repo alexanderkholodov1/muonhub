@@ -28,6 +28,7 @@ pnpm lint           # eslint
 pnpm typecheck      # strict TypeScript across the workspace
 pnpm --filter @muonhub/shared test                   # single-package run
 pnpm --filter @muonhub/data-provider test:emulator   # Firebase emulator tests (needs Java 21)
+pnpm --filter @muonhub/web dev:local                 # localhost:3000 against the emulators (Ctrl+C stops both)
 pnpm format:check   # Prettier check (code only; Markdown is formatted by hand)
 pnpm --filter @muonhub/agent test:emulator           # the agent writing through the rules
 pnpm --filter @muonhub/web e2e                       # Playwright against the emulators

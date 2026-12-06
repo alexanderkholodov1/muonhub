@@ -3,22 +3,12 @@
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { EMULATOR_ENV } from "../scripts/emulator-env.mjs";
 
 const webDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // Always build for this isolated emulator project, never for the demo or production.
-const env = {
-  ...process.env,
-  NEXT_TELEMETRY_DISABLED: "1",
-  NEXT_PUBLIC_FIREBASE_API_KEY: "demo-api-key",
-  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "demo-muonhub.firebaseapp.com",
-  NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-muonhub",
-  NEXT_PUBLIC_FIREBASE_DATABASE_URL: "https://demo-muonhub-default-rtdb.firebaseio.com",
-  NEXT_PUBLIC_FIREBASE_APP_ID: "1:0:web:demo",
-  NEXT_PUBLIC_USE_EMULATORS: "1",
-  NEXT_PUBLIC_EMULATOR_HOST: "127.0.0.1",
-  NEXT_PUBLIC_AUTH_GOOGLE: "0",
-};
+const env = { ...process.env, ...EMULATOR_ENV };
 
 for (const args of [
   ["build"],
