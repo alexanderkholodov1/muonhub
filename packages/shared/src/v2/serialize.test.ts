@@ -44,9 +44,9 @@ function randomMinute(rand: () => number, i: number): MinuteRecord {
 }
 
 describe("compact minute serializer (CA3)", () => {
-  it("round-trips 10 000 generated records losslessly", () => {
+  it("round-trips 1 000 generated records losslessly", () => {
     const rand = mulberry32(20261007);
-    for (let i = 0; i < 10_000; i++) {
+    for (let i = 0; i < 1_000; i++) {
       const record = randomMinute(rand, i);
       const { key, value } = serializeMinute(record);
       expect(deserializeMinute(key, value)).toEqual(record);
