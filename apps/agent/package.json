@@ -1,6 +1,5 @@
 {
   "name": "@muonhub/agent",
-  "version": "6.0.0-alpha.2.5",
   "private": true,
   "description": "MuonHub agent — headless Node.js 24 daemon that reads devices over serial, keeps every raw line locally, and syncs complete-minute records (spec 0087, ADR-007)",
   "license": "MIT",
@@ -11,14 +10,14 @@
     "muonhub-agent": "./dist/cli.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../scripts/build-version.mjs dist/build-info.json",
     "test": "vitest run",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "dev": "tsc --watch",
     "clean": "rm -rf dist *.tsbuildinfo",
-    "test:emulator": "firebase emulators:exec --only auth,firestore,database --project demo-muonhub --config ../../infra/firebase/firebase.json \"vitest run --config vitest.emulator.config.ts\"",
-    "rehearsal": "MUONHUB_REHEARSAL=1 firebase emulators:exec --only auth,firestore,database --project demo-muonhub --config ../../infra/firebase/firebase.json \"vitest run --config vitest.emulator.config.ts src/rehearsal.emulator.test.ts\""
+    "test:emulator": "node ../../infra/firebase/with-emulators.mjs vitest run --config vitest.emulator.config.ts",
+    "rehearsal": "node ../../infra/firebase/with-emulators.mjs MUONHUB_REHEARSAL=1 vitest run --config vitest.emulator.config.ts src/rehearsal.emulator.test.ts"
   },
   "engines": {
     "node": ">=24"

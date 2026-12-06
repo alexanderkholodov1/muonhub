@@ -6,6 +6,8 @@ import { FolderGit2 } from "lucide-react";
 import { t } from "@/i18n/t";
 
 const REPO_URL = "https://github.com/alexanderkholodov1/MuonHub";
+/** Set at build time from the git tags (next.config.ts); never typed by hand. */
+const BUILD_VERSION = process.env.NEXT_PUBLIC_BUILD_VERSION ?? "unknown";
 
 /** The public pages' footer, a night band in both themes, with the same links as the header. */
 export function SiteFooter(): ReactNode {
@@ -19,6 +21,9 @@ export function SiteFooter(): ReactNode {
           </p>
           <p>{t("landing.footer.origin")}</p>
           <p className="text-muted">{t("landing.footer.dataNote")}</p>
+          <p className="font-mono text-xs text-muted">
+            {t("landing.footer.version", { version: BUILD_VERSION })}
+          </p>
         </div>
         <nav aria-label={t("nav.footer")} className="flex flex-col gap-2">
           <Link href="/" className="hover:text-text">

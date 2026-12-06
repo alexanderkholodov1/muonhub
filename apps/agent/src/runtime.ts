@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { join } from "node:path";
 import { v2 as dp } from "@muonhub/data-provider";
-import { MUONHUB_VERSION, v2 } from "@muonhub/shared";
+import { v2 } from "@muonhub/shared";
 import { Agent } from "./agent.js";
 import { createSystemClockProbe } from "./clock/clock.js";
 import { BindingSchema, loadConfig, type AgentConfig, type Binding } from "./config.js";
@@ -22,8 +22,25 @@ import { openLocalStore } from "./store/sqlite.js";
 import type { RefreshTokenSupport } from "./sync/auth.js";
 import { createFileCredentialStore } from "./sync/credentials.js";
 
-/** The agent reports the release it belongs to (ADR-008 lockstep), never a hand-kept copy. */
-export const AGENT_VERSION: string = MUONHUB_VERSION;
+/**
+ * The build the agent reports with its sessions: written to `dist/build-info.json` by the build from the
+ * git tags (scripts/build-version.mjs, ADR-010); "dev" when it runs from the sources.
+ */
+export const AGENT_VERSION: string = readBuildVersion();
+
+function readBuildVersion(): string {
+  try {
+    const info: unknown = JSON.parse(
+      readFileSync(new URL("./build-info.json", import.meta.url), "utf8"),
+    );
+    const version = (info as { version?: unknown }).version;
+    return typeof version === "string" && version.length > 0 && version.length <= 64
+      ? version
+      : "dev";
+  } catch {
+    return "dev";
+  }
+}
 
 export function stateFile(config: AgentConfig, name: string): string {
   return join(config.stateDir, name);

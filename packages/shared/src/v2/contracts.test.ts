@@ -246,7 +246,7 @@ describe("stream and session", () => {
       id: "sess1",
       streamId: STREAM,
       startedAt: T,
-      agentVersion: "6.0.0-alpha.1.3",
+      agentVersion: "test-agent",
       deviceTypeVersion: 1,
       timeProvenance: { source: "ntp", offsetMs: 3, measuredAt: T },
       counters: {

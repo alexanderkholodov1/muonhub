@@ -188,6 +188,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "landing.footer.origin":
     "Nació en el laboratorio LEOPARD de la Universidad San Francisco de Quito (USFQ). Creado por Alexander Kholodov.",
   "landing.footer.source": "Código fuente en GitHub",
+  "landing.footer.version": "Versión {version}",
   "landing.footer.dataNote":
     "Los datos en vivo de esta página se leen, solo lectura, de munhub-lab (MunHub v5) hasta que el nuevo agente de MuonHub funcione en el laboratorio.",
 };

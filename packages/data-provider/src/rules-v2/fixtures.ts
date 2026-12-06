@@ -274,7 +274,7 @@ export function session(streamId: string, id: string, closed = false): v2.Sessio
     streamId,
     startedAt,
     ...(closed ? { endedAt: startedAt + 60_000, endReason: "stop" } : {}),
-    agentVersion: "6.0.0-alpha.1.6",
+    agentVersion: "test-agent",
     deviceTypeVersion: 1,
     timeProvenance: { source: "ntp", offsetMs: 2, measuredAt: startedAt },
     counters: {

@@ -4,7 +4,6 @@
  * stream on the Firebase emulators. Read-only on v5; write-once on v6 (re-sent minutes are reported
  * as existing, never overwritten), so restarts are harmless.
  */
-import { MUONHUB_VERSION } from "@muonhub/shared";
 import { emulatorProvider, env, loadState } from "./env.js";
 import { mapMinute, sessionStartMs, v6SessionId } from "./map.js";
 import { listSessionKeys, readMinutes } from "./v5.js";
@@ -46,7 +45,7 @@ async function main(): Promise<void> {
               id: sessionId,
               streamId: state.streamId,
               startedAt: startMs,
-              agentVersion: `v5-mirror ${MUONHUB_VERSION}`,
+              agentVersion: "v5-mirror",
               deviceTypeVersion: 1,
               timeProvenance: { source: "none", offsetMs: 0, measuredAt: started },
               counters: {

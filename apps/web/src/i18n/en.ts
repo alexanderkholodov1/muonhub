@@ -384,6 +384,7 @@ export const en = {
   "landing.footer.origin":
     "Started at LEOPARD Lab, Universidad San Francisco de Quito (USFQ). Created by Alexander Kholodov.",
   "landing.footer.source": "Source code on GitHub",
+  "landing.footer.version": "Version {version}",
   "landing.footer.dataNote":
     "The live data on this page is read, read-only, from munhub-lab (MunHub v5) until the new MuonHub agent runs at the lab.",
 } as const;
