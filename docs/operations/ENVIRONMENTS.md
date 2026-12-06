@@ -10,7 +10,7 @@
 | Project | Role | Status |
 |---|---|---|
 | `muonhub` | **v6** — databases, authentication, hosting | v2 rules and indexes deployed |
-| `muonhub-dev` | **Beta links** — each published beta, on a temporary Hosting link, with its own databases (ADR-010) | Created by the maintainer 2026-12-05; services not yet set up |
+| `muonhub-dev` | **Beta links** — each published beta, on a temporary Hosting link, with its own databases (ADR-010) | Created by the maintainer 2026-12-05; set up 2026-12-06 (below) |
 | `munhub-1` | **v5 production** (`munhub-lab.web.app`) | Live, **frozen** |
 | `munra-1` | Legacy v5 project (the original database) | Retired |
 
@@ -25,7 +25,7 @@ the Blaze plan, stop and tell the Adjutant.
 | Realtime Database | Default instance `muonhub-default-rtdb`, region `us-central1`, URL `https://muonhub-default-rtdb.firebaseio.com/`, empty; **v2 rules deployed** from `25d7a84`; anonymous read of the root denied **[verified by running]** |
 | Hosting | Default site `muonhub` → `https://muonhub.web.app` **[verified 2026-10-02]**; live site: nothing deployed by v6 yet. Preview channel `landing` → <https://muonhub--landing-jhk8q708.web.app> (the web app at `a600ab7`, deployed 2026-11-13 from Beacon with `infra/firebase/deploy-web-preview.sh`, expires 2026-12-13) **[verified by running]** |
 | Cloud Firestore | `(default)`, **Standard** edition, Native mode, location **`nam5`**, created 2026-11-06 01:36Z; **delete protection enabled**; point-in-time recovery off; **v2 rules and indexes deployed** from `25d7a84`; anonymous list denied **[verified by running]** |
-| Authentication | **Not initialised** — the Firebase CLI has no command for it **[verified]**; done in the console (below) |
+| Authentication | **Not initialised**, on purpose: the betas use `muonhub-dev` (maintainer, 2026-12-06). When needed, `firebase deploy --only auth` does it without billing (see `muonhub-dev` below) |
 | Web app registration | `MuonHub web`, App ID `1:1062287112089:web:2a3b6cdc5f3ca300c84508` (public configuration) **[verified by running]** |
 | App Check, Cloud Messaging, Remote Config, Analytics | Not configured — first needed in M2 |
 
@@ -123,6 +123,21 @@ the architecture.
 
   `create()` fails if the entry already exists. Further admins are added by admins from the admin
   area; the rules never trust a role field a user can write (ADR-009 rule 4).
+
+### `muonhub-dev` — betas
+
+| Resource | State (2026-12-06, set up by the agent at the maintainer's word) |
+|---|---|
+| Web app registration | `MuonHub web (dev)`, App ID `1:711539499385:web:3d05283e7b14845e8dcfa8` (public configuration) **[verified by running]** |
+| Authentication | Initialised; **email and password enabled**; authorized domains `muonhub-dev.firebaseapp.com`, `muonhub-dev.web.app` (preview-channel domains are added by Hosting when a channel is deployed) **[verified by running]**. **Google sign-in not enabled:** Google's consent screen requires a support email, which is shown to whoever signs in; waits for the maintainer to name one. |
+| Cloud Firestore | `(default)`, Standard, `nam5`, delete protection on; v2 rules and indexes deployed from `efa8976`; anonymous list denied (403) **[verified by running]** |
+| Realtime Database | `muonhub-dev-default-rtdb`, `us-central1`; v2 rules deployed from `efa8976`; anonymous read of the root denied (401) **[verified by running]** |
+
+How it was done, without billing: the Identity Toolkit API's `initializeAuth` refuses a project
+without billing (`BILLING_NOT_ENABLED`), but `firebase deploy --only auth` (firebase-tools 15, an
+`auth.providers` block in `firebase.json`) provisions authentication through the same path as the
+console. The default Realtime Database was created with the Firebase Realtime Database management
+API (`type: DEFAULT_DATABASE`), because the CLI only offers it through `firebase init`.
 
 ## Development and betas (ADR-010, 2026-12-05)
 
