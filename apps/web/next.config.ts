@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   output: "export",
   transpilePackages: ["@muonhub/ui"],
   reactStrictMode: true,
+  // `next dev` would write its own apps/web/AGENTS.md; the agent contract is the repository's AGENTS.md.
+  agentRules: false,
   images: { unoptimized: true },
   // Shown in the footer: the release tag, or `git describe` from it (ADR-010). Never typed by hand.
   // The commit pins the public pages' links to the repository's documents of this very build.
