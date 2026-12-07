@@ -1,6 +1,6 @@
 # MuonHub — Status
 
-_Last updated: 2026-12-05 · last release `v6.0.0-alpha.0.4.3` · next `v6.0.0-beta.1` · branch
+_Last updated: 2026-12-06 · last release `v6.0.0-alpha.0.4.3` · next `v6.0.0-beta.1` · branch
 `v6.0.0-alpha.0.4.3/toward-v6.0.0-beta.1`_
 
 Versions, branches and releases follow CASPIAN (ADR-010); the plan is
@@ -37,6 +37,28 @@ the network map, the landing page with the live laboratory detector; end-to-end 
 suites. Details: [`product/plans/M1-core-agent.md`](product/plans/M1-core-agent.md),
 [`product/plans/M2-web-platform.md`](product/plans/M2-web-platform.md).
 
+## Resume here (2026-12-06, end of session)
+
+1. **His rule: v6 is based on v5** — everything v5 has, plus the new; every difference written,
+   justified and decided by him. The v5 inventory is in
+   [`archive/v5/inventory/`](archive/v5/inventory/README.md) (about 2 000 lines, `file:line`).
+   **Next:** the v5↔v6 parity matrix described there (started, not written; do it reading both codes,
+   with few or no subagents — he asked to keep their cost down).
+2. **Dead time of the MuNRa firmware:** measured on the real detector — per-event µs, as v5 reads it.
+   To fix, with the physicist's review: the MuNRa device type (`packages/shared/src/v2/device-types/
+   builtin.ts`, still "cumulative, unverified"), the agent's aggregator (live time = 60 s − Σ dead
+   time per event), parser fixtures from the real capture; ADC2 (reaches 4095) and the amplitude
+   unit (0.3–15.4) also to verify. Agreed with him; not started.
+3. **Laboratory, reached over Tailscale** (tailnet `muonhub@`, user `hs-516`, password in the
+   main checkout's `private/`): `ec11t1399` is the display case (main CosmicWatch on `/dev/ttyACM0`,
+   read by v5 in Chrome); `hs-516` the internal lab for other detectors and experiments. Read the
+   detector without interrupting v5 with usbmon; **every sudo use only with his explicit
+   authorization, naming the action.** Captures and scripts: `private/captures/`.
+4. **Then:** the agent as the only reader of the port, with its raw mirror (log and socket) —
+   already built (spec 0087), to be tested at the laboratory; he asked for it.
+5. Still pending from before: his review of the spec 0093 pages (`pnpm --filter @muonhub/web
+   dev:local`, Demo button on `/signin`), then step 6.
+
 ## Quality gates
 
 | Gate | State |
@@ -46,11 +68,8 @@ suites. Details: [`product/plans/M1-core-agent.md`](product/plans/M1-core-agent.
 
 ## Open questions for the maintainer
 
-1. **Remote access to the lab PC:** a separate lab tailnet whose PC is shared to his account,
-   proposed in [`audit/2026-11-06-SESSION-RECORD.md`](audit/2026-11-06-SESSION-RECORD.md) §6. Not
-   blocking: the laboratory work runs beside the releases.
-2. **The two new instruments** (seismic sensor, muograph): read once the lab PC is reachable; their
-   projects are parked.
+1. **The two new instruments** (seismic sensor, muograph): the lab PCs are reachable since
+   2026-12-06 (see "Resume here"); their projects stay parked until he says.
 
 **Open, decided later:**
 1. Public live demo mechanism (ADR-005 §6, Proposed): decided by measuring REST requests against
