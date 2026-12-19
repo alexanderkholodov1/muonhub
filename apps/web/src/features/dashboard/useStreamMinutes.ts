@@ -48,7 +48,11 @@ export function useStreamMinutes(
   streamId: string,
   hours: number,
   refreshMs = MINUTE_MS,
+  /** A fixed past range (custom range): read once, no refresh. Overrides `hours`. */
+  fixed: { fromTs: number; toTs: number } | null = null,
 ): StreamMinutes {
+  const fixedFrom = fixed?.fromTs ?? null;
+  const fixedTo = fixed?.toTs ?? null;
   const [state, setState] = useState<StreamMinutes>(() => ({
     status: "loading",
     minutes: [],
@@ -65,6 +69,7 @@ export function useStreamMinutes(
     // Aligned to minute starts: the current minute is never complete, so a range of H hours holds at
     // most H × 60 minute records and coverage is measured against exactly that.
     const window = (): { fromTs: number; toTs: number } => {
+      if (fixedFrom !== null && fixedTo !== null) return { fromTs: fixedFrom, toTs: fixedTo };
       const toTs = Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS;
       return { fromTs: toTs - hours * 3_600_000, toTs };
     };
@@ -101,12 +106,12 @@ export function useStreamMinutes(
     setState((s) => ({ ...s, status: "loading", minutes: [] }));
     byTs = new Map();
     void load();
-    const timer = setInterval(() => void load(), refreshMs);
+    const timer = fixedFrom === null ? setInterval(() => void load(), refreshMs) : undefined;
     return () => {
       current = false;
       clearInterval(timer);
     };
-  }, [provider, streamId, hours, refreshMs]);
+  }, [provider, streamId, hours, refreshMs, fixedFrom, fixedTo]);
 
   return state;
 }

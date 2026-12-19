@@ -154,6 +154,9 @@ export function SignedInHome(): ReactNode {
           {t("auth.finishProfile")}
         </Link>
       )}
+      <Link className="inline-block underline" href="/app/account">
+        {t("account.link")}
+      </Link>
       <VerificationBanner />
       <OwnershipNotice />
       <div className="grid gap-8 md:grid-cols-2">

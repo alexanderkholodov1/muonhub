@@ -13,12 +13,23 @@ export interface ChartData {
   readonly rate: (number | null)[];
   readonly pressure: (number | null)[];
   readonly temperature: (number | null)[];
+  /** Mean pulse amplitude of the minute (device unit, e.g. mV). */
+  readonly amplitude: (number | null)[];
+  /** Percent of the minute the detector was live; absent when the live time was not measured. */
+  readonly livePercent: (number | null)[];
 }
 
 /** One row per stored minute, plus one empty row after each missing stretch so lines break. */
 export function toChartData(minutes: readonly v2.MinuteRecord[]): ChartData {
   const sorted = [...minutes].sort((a, b) => a.ts - b.ts);
-  const out: ChartData = { x: [], rate: [], pressure: [], temperature: [] };
+  const out: ChartData = {
+    x: [],
+    rate: [],
+    pressure: [],
+    temperature: [],
+    amplitude: [],
+    livePercent: [],
+  };
   let previous: number | null = null;
   for (const m of sorted) {
     if (previous !== null && m.ts - previous > MINUTE_MS) {
@@ -26,11 +37,15 @@ export function toChartData(minutes: readonly v2.MinuteRecord[]): ChartData {
       out.rate.push(null);
       out.pressure.push(null);
       out.temperature.push(null);
+      out.amplitude.push(null);
+      out.livePercent.push(null);
     }
     out.x.push(m.ts / 1000);
     out.rate.push(m.n);
     out.pressure.push(m.pressureHpa ?? null);
     out.temperature.push(m.temperatureC ?? null);
+    out.amplitude.push(m.amplitude?.mean ?? null);
+    out.livePercent.push(m.liveMs === undefined ? null : (m.liveMs / MINUTE_MS) * 100);
     previous = m.ts;
   }
   return out;
@@ -114,4 +129,54 @@ export function chartSummary(y: readonly (number | null)[]): ChartSummary {
     min: values.reduce((a, v) => Math.min(a, v)),
     max: values.reduce((a, v) => Math.max(a, v)),
   };
+}
+
+/** The unit of the amplitude in a set of minutes (the first one that reports it). */
+export function amplitudeUnit(minutes: readonly v2.MinuteRecord[]): string | null {
+  for (const m of minutes) if (m.amplitude !== undefined) return m.amplitude.unit;
+  return null;
+}
+
+const CSV_HEADER = [
+  "minute_utc",
+  "unix_ms",
+  "counts",
+  "live_source",
+  "live_ms",
+  "dead_ms",
+  "amplitude_mean",
+  "amplitude_min",
+  "amplitude_max",
+  "amplitude_unit",
+  "temperature_c",
+  "pressure_hpa",
+];
+
+/**
+ * The minutes as CSV, one row per stored minute; an absent quantity is an empty cell, never 0
+ * (ADR-006). Missing minutes are simply absent rows.
+ */
+export function minutesToCsv(minutes: readonly v2.MinuteRecord[]): string {
+  const cell = (v: number | string | undefined): string => (v === undefined ? "" : String(v));
+  const rows = [...minutes]
+    .sort((a, b) => a.ts - b.ts)
+    .map((m) =>
+      [
+        new Date(m.ts).toISOString(),
+        m.ts,
+        m.n,
+        m.liveSource,
+        m.liveMs,
+        m.deadMs,
+        m.amplitude?.mean,
+        m.amplitude?.min,
+        m.amplitude?.max,
+        m.amplitude?.unit,
+        m.temperatureC,
+        m.pressureHpa,
+      ]
+        .map(cell)
+        .join(","),
+    );
+  return [CSV_HEADER.join(","), ...rows].join("\n") + "\n";
 }

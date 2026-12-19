@@ -78,7 +78,7 @@ describe("StreamDashboard (spec 0090 CA4)", () => {
     expect(await screen.findByRole("heading", { name: "Test detector" })).toBeTruthy();
     expect(await screen.findByText(t("dashboard.freshness.fresh"))).toBeTruthy();
     expect(await screen.findByText("100.0 ± 1.8")).toBeTruthy();
-    expect(screen.getAllByTestId("chart")).toHaveLength(3);
+    expect(screen.getAllByTestId("chart")).toHaveLength(5);
     expect(screen.getByText(t("dashboard.uncorrected"))).toBeTruthy();
     expect(screen.getByText(t("dashboard.source.v5Mirror"))).toBeTruthy();
   });

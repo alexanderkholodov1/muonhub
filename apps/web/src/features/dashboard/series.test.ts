@@ -5,6 +5,7 @@ import {
   chartSummary,
   coveragePercent,
   freshness,
+  minutesToCsv,
   rangeStats,
   toChartData,
 } from "./series";
@@ -93,5 +94,26 @@ describe("chartSummary", () => {
   it("counts recorded values and ignores gaps", () => {
     expect(chartSummary([3, null, 7, 5])).toEqual({ count: 3, min: 3, max: 7 });
     expect(chartSummary([null, null])).toEqual({ count: 0, min: null, max: null });
+  });
+});
+
+describe("live time and CSV (v5 parity)", () => {
+  const measured = minute(1, 150, { liveSource: "counter", liveMs: 54_480, deadMs: 5_520 });
+  const nominal = minute(0, 140, { temperatureC: 21.5 });
+
+  it("charts the live percent only where the live time was measured", () => {
+    const chart = toChartData([nominal, measured]);
+    expect(chart.livePercent).toEqual([null, 90.8]);
+    expect(chart.amplitude).toEqual([2, 2]);
+  });
+
+  it("writes one row per minute, absent quantities as empty cells, never 0", () => {
+    const lines = minutesToCsv([measured, nominal]).trimEnd().split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toBe(
+      "minute_utc,unix_ms,counts,live_source,live_ms,dead_ms,amplitude_mean,amplitude_min,amplitude_max,amplitude_unit,temperature_c,pressure_hpa",
+    );
+    expect(lines[1]).toBe(`${new Date(T0).toISOString()},${T0},140,nominal,,,2,1,30,mV,21.5,`);
+    expect(lines[2]).toContain(",150,counter,54480,5520,");
   });
 });

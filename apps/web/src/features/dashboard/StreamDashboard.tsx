@@ -12,21 +12,70 @@ import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { t, type MessageKey } from "@/i18n/t";
 import { formatTime } from "./format";
-import { MINUTE_MS, coveragePercent, freshness, rangeStats, toChartData } from "./series";
+import {
+  MINUTE_MS,
+  amplitudeUnit,
+  coveragePercent,
+  freshness,
+  minutesToCsv,
+  rangeStats,
+  toChartData,
+} from "./series";
 import { TimeChart } from "./TimeChart";
 import { useStreamMinutes } from "./useStreamMinutes";
 
 const RANGES: ReadonlyArray<{ hours: number; label: MessageKey }> = [
+  { hours: 1, label: "dashboard.range.1h" },
   { hours: 6, label: "dashboard.range.6h" },
   { hours: 24, label: "dashboard.range.24h" },
   { hours: 72, label: "dashboard.range.72h" },
+  { hours: 168, label: "dashboard.range.7d" },
+  { hours: 720, label: "dashboard.range.30d" },
 ];
+
+/** Local calendar day `YYYY-MM-DD` of a time. */
+const dayInput = (ms: number): string => {
+  const d = new Date(ms);
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+/** Start of a local calendar day given as `YYYY-MM-DD`, or null when it is not a valid date. */
+const dayStart = (value: string): number | null => {
+  const [y, m, d] = value.split("-").map(Number);
+  if (y === undefined || m === undefined || d === undefined) return null;
+  const ms = new Date(y, m - 1, d).getTime();
+  return Number.isNaN(ms) ? null : ms;
+};
+
+function downloadCsv(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 const time = (ms: number): string => formatTime(ms);
 
 export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
   const provider = useDataProvider();
   const [hours, setHours] = useState(24);
+  const [custom, setCustom] = useState(false);
+  const [fromDay, setFromDay] = useState(() => dayInput(Date.now() - 7 * 86_400_000));
+  const [toDay, setToDay] = useState(() => dayInput(Date.now()));
+  const customFrom = dayStart(fromDay);
+  const customToStart = dayStart(toDay);
+  // The "to" day is included: the range ends at the start of the next day, never in the future.
+  const customTo =
+    customToStart === null
+      ? null
+      : Math.min(customToStart + 86_400_000, Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS);
+  const fixed =
+    custom && customFrom !== null && customTo !== null && customFrom < customTo
+      ? { fromTs: customFrom, toTs: customTo }
+      : null;
   const meta = useResource(provider === null ? null : `stream:${streamId}`, async () => {
     if (provider === null) throw new Error("no provider");
     const stream = await provider.getStream(streamId);
@@ -38,7 +87,7 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
     ]);
     return { stream, station, device, sessions: sessions.items };
   });
-  const data = useStreamMinutes(provider, streamId, hours);
+  const data = useStreamMinutes(provider, streamId, hours, MINUTE_MS, fixed);
 
   // Until the stream's name is known, a generic heading keeps the page navigable by heading.
   const pending = <h1 className="sr-only">{t("dashboard.title")}</h1>;
@@ -102,16 +151,65 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
           {RANGES.map((r) => (
             <button
               key={r.hours}
-              aria-pressed={hours === r.hours}
-              onClick={() => setHours(r.hours)}
+              aria-pressed={!custom && hours === r.hours}
+              onClick={() => {
+                setCustom(false);
+                setHours(r.hours);
+              }}
               className={`rounded-md border px-3 py-1.5 ${
-                hours === r.hours ? "border-accent text-accent" : "border-border"
+                !custom && hours === r.hours ? "border-accent text-accent" : "border-border"
               }`}
             >
               {t(r.label)}
             </button>
           ))}
+          <button
+            aria-pressed={custom}
+            onClick={() => setCustom(true)}
+            className={`rounded-md border px-3 py-1.5 ${
+              custom ? "border-accent text-accent" : "border-border"
+            }`}
+          >
+            {t("dashboard.range.custom")}
+          </button>
         </div>
+        {custom && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2">
+              {t("dashboard.range.from")}
+              <input
+                type="date"
+                value={fromDay}
+                max={toDay}
+                onChange={(e) => setFromDay(e.target.value)}
+                className="rounded-md border border-border bg-surface px-2 py-1"
+              />
+            </label>
+            <label className="flex items-center gap-2">
+              {t("dashboard.range.to")}
+              <input
+                type="date"
+                value={toDay}
+                min={fromDay}
+                onChange={(e) => setToDay(e.target.value)}
+                className="rounded-md border border-border bg-surface px-2 py-1"
+              />
+            </label>
+            {fixed === null && <span role="alert">{t("dashboard.range.invalid")}</span>}
+          </div>
+        )}
+        <button
+          className="rounded-md border border-border px-3 py-1.5"
+          disabled={data.minutes.length === 0}
+          onClick={() =>
+            downloadCsv(
+              `muonhub-${streamId}-${dayInput(data.fromTs)}-${dayInput(data.toTs)}.csv`,
+              minutesToCsv(data.minutes),
+            )
+          }
+        >
+          {t("dashboard.csv")}
+        </button>
         <p aria-live="polite">
           <span className="text-secondary">{t("dashboard.freshness.label")}</span>{" "}
           <span className={freshTone}>{t(`dashboard.freshness.${fresh}`)}</span>
@@ -202,6 +300,27 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
                 unit={t("unit.celsius")}
                 height={180}
               />
+            </div>
+            <div>
+              <h2 className="mb-2 text-lg font-medium">{t("dashboard.chart.amplitude")}</h2>
+              <TimeChart
+                x={chart.x}
+                y={chart.amplitude}
+                label={t("dashboard.chart.amplitude")}
+                unit={amplitudeUnit(data.minutes) ?? ""}
+                height={180}
+              />
+            </div>
+            <div>
+              <h2 className="mb-2 text-lg font-medium">{t("dashboard.chart.live")}</h2>
+              <TimeChart
+                x={chart.x}
+                y={chart.livePercent}
+                label={t("dashboard.chart.live")}
+                unit={t("unit.percent")}
+                height={180}
+              />
+              <p className="mt-1 text-sm text-secondary">{t("dashboard.chart.live.note")}</p>
             </div>
           </div>
         </section>
