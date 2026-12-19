@@ -1,15 +1,16 @@
 name: CI
 
-# Quality gate for every PR and for pushes to main and work branches. Must be green before a PR is mergeable.
-# The author of a change is never its only reviewer: CI is the shared referee (docs/process/WORKFLOW.md).
+# CASPIAN checks (system/versioning.md, his rule of 2026-12-19): checks guard public production, not the work
+# in progress. The pull request to main runs everything; a push to a working branch runs only the quick part
+# that protects others (it builds, nothing leaks). Every step is run locally before asking for the PR.
 
 on:
   pull_request:
     branches: [main]
   push:
-    # main, plus the work branches named after the release they start from (v6.0.0-beta.1/toward-...,
-    # v6.0.0-beta.1/12-fix-...; ADR-010): every pushed step is verified, not only the final PR.
+    # main, plus the work branches named after the release they start from (ADR-010): quick part only.
     branches: [main, "v*/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,7 +21,7 @@ concurrency:
 
 jobs:
   verify:
-    name: build · test · lint · typecheck
+    name: build · test · lint · typecheck (push: build only)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -39,22 +40,27 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
+        if: github.event_name != 'push'
         run: pnpm typecheck
 
       - name: Lint
+        if: github.event_name != 'push'
         run: pnpm lint
 
       - name: Format check
+        if: github.event_name != 'push'
         run: pnpm format:check
 
       - name: Build
         run: pnpm build
 
       - name: Test
+        if: github.event_name != 'push'
         run: pnpm test
 
   emulator-tests:
     name: data-provider and agent · emulator tests
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -90,6 +96,7 @@ jobs:
 
   web-e2e:
     name: web · end-to-end
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

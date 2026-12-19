@@ -85,8 +85,10 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
    or commits. The milestone branch says where it starts and where it goes
    (`v6.0.0-alpha.0.4.3/toward-v6.0.0-beta.1`); separate branches only for a unit he may accept on
    its own (`<origin release>/<NNN>-<verb>-<page>`). Commit often (Conventional Commits, English,
-   authored by the maintainer's account, with no AI attribution) and push. Before every push, run
-   every CI step locally; never push past a red check. A release is done when CI is green, it is
+   authored by the maintainer's account, with no AI attribution) and push. On GitHub a push to a
+   working branch runs only the quick checks (build, secret scan); the pull request to `main` runs
+   every check. Before every push, run locally the checks of what you changed and never push red;
+   before asking for the pull request, run every CI step locally. A release is done when CI is green, it is
    independently reviewed, and the maintainer has reviewed it on localhost or the beta link;
    **real-hardware validation does not gate a merge**. Ask before opening a pull request. Never
    commit to `main`, never merge, never force-push a pushed branch; delete branches that no longer
