@@ -5,7 +5,7 @@
  * valley and proposes the valley as a threshold, with its diagnostics. It never removes events:
  * applying a threshold is a recipe step on stored data, chosen by the user.
  */
-import { buildAmplitudeHistogram, type Binning } from "./spectrum.js";
+import { buildAmplitudeHistogram, type AmplitudeHistogram, type Binning } from "./spectrum.js";
 import { provenance, type Provenance, type ResultStatus } from "./provenance.js";
 
 export interface ThresholdSuggestion {
@@ -33,12 +33,23 @@ export function suggestNoiseThreshold(
   binning: Binning,
   opts: NoiseOptions = {},
 ): ThresholdSuggestion {
-  const valleyDepth = opts.valleyDepth ?? 0.5;
-  const prov = provenance("suggestNoiseThreshold", { valleyDepth, bins: binning.edges.length - 1 });
   const h = buildAmplitudeHistogram(amplitudes, binning, {
     value: Number.MAX_VALUE,
     unit: binning.unit,
   });
+  return suggestNoiseThresholdFromHistogram(h, opts);
+}
+
+/**
+ * The same valley search on an existing histogram (e.g. the merged hourly histograms of day
+ * summaries, spec 0095 FR6).
+ */
+export function suggestNoiseThresholdFromHistogram(
+  h: AmplitudeHistogram,
+  opts: NoiseOptions = {},
+): ThresholdSuggestion {
+  const valleyDepth = opts.valleyDepth ?? 0.5;
+  const prov = provenance("suggestNoiseThreshold", { valleyDepth, bins: h.edges.length - 1 });
   const base = { inputCount: h.total, provenance: prov };
   if (h.status !== "ok" || h.counts.length < 3) {
     return {

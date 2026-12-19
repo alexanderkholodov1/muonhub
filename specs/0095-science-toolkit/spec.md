@@ -57,7 +57,7 @@ assembly editor (evaluated later), polish (design, translations, light theme: af
   correlation over a window of w bins.
 - **FR4 — Coincidences (`coincidence.ts`):** channels are sorted event-time arrays (ms) with an
   optional per-channel offset. A hit pattern is `{ require: channel[]; anyOf?: {channels, min};
-  veto?: channel[] }` over ≥ 2 channels; the first required channel is the reference; an event of the
+veto?: channel[] }` over ≥ 2 channels; the first required channel is the reference; an event of the
   reference forms a coincidence when every other required channel, at least `min` of `anyOf`, and none
   of `veto` has an event within ±τc (τc = half-window, not the dead time). Counting is reference-based
   pair counting with a sorted two-pointer pass (O(N)). Accidentals: analytic 2·τc·R₁·R₂ for 2-fold
@@ -144,14 +144,14 @@ Absent bins stay absent everywhere (alignment, ratio, CSV).
 ## Acceptance criteria (verifiable)
 
 - [ ] CA1: `pnpm --filter @muonhub/physics test` passes, including known-answer tests:
-  χ²(3.841, 1) → p = 0.05 ± 1e-3; χ²(18.307, 10) → p = 0.05 ± 1e-3; view factor of two opposed unit
-  squares at unit distance 0.19982 ± 1e-3; G → A₁A₂/d² at d ≫ size (± 1 %); 2-fold empirical
-  accidentals agree with 2τR₁R₂ within 3σ on independent Poisson channels; ratio σ formula.
+      χ²(3.841, 1) → p = 0.05 ± 1e-3; χ²(18.307, 10) → p = 0.05 ± 1e-3; view factor of two opposed unit
+      squares at unit distance 0.19982 ± 1e-3; G → A₁A₂/d² at d ≫ size (± 1 %); 2-fold empirical
+      accidentals agree with 2τR₁R₂ within 3σ on independent Poisson channels; ratio σ formula.
 - [ ] CA2: `validation.test.ts` (B-M3-05) runs the simulator with planted coincidences and recovers
-  the true coincidence count within 3σ, the window plateau, and the delay offset within 2 ms; and
-  recovers a planted Forbush-like dip depth within 1 percentage point.
+      the true coincidence count within 3σ, the window plateau, and the delay offset within 2 ms; and
+      recovers a planted Forbush-like dip depth within 1 percentage point.
 - [ ] CA3: `applyRecipe` tests: raw view equals stored counts; per-minute calibration selection by
-  `validFrom`; absent bins never become 0; threshold step on minutes reports `needs-event-data`.
+      `validFrom`; absent bins never become 0; threshold step on minutes reports `needs-event-data`.
 - [ ] CA4: memory-provider tests for recipes, views, materializations (append-only, already-exists).
 - [ ] CA5: emulator rules tests written in `packages/data-provider/src/rules-v2/science.emulator.test.ts`.
 - [ ] CA6: web tests render `/app/compare` and `/app/coincidences` with the memory provider.
@@ -165,4 +165,4 @@ SCI-09 surrogates (seismic lane); muography reconstruction (0096); agent event-l
 ## Tasks
 
 - [ ] T1 spec · [ ] T2 physics + tests · [ ] T3 validation with simulator · [ ] T4 contracts +
-  providers + rules · [ ] T5 web · [ ] T6 docs (`THEORETICAL-FOUNDATION.md` pointers, change note)
+      providers + rules · [ ] T5 web · [ ] T6 docs (`THEORETICAL-FOUNDATION.md` pointers, change note)

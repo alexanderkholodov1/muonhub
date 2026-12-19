@@ -67,3 +67,71 @@ export type {
 } from "./insights.js";
 
 export { rateToFlux } from "./flux.js";
+
+// ── Science toolkit (spec 0095) ─────────────────────────────────────────────────────────────────
+export { chiSquareSurvival, gammaP, gammaQ, lnGamma } from "./special.js";
+export { alignSeries, binSeries } from "./align.js";
+export type { AlignedSeries, AlignOptions, BinValue, MinuteCounts } from "./align.js";
+export { NORMALIZATION_UNITS, normalizeSeries } from "./normalize.js";
+export type { Normalization, NormalizedPoint, NormalizedSeries } from "./normalize.js";
+export {
+  blandAltman,
+  chiSquareCompatibility,
+  correlationTest,
+  crossCorrelation,
+  differenceSeries,
+  diurnalProfile,
+  effectiveSampleSizePair,
+  pearson,
+  ranks,
+  ratioSeries,
+  rollingCorrelation,
+  spearman,
+} from "./compare.js";
+export type {
+  BlandAltmanResult,
+  ChiSquareResult,
+  CorrelationResult,
+  DiurnalBin,
+  LagCorrelation,
+  RollingPoint,
+  ValuePoint,
+} from "./compare.js";
+export { delayHistogram, findCoincidences, patternChannels, scanWindows } from "./coincidence.js";
+export type {
+  CoincidenceOptions,
+  CoincidenceResult,
+  DelayHistogram,
+  EventChannel,
+  HitPattern,
+  ObservationWindow,
+  WindowScan,
+} from "./coincidence.js";
+export {
+  assemblyExpectation,
+  fluxPerCm2,
+  gaussLegendre,
+  opposedRectanglesViewFactor,
+  pairAcceptance,
+  singleAcceptanceCos2,
+} from "./geometry.js";
+export type { AssemblyExpectation, FluxResult, PairAcceptance, Plate } from "./geometry.js";
+export { suggestNoiseThresholdFromHistogram } from "./noise.js";
+export {
+  CALIBRATION_PARAMETERS,
+  mergeProposals,
+  proposeBeta,
+  proposeMpv,
+  proposeNoiseThreshold,
+} from "./calibration-routines.js";
+export type {
+  BetaResidual,
+  CalibrationProposal,
+  MergeResult,
+  ParameterProposal,
+  StoredParameter,
+} from "./calibration-routines.js";
+export { binZScores, qualityStats, rollingStats } from "./quality.js";
+export type { QualityStats, RollingStat, ZScorePoint } from "./quality.js";
+export { cardToCsvComments, makeCard, tableToCsv } from "./card.js";
+export type { CardInput, ParameterCard } from "./card.js";
