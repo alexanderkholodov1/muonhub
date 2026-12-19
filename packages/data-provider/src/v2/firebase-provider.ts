@@ -124,6 +124,7 @@ import {
   type ListResult,
   type Page,
 } from "./quarantine.js";
+import { firebaseScience } from "./firebase-science.js";
 
 /** Device type statuses anyone may read (firestore.rules, deviceTypeReadable). */
 const PUBLISHED_DEVICE_TYPE_STATUSES: v2.DeviceTypeStatus[] = ["builtin", "verified"];
@@ -1335,6 +1336,15 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       }),
     subscribeStatusPublic: (streamId, handlers) =>
       watchNode(rt, `statusPublic/${streamId}`, v2.StreamStatusPublicSchema, handlers),
+
+    ...firebaseScience({
+      fs,
+      guard,
+      parse: parseOrInvalid,
+      createStrict,
+      listParsed,
+      serverDoc,
+    }),
 
     close: () =>
       guard(() => {

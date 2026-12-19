@@ -46,3 +46,4 @@ export { createFirebaseProviderV2 } from "./firebase-provider.js";
 export type { FirebaseV2Config, HostPort } from "./firebase-provider.js";
 export { createMemoryProviderV2, MemoryStore } from "./memory-provider.js";
 export type { FaultKind, MemoryFault, MemoryProviderOptions } from "./memory-provider.js";
+export type { ScienceApi } from "./science-api.js";

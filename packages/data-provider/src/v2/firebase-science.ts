@@ -1,0 +1,77 @@
+/**
+ * Firebase implementation of {@link ScienceApi} (spec 0095): Firestore documents under the
+ * station (recipes) and the stream (views, derived series). Reads come from the server; creates
+ * are strict (never overwrite); the rules decide who may write.
+ */
+import {
+  collection,
+  deleteDoc,
+  doc,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Firestore,
+  type Query,
+} from "firebase/firestore";
+import { v2 } from "@muonhub/shared";
+import { DataProviderError } from "./errors.js";
+import type { ListResult } from "./quarantine.js";
+import { byIdThenVersion, type ScienceApi } from "./science-api.js";
+
+export interface FirebaseScienceHelpers {
+  readonly fs: Firestore;
+  guard<T>(operation: () => Promise<T>): Promise<T>;
+  parse<T>(schema: { parse(value: unknown): T }, value: unknown, what: string): T;
+  createStrict(writes: readonly [ref: DocumentReference, data: object][]): Promise<void>;
+  listParsed<T>(q: Query, schema: { parse(value: unknown): T }): Promise<ListResult<T>>;
+  serverDoc(ref: DocumentReference): Promise<DocumentSnapshot>;
+}
+
+export function firebaseScience(h: FirebaseScienceHelpers): ScienceApi {
+  const { fs, guard } = h;
+  return {
+    addRecipe: (input) =>
+      guard(async () => {
+        const r = h.parse(v2.RecipeSchema, input, "recipe");
+        const id = v2.versionedDocId(r.id, r.version);
+        await h.createStrict([[doc(fs, "stations", r.stationId, "recipes", id), r]]);
+      }),
+    listRecipes: (stationId) =>
+      guard(async () => {
+        const r = await h.listParsed(
+          collection(fs, "stations", stationId, "recipes"),
+          v2.RecipeSchema,
+        );
+        return { ...r, items: r.items.sort(byIdThenVersion) };
+      }),
+    addView: (input) =>
+      guard(async () => {
+        const v = h.parse(v2.ViewSchema, input, "view");
+        const id = v2.versionedDocId(v.id, v.version);
+        await h.createStrict([[doc(fs, "streams", v.streamId, "views", id), v]]);
+      }),
+    listViews: (streamId) =>
+      guard(async () => {
+        const r = await h.listParsed(collection(fs, "streams", streamId, "views"), v2.ViewSchema);
+        return { ...r, items: r.items.sort(byIdThenVersion) };
+      }),
+    materializeView: (input) =>
+      guard(async () => {
+        const d = h.parse(v2.DerivedSeriesSchema, input, "derived series");
+        await h.createStrict([[doc(fs, "streams", d.streamId, "derived", d.id), d]]);
+      }),
+    listDerived: (streamId) =>
+      guard(async () => {
+        const r = await h.listParsed(
+          collection(fs, "streams", streamId, "derived"),
+          v2.DerivedSeriesSchema,
+        );
+        return { ...r, items: r.items.sort((a, b) => b.createdAt - a.createdAt) };
+      }),
+    deleteDerived: (streamId, derivedId) =>
+      guard(async () => {
+        const ref = doc(fs, "streams", streamId, "derived", derivedId);
+        if (!(await h.serverDoc(ref)).exists()) throw new DataProviderError("not-found");
+        await deleteDoc(ref);
+      }),
+  };
+}

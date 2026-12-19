@@ -15,6 +15,7 @@
 import type { v2 } from "@muonhub/shared";
 import type { ListResult, Page } from "./quarantine.js";
 import type { MinuteRangeQuery } from "./pagination.js";
+import type { ScienceApi } from "./science-api.js";
 
 export type Unsubscribe = () => void;
 
@@ -321,7 +322,8 @@ export interface DataProviderV2
     MinutesApi,
     DaySummariesApi,
     LiveApi,
-    StatusApi {
+    StatusApi,
+    ScienceApi {
   /** Releases connections. */
   close(): Promise<void>;
 }

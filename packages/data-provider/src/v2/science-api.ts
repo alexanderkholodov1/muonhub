@@ -1,0 +1,28 @@
+/**
+ * Science records of the data layer (spec 0095 FR14): station-scoped recipes, stream views and
+ * labelled derived series. Recipes and views are versioned and append-only; a derived series is
+ * created only by an explicit request and may be deleted by the station owner; raw data is never
+ * touched.
+ */
+import type { v2 } from "@muonhub/shared";
+import type { ListResult } from "./quarantine.js";
+
+export interface ScienceApi {
+  /** Create-only at `stations/{stationId}/recipes/{id}_v{version}`; `already-exists` otherwise. */
+  addRecipe(recipe: v2.Recipe): Promise<void>;
+  /** Every version of every recipe of the station, by id then version. */
+  listRecipes(stationId: string): Promise<ListResult<v2.Recipe>>;
+  /** Create-only at `streams/{streamId}/views/{id}_v{version}`. */
+  addView(view: v2.View): Promise<void>;
+  /** Stored views of the stream, by id then version (the raw view is built in, never listed). */
+  listViews(streamId: string): Promise<ListResult<v2.View>>;
+  /** Stores a labelled derived series (explicit request only). Create-only. */
+  materializeView(series: v2.DerivedSeries): Promise<void>;
+  /** Derived series of the stream, newest first. */
+  listDerived(streamId: string): Promise<ListResult<v2.DerivedSeries>>;
+  /** Removes a derived series (station owner only); raw data is not affected. */
+  deleteDerived(streamId: string, derivedId: string): Promise<void>;
+}
+
+export const byIdThenVersion = <T extends { id: string; version: number }>(a: T, b: T): number =>
+  a.id < b.id ? -1 : a.id > b.id ? 1 : a.version - b.version;

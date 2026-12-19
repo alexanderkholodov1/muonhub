@@ -755,6 +755,111 @@ service cloud.firestore {
       }
     }
 
+    // ── Recipes, views and derived series (spec 0095 FR11–FR13) ──────────────────────────────
+    //
+    // Recipes and views are append-only versions (`{id}_v{version}`); derived series exist only
+    // by an explicit, labelled request, are create-only and never touch raw data. Step contents are
+    // validated by the data layer's zod schema; the rules bound their number.
+
+    function validSteps(s) {
+      return s is list && s.size() <= 16;
+    }
+
+    function versionedId(d, docId) {
+      return isId(d.id) && d.version is int && d.version > 0
+        && docId == d.id + '_v' + string(d.version);
+    }
+
+    function validRecipe(d, stationId, docId) {
+      return d.keys().hasAll(['schemaVersion', 'id', 'version', 'stationId', 'name', 'steps', 'authorUid', 'createdAt'])
+        && d.keys().hasOnly(['schemaVersion', 'id', 'version', 'stationId', 'name', 'description', 'steps',
+          'authorUid', 'createdAt'])
+        && d.schemaVersion == 2
+        && versionedId(d, docId)
+        && d.stationId == stationId
+        && str(d.name, 1, 120)
+        && (!('description' in d) || str(d.description, 0, 1000))
+        && validSteps(d.steps)
+        && d.authorUid == me()
+        && pastMs(d.createdAt);
+    }
+
+    match /stations/{stationId}/recipes/{docId} {
+      allow get, list: if signedIn() && canReadStation(stationId);
+      allow create: if signedIn()
+        && validRecipe(request.resource.data, stationId, docId)
+        && canWriteStation(stationId);
+      allow update, delete: if false;
+    }
+
+    function validView(d, streamId, docId) {
+      return d.keys().hasAll(['schemaVersion', 'id', 'version', 'streamId', 'name', 'recipe', 'steps',
+          'authorUid', 'createdAt'])
+        && d.keys().hasOnly(['schemaVersion', 'id', 'version', 'streamId', 'name', 'recipe', 'steps',
+          'authorUid', 'createdAt'])
+        && d.schemaVersion == 2
+        && versionedId(d, docId)
+        && d.streamId == streamId
+        && str(d.name, 1, 120)
+        && d.recipe is map
+        && d.recipe.keys().hasAll(['id', 'version']) && d.recipe.keys().hasOnly(['id', 'version'])
+        && isId(d.recipe.id) && d.recipe.version is int && d.recipe.version > 0
+        && validSteps(d.steps)
+        && d.authorUid == me()
+        && pastMs(d.createdAt);
+    }
+
+    match /streams/{streamId}/views/{docId} {
+      allow get, list: if signedIn() && canReadStation(streamDoc(streamId).data.stationId);
+      allow create: if signedIn()
+        && validView(request.resource.data, streamId, docId)
+        && canWriteStation(streamDoc(streamId).data.stationId);
+      allow update, delete: if false;
+    }
+
+    function validDerivedSource(x) {
+      return x is map
+        && x.keys().hasAll(['viewId', 'steps', 'fromTs', 'toTs', 'physicsVersion'])
+        && x.keys().hasOnly(['viewId', 'viewVersion', 'steps', 'fromTs', 'toTs', 'physicsVersion', 'build'])
+        && isId(x.viewId)
+        && (!('viewVersion' in x) || (x.viewVersion is int && x.viewVersion > 0))
+        && validSteps(x.steps)
+        && x.fromTs is int && x.toTs is int && x.toTs > x.fromTs && x.fromTs >= 0
+        && str(x.physicsVersion, 1, 40)
+        && (!('build' in x) || str(x.build, 0, 80));
+    }
+
+    function validDerived(d, streamId, derivedId) {
+      return d.keys().hasAll(['schemaVersion', 'id', 'streamId', 'derived', 'label', 'requestedBy', 'producedBy',
+          'source', 'quantity', 'unit', 'binMs', 'ts', 'value', 'sigma', 'createdAt'])
+        && d.keys().hasOnly(['schemaVersion', 'id', 'streamId', 'derived', 'label', 'requestedBy', 'producedBy',
+          'source', 'quantity', 'unit', 'binMs', 'ts', 'value', 'sigma', 'createdAt'])
+        && d.schemaVersion == 2
+        && d.id == derivedId && isId(derivedId)
+        && d.streamId == streamId
+        && d.derived == true
+        && str(d.label, 1, 120)
+        && d.requestedBy == me()
+        && d.producedBy in ['web', 'agent']
+        && validDerivedSource(d.source)
+        && d.quantity in ['rate', 'uncorrectedRate', 'flux']
+        && str(d.unit, 1, 24)
+        && d.binMs is int && d.binMs >= 60000 && d.binMs <= 86400000
+        && d.ts is list && d.value is list && d.sigma is list
+        && d.ts.size() <= 10080
+        && d.value.size() == d.ts.size() && d.sigma.size() == d.ts.size()
+        && pastMs(d.createdAt);
+    }
+
+    match /streams/{streamId}/derived/{derivedId} {
+      allow get, list: if signedIn() && canReadStation(streamDoc(streamId).data.stationId);
+      allow create: if signedIn()
+        && validDerived(request.resource.data, streamId, derivedId)
+        && canWriteStation(streamDoc(streamId).data.stationId);
+      allow update: if false;
+      allow delete: if signedIn() && isStationOwner(streamDoc(streamId).data.stationId);
+    }
+
     // ── Audit log (FR14) ─────────────────────────────────────────────────────────────────────
     //
     // Each action type has a fixed `details` shape (bounded values) and is tied, with getAfter(), to

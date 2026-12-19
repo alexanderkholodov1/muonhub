@@ -33,6 +33,7 @@ import { writeMinutesChunked } from "./minute-writer.js";
 import { buildMinutePage, planMinuteRange } from "./pagination.js";
 import { buildPublicStation, isPublic, newTransferId } from "./public-station.js";
 import { describeFailure, parseEntries, type ListResult, type Page } from "./quarantine.js";
+import { memoryScience } from "./memory-science.js";
 
 type Listener = () => void;
 
@@ -890,6 +891,14 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
     },
     subscribeStatusPublic: (streamId, handlers) =>
       statusWatcher(`statusPublic/${streamId}`, v2.StreamStatusPublicSchema)(handlers),
+
+    ...memoryScience({
+      validate,
+      createDoc,
+      listDocs,
+      hasDoc: (path) => store.docs.has(path),
+      deleteDoc: (path) => void store.docs.delete(path),
+    }),
 
     async close() {
       authListeners.clear();
