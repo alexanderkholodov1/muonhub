@@ -3,7 +3,10 @@
   "declaredAt": "2026-12-19",
   "setup": {
     "geometry": "plannedMuograph (2 stations x (5 X + 5 Y) strips, pitch 5 cm, width 5 cm, lever arm 50 cm) - assumed",
-    "pointing": { "zenithDeg": 60, "azimuthDeg": 90 },
+    "pointing": {
+      "zenithDeg": 60,
+      "azimuthDeg": 90
+    },
     "siteAltitudeM": 2400,
     "detectorOpacityGcm2": 10,
     "stripEfficiency": 0.95,
@@ -11,7 +14,11 @@
     "noiseRateHzPerChannel": 0.5,
     "jitterUs": 0.02,
     "clockResolutionUs": 1,
-    "reconstruction": { "windowUs": 1, "maxClusterSize": 2, "ambiguity": "reject" },
+    "reconstruction": {
+      "windowUs": 1,
+      "maxClusterSize": 2,
+      "ambiguity": "reject"
+    },
     "openSkyDays": 10,
     "targetDays": 10,
     "target": {
@@ -27,7 +34,10 @@
       "accidentals": 3003,
       "coverage": [11, 12, 13, 14, 15, 16, 17, 18]
     },
-    "coverageDays": { "openSky": 1, "target": 1 },
+    "coverageDays": {
+      "openSky": 1,
+      "target": 1
+    },
     "accidentalsRun": {
       "seconds": 60,
       "noiseRateHzPerChannel": 3000,
@@ -61,12 +71,27 @@
     "accidentals": {
       "comparison": "time-offset estimate vs pairwise 2*tau*R1*R2",
       "maxRelativeDifference": 0.3,
-      "plusSigmas": 3
+      "plusSigmas": 3,
+      "asserted": false,
+      "run1": "FAILED: time-offset 80.3 +- 3.2 vs pairwise 161.5 +- 1.0 accidental tracks per 60 s run (REPORT-run1.md). Kept and reported, no longer asserted: in a noise-dominated run the station singles are themselves random X-Y coincidences, and the pairwise form overestimates by a factor 2 for two stations (2 tau (2 tau R^2)^2 = 8 tau^3 R^4 against the 4-fold 4 tau^3 R^4)."
     },
     "coverage": {
       "quantity": "inside-region opacity 68.3 % interval covers 600 g/cm2",
       "minCoveringSeeds": 4,
       "maxAbsMeanPull": 1.0
+    },
+    "accidentalsStreams": {
+      "comparison": "time-offset estimate vs the 4-stream estimate sum_i R_i prod_{j!=i}(1 - exp(-R_j tau)) from the per-plane hit rates",
+      "maxRelativeDifference": 0.3,
+      "plusSigmas": 3
     }
-  }
+  },
+  "amendments": [
+    {
+      "declaredAt": "2026-12-19",
+      "afterRun": 1,
+      "reason": "Run 1 showed that 2*tau*R1*R2 is a factor-2 overestimate when station singles are random X-Y coincidences. The estimate for independent per-plane streams that must all fall in one start-anchored window, R = sum_i R_i prod_{j!=i} (1 - exp(-R_j tau)), is added and bounded with the same tolerance as the original check. No other bound changes.",
+      "adds": "bounds.accidentalsStreams"
+    }
+  ]
 }

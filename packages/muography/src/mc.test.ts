@@ -103,3 +103,23 @@ describe("hit-level Monte Carlo (FR13)", () => {
     expect(() => pairwiseAccidentalRate(1, 1, 1, 0)).toThrow();
   }, 120_000);
 });
+
+describe("stream accidentals", () => {
+  it("n-fold form: 4 equal small rates → 4τ³R⁴; half of the pairwise-of-pairs estimate", async () => {
+    const { streamAccidentalRate, streamCounts } = await import("./accidentals.js");
+    const r = streamAccidentalRate(1, [1000, 1000, 1000, 1000], 1);
+    expect(r.rate / (4 * 1e-18 * 1e12)).toBeCloseTo(1, 2);
+    const stationSingles = 2 * 1e-6 * 1000 * 1000;
+    const pair = pairwiseAccidentalRate(1, stationSingles, stationSingles, 1).rate;
+    expect(r.rate / pair).toBeCloseTo(0.5, 2);
+    expect(() => streamAccidentalRate(1, [1], 0)).toThrow();
+    const g = plannedMuograph();
+    expect(
+      streamCounts(g, [
+        { channel: 0, tUs: 0, amplitude: 1 },
+        { channel: 15, tUs: 0, amplitude: 1 },
+        { channel: 99, tUs: 0, amplitude: 1 },
+      ]),
+    ).toEqual([1, 0, 0, 1]);
+  });
+});

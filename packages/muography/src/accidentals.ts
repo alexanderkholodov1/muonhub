@@ -59,5 +59,43 @@ export function timeOffsetAccidentals(
   return { tracks, offsets: offsetsUs, perRun: tracks / k, perRunError: Math.sqrt(tracks) / k };
 }
 
+/**
+ * Accidental rate of independent hit streams that must **all** appear in one start-anchored
+ * window τ (e.g. the X and Y planes of every station: 4 streams for two stations):
+ *   R_acc = Σᵢ Rᵢ · Πⱼ≠ᵢ (1 − e^(−Rⱼ τ))  ≈ n · τⁿ⁻¹ · Π R  for equal small rates.
+ * When the station singles are themselves random X·Y coincidences (noise-dominated), this is the
+ * correct estimate and the pairwise 2·τ·R₁·R₂ overestimates by a factor 2 for two stations
+ * (2τ·(2τR²)² = 8τ³R⁴ against 4τ³R⁴). With true station hits (muons) the pairwise form holds.
+ */
+export function streamAccidentalRate(
+  windowUs: number,
+  counts: readonly number[],
+  liveS: number,
+): { rate: number; error: number } {
+  if (!(liveS > 0)) throw new RangeError("live time must be positive");
+  const tau = windowUs * 1e-6;
+  const r = counts.map((c) => c / liveS);
+  let rate = 0;
+  r.forEach((ri, i) => {
+    let p = ri;
+    r.forEach((rj, j) => {
+      if (j !== i) p *= 1 - Math.exp(-rj * tau);
+    });
+    rate += p;
+  });
+  const rel = Math.sqrt(counts.reduce((s, c) => s + (c > 0 ? 1 / c : 0), 0));
+  return { rate, error: rate * rel };
+}
+
+/** Hit counts per (station, axis) stream, ordered station 0 X, station 0 Y, station 1 X, … */
+export function streamCounts(g: TelescopeGeometry, hits: readonly Hit[]): number[] {
+  const out = new Array<number>(g.stationZCm.length * 2).fill(0);
+  for (const h of hits) {
+    const c = g.channelMap[h.channel];
+    if (c !== undefined) out[c.station * 2 + (c.axis === "x" ? 0 : 1)]!++;
+  }
+  return out;
+}
+
 /** Default offsets (µs): far beyond any physical window and well below a minute. */
 export const DEFAULT_OFFSETS_US = [1_000, 2_000, 3_000, 5_000, 8_000, 13_000];
