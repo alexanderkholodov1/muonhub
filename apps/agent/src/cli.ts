@@ -6,6 +6,7 @@
  *   panel-url             print the local panel address with its access token (sudo)
  *   status                print the status of the running daemon
  *   outbox list|retry|export   inspect parked items
+ *   sampled               run a sampled device (seismic sensor, spec 0097): local samples, features
  *   version
  */
 import { createWriteStream } from "node:fs";
@@ -18,6 +19,7 @@ import { readPanelToken } from "./panel/token.js";
 import { createShutdown } from "./shutdown.js";
 import { buildDaemon, AGENT_VERSION, stateFile } from "./runtime.js";
 import { openLocalStore } from "./store/sqlite.js";
+import { runSampledCommand } from "./sampled/cli.js";
 
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
@@ -73,6 +75,13 @@ async function main(argv: string[]): Promise<number> {
     case "version":
       out(AGENT_VERSION);
       return 0;
+    case "sampled": {
+      const days = flag(args, "--retention-days");
+      return runSampledCommand(configPath(args), {
+        print: out,
+        ...(days === undefined ? {} : { retentionDays: Number(days) }),
+      });
+    }
     case "capture": {
       const baud = flag(args, "--baud") ?? "auto";
       return runCapture({

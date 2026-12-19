@@ -258,6 +258,73 @@ describeEmu("data layer v2 against the emulators", () => {
     expect(seen).toEqual([...seen].sort((a, b) => a - b));
   });
 
+  it("writes sampled minutes and seismic events once and reads them back (spec 0097)", async () => {
+    const base = minuteNow() - 10 * 60_000;
+    const recipe = { id: "seismic-minute-features" as const, version: 1 };
+    const ch = (channel: number, warm: boolean): v2.ChannelFeatures =>
+      warm
+        ? { channel, samples: 6000, mean: 5, rms: 1, peak: 3, min: 1, max: 9, warmup: true }
+        : {
+            channel,
+            samples: 6000,
+            mean: 5,
+            rms: 1,
+            peak: 3,
+            min: 1,
+            max: 9,
+            bandRms: 0.4,
+            triggers: 1,
+            warmup: false,
+          };
+    const records: v2.SampledMinuteRecord[] = Array.from({ length: 5 }, (_, i) => ({
+      schemaVersion: 2,
+      ts: base + i * 60_000,
+      sessionId: "session-1",
+      recipe,
+      rateHz: 100,
+      unit: "count",
+      channels: [ch(0, i === 0), ch(1, i === 0), ch(2, i === 0)],
+    }));
+    expect(await owner.provider.writeSampledMinutes(streamId, records)).toMatchObject({
+      written: 5,
+    });
+    const again = await owner.provider.writeSampledMinutes(streamId, [
+      records[2] as v2.SampledMinuteRecord,
+    ]);
+    expect(again.alreadyExisted).toEqual([base + 120_000]);
+    const page = await owner.provider.readSampledMinutes(streamId, {
+      fromTs: base,
+      toTs: base + 300_000,
+    });
+    expect(page.items).toEqual(records);
+    expect(page.quarantine.count).toBe(0);
+    const event: v2.SeismicEvent = {
+      schemaVersion: 2,
+      sessionId: "session-1",
+      recipe,
+      channel: 0,
+      onsetTs: base + 61_230,
+      endTs: base + 64_230,
+      durationMs: 3000,
+      peak: 12.5,
+      maxRatio: 5.5,
+      truncated: false,
+    };
+    expect(await owner.provider.writeSeismicEvents(streamId, [event])).toMatchObject({
+      written: 1,
+    });
+    const events = await owner.provider.readSeismicEvents(streamId, {
+      fromTs: base,
+      toTs: base + 300_000,
+    });
+    expect(events.items).toEqual([event]);
+    await expect(
+      stranger.provider.readSampledMinutes(streamId, { fromTs: base, toTs: base + 60_000 }),
+    ).rejects.toMatchObject({
+      code: "permission-denied",
+    });
+  });
+
   it("reads only from the server: offline, a cached session or minute never answers a read", async () => {
     const base = minuteNow() - 30 * 60_000;
     // Online: both reads succeed (and leave the data in the SDK caches).

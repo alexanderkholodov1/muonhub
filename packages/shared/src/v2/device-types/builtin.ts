@@ -3,6 +3,7 @@
  * every meaning or unit not yet confirmed on real hardware output is flagged `unverified`.
  */
 import type { DeviceType } from "../device-type.js";
+import { SEISMOMETER_GENERIC } from "./seismometer.js";
 
 const CREATED = Date.UTC(2026, 9, 7);
 const COSMICWATCH_GEOMETRY = {
@@ -154,7 +155,12 @@ export const MUNRA: DeviceType = {
   createdAt: CREATED,
 };
 
-export const BUILTIN_DEVICE_TYPES: readonly DeviceType[] = [COSMICWATCH_V2, COSMICWATCH_V3X, MUNRA];
+export const BUILTIN_DEVICE_TYPES: readonly DeviceType[] = [
+  COSMICWATCH_V2,
+  COSMICWATCH_V3X,
+  MUNRA,
+  SEISMOMETER_GENERIC,
+];
 
 /**
  * Muograph, ASSUMED format (spec 0096 FR14): the USFQ muograph's real output is not yet identified

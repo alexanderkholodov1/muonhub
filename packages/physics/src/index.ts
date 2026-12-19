@@ -145,3 +145,22 @@ export type {
   RecipeMinute,
   RecipeResult,
 } from "./recipe.js";
+export {
+  autocorrelation,
+  blockLengthRule,
+  circularBlockBootstrap,
+  createPhaseSurrogates,
+  createSeededRng,
+  dft,
+  pearsonCorrelation,
+  periodogram,
+  phaseRandomizedSurrogate,
+  surrogateGenerator,
+  surrogateTest,
+} from "./surrogates.js";
+export type {
+  SurrogateMethod,
+  SurrogateTestOptions,
+  SurrogateTestResult,
+  Uniform,
+} from "./surrogates.js";

@@ -15,3 +15,5 @@ export * from "./serialize.js";
 export * from "./device-types/builtin.js";
 export * from "./science.js";
 export * from "./muography.js";
+export * from "./sampled.js";
+export * from "./device-types/seismometer.js";

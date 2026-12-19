@@ -10,6 +10,7 @@ import {
   SchemaVersionSchema,
   UidSchema,
 } from "./primitives.js";
+import { SamplingSchema } from "./sampled.js";
 
 export const DeviceTypeStatusSchema = z.enum([
   "builtin",
@@ -31,6 +32,8 @@ export const CanonicalQuantitySchema = z.enum([
   "coincidenceFlag",
   /** Channel number of a multichannel hit (one line per hit, e.g. a muograph). */
   "channel",
+  /** One sample of a sampled stream (spec 0097); the field's `channel` says which. */
+  "sample",
   "ignored",
 ]);
 
@@ -116,6 +119,8 @@ export const DeviceTypeSchema = z.strictObject({
     /** Fixed amplitude histogram bin edges for day summaries (ascending, device units). */
     histogramEdges: z.array(z.number()).min(2).max(1025).optional(),
   }),
+  /** Present only for sampled device types (spec 0097): lines are frames of samples, not events. */
+  sampling: SamplingSchema.optional(),
   createdAt: EpochMsSchema,
 });
 

@@ -45,5 +45,7 @@ export {
 export { createFirebaseProviderV2 } from "./firebase-provider.js";
 export type { FirebaseV2Config, HostPort } from "./firebase-provider.js";
 export { createMemoryProviderV2, MemoryStore } from "./memory-provider.js";
+export { SAMPLED_MINUTES_PATH, SEISMIC_EVENTS_PATH, createSampledApi } from "./sampled.js";
+export type { SampledApi, SampledIo } from "./sampled.js";
 export type { FaultKind, MemoryFault, MemoryProviderOptions } from "./memory-provider.js";
 export type { ScienceApi } from "./science-api.js";

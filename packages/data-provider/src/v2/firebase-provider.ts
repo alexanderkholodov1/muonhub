@@ -109,6 +109,7 @@ import {
   type RestorablePersistence,
 } from "./session-restore.js";
 import { writeMinutesChunked } from "./minute-writer.js";
+import { createSampledApi, sampledSessionOf } from "./sampled.js";
 import { buildMinutePage, planMinuteRange, type MinuteRangeQuery } from "./pagination.js";
 import {
   buildPublicStation,
@@ -1177,6 +1178,43 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         });
         return buildMinutePage(entries, plan);
       }),
+
+    // Sampled streams (spec 0097) ------------------------------------------------------------
+    ...createSampledApi({
+      guard: (op) =>
+        guard(async () => {
+          requireUid();
+          return op();
+        }),
+      readExisting: (path, firstKey, lastKey) =>
+        io(async () => {
+          const snap = await rtServerGet(
+            rtQuery(rtRef(rt, path), orderByKey(), startAt(firstKey), endAt(lastKey)),
+          );
+          const found = new Map<string, string | null>();
+          snap.forEach((child) => {
+            if (child.key !== null) found.set(child.key, sampledSessionOf(child.val()));
+          });
+          return found;
+        }),
+      writeEntries: (path, entries) => io(() => rtUpdate(rtRef(rt, path), { ...entries })),
+      readRange: async (path, startKey, startExclusive, endKey, limit) => {
+        const snap = await rtServerGet(
+          rtQuery(
+            rtRef(rt, path),
+            orderByKey(),
+            startExclusive ? rtStartAfter(startKey) : startAt(startKey),
+            endBefore(endKey),
+            limitToFirst(limit),
+          ),
+        );
+        const out: (readonly [string, unknown])[] = [];
+        snap.forEach((child) => {
+          if (child.key !== null) out.push([child.key, child.val()] as const);
+        });
+        return out;
+      },
+    }),
 
     // Day summaries -------------------------------------------------------------------------
     putDaySummary: (input) =>

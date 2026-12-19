@@ -169,6 +169,134 @@
           ".validate": false
         }
       }
+    },
+    "sampledMinutes": {
+      "$streamId": {
+        ".read": "auth != null && (root.child('stationAccess').child(root.child('streamStation').child($streamId).child('stationId').val()).child('ownerUid').val() === auth.uid || root.child('stationAccess').child(root.child('streamStation').child($streamId).child('stationId').val()).child('editors').child(auth.uid).val() === true || root.child('stationAccess').child(root.child('streamStation').child($streamId).child('stationId').val()).child('viewers').child(auth.uid).val() === true)",
+        "$ts": {
+          ".write": "auth != null && (root.child('stationAccess').child(root.child('streamStation').child($streamId).child('stationId').val()).child('ownerUid').val() === auth.uid || root.child('stationAccess').child(root.child('streamStation').child($streamId).child('stationId').val()).child('editors').child(auth.uid).val() === true) && !data.exists() && newData.exists()",
+          ".validate": "$ts.matches(/^[0-9]{13}$/) && $ts <= '' + (now + 120000) && $ts >= '' + root.child('streamStation').child($streamId).child('since').val() && $ts.matches(/^(([0369]|[258][0369]*[147]|([147]|[258][0369]*[258])([0369]|[147][0369]*[258])*([258]|[147][0369]*[147]))*[06]|([0369]|[258][0369]*[147]|([147]|[258][0369]*[258])([0369]|[147][0369]*[258])*([258]|[147][0369]*[147]))*([147]|[258][0369]*[258])([0369]|[147][0369]*[258])*[28]|([0369]|[147][0369]*[258]|([258]|[147][0369]*[147])([0369]|[258][0369]*[147])*([147]|[258][0369]*[258]))*([258]|[147][0369]*[147])([0369]|[258][0369]*[147])*4)0000$/) && newData.hasChildren(['schemaVersion', 'ts', 'sessionId', 'recipe', 'rateHz', 'unit', 'channels']) && '' + newData.child('ts').val() === $ts",
+          "schemaVersion": {
+            ".validate": "newData.val() === 2"
+          },
+          "ts": {
+            ".validate": "newData.isNumber()"
+          },
+          "sessionId": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
+          },
+          "recipe": {
+            ".validate": "newData.hasChildren(['id', 'version'])",
+            "id": {
+              ".validate": "newData.val() === 'seismic-minute-features'"
+            },
+            "version": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "rateHz": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 10000"
+          },
+          "unit": {
+            ".validate": "newData.val() === 'count'"
+          },
+          "channels": {
+            "$i": {
+              ".validate": "newData.hasChildren(['channel', 'samples', 'mean', 'rms', 'peak', 'min', 'max', 'warmup']) && $i.matches(/^([0-9]|1[0-5])$/) && newData.child('min').val() <= newData.child('mean').val() && newData.child('mean').val() <= newData.child('max').val() && ((newData.child('warmup').val() === true && !newData.child('bandRms').exists() && !newData.child('triggers').exists()) || (newData.child('warmup').val() === false && newData.child('bandRms').exists() && newData.child('triggers').exists()))",
+              "channel": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 15"
+              },
+              "samples": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > 0"
+              },
+              "mean": {
+                ".validate": "newData.isNumber()"
+              },
+              "rms": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "peak": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "min": {
+                ".validate": "newData.isNumber()"
+              },
+              "max": {
+                ".validate": "newData.isNumber()"
+              },
+              "bandRms": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "triggers": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
+              },
+              "warmup": {
+                ".validate": "newData.isBoolean()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "seismicEvents": {
+      "$streamId": {
+        ".read": "auth != null && (root.child('stationAccess').child(root.child('streamStation').child($streamId).child('stationId').val()).child('ownerUid').val() === auth.uid || root.child('stationAccess').child(root.child('streamStation').child($streamId).child('stationId').val()).child('editors').child(auth.uid).val() === true || root.child('stationAccess').child(root.child('streamStation').child($streamId).child('stationId').val()).child('viewers').child(auth.uid).val() === true)",
+        "$key": {
+          ".write": "auth != null && (root.child('stationAccess').child(root.child('streamStation').child($streamId).child('stationId').val()).child('ownerUid').val() === auth.uid || root.child('stationAccess').child(root.child('streamStation').child($streamId).child('stationId').val()).child('editors').child(auth.uid).val() === true) && !data.exists() && newData.exists()",
+          ".validate": "$key.matches(/^[0-9]{13}c([0-9]|1[0-5])$/) && $key < '' + (now + 120000) && $key >= '' + root.child('streamStation').child($streamId).child('since').val() && newData.hasChildren(['schemaVersion', 'sessionId', 'recipe', 'channel', 'onsetTs', 'endTs', 'durationMs', 'peak', 'maxRatio', 'truncated']) && $key === '' + newData.child('onsetTs').val() + 'c' + newData.child('channel').val() && newData.child('endTs').val() >= newData.child('onsetTs').val()",
+          "schemaVersion": {
+            ".validate": "newData.val() === 2"
+          },
+          "sessionId": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
+          },
+          "recipe": {
+            ".validate": "newData.hasChildren(['id', 'version'])",
+            "id": {
+              ".validate": "newData.val() === 'seismic-minute-features'"
+            },
+            "version": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "channel": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 15"
+          },
+          "onsetTs": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
+          },
+          "endTs": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
+          },
+          "durationMs": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "peak": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "maxRatio": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "truncated": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }
