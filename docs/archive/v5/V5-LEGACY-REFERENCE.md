@@ -1,5 +1,9 @@
 # v5.0 legacy reference (`public/`)
 
+> **Superseded (2026-12-18).** This short reference was written before the full v5 inventory and
+> contains assumptions v5 had already settled differently. Use [`parity.md`](parity.md) and
+> [`inventory/`](inventory/README.md), checked against the v5 code (`origin/v5-production`).
+
 > The v5.0 application (vanilla JS + Firebase) remains in `public/` as the **behavioral reference**
 > for the v6 reconstruction. It is read-only: consult it to understand proven behavior; do not
 > extend it. This page distills the v5 facts that migration and parity specs depend on
