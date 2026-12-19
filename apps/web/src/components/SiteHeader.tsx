@@ -99,6 +99,12 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
                 <Link className="block underline" href="/app">
                   {t("nav.myStations")}
                 </Link>
+                <Link className="block underline" href="/app/compare">
+                  {t("nav.compare")}
+                </Link>
+                <Link className="block underline" href="/app/coincidences">
+                  {t("nav.coincidences")}
+                </Link>
                 <Button
                   size="lg"
                   variant="secondary"

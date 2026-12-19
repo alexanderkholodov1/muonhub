@@ -32,6 +32,17 @@ import {
 } from "./calibration-helpers";
 import { DAY_MS, HOUR_MS, histogramEdges, readHourEntries } from "./data";
 
+function paramLine(
+  name: string,
+  value: number | string,
+  uncertainty: number | string | undefined,
+  unit: string,
+): string {
+  return uncertainty === undefined
+    ? t("science.cal.paramLine", { name, value, unit })
+    : t("science.cal.paramLineSigma", { name, value, sigma: uncertainty, unit });
+}
+
 const ORIGINS = ["default", "automatic", "manual", "imported"] as const;
 
 const localInput = (ms: number): string => {
@@ -141,7 +152,7 @@ export function CalibrationManager(props: {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-secondary">
-                <th>v</th>
+                <th>{t("science.cal.version")}</th>
                 <th>{t("science.cal.validFrom")}</th>
                 <th>{t("science.cal.parameters")}</th>
                 <th>{t("science.cal.note")}</th>
@@ -155,10 +166,10 @@ export function CalibrationManager(props: {
                   <td className="font-mono">
                     {Object.entries(c.parameters).map(([k, p]) => (
                       <div key={k}>
-                        {k} = {p.value}
-                        {p.uncertainty === undefined ? "" : ` ± ${p.uncertainty}`} {p.unit} ·{" "}
+                        {paramLine(k, p.value, p.uncertainty, p.unit)}
+                        {t("ui.separator")}
                         {p.origin}
-                        {p.locked ? " · 🔒" : ""}
+                        {p.locked ? `${t("ui.separator")}${t("science.cal.lockedMark")}` : ""}
                       </div>
                     ))}
                   </td>
@@ -198,14 +209,13 @@ export function CalibrationManager(props: {
         {proposals.map((p) => (
           <div key={p.routine} className="rounded border border-border p-3 text-sm">
             <p>
-              <strong>{t(`science.cal.routine.${p.routine}` as MessageKey)}</strong> · {p.status} ·{" "}
-              {p.reason}
+              <strong>{t(`science.cal.routine.${p.routine}` as MessageKey)}</strong>
+              {`${t("ui.separator")}${p.status}${t("ui.separator")}${p.reason}`}
             </p>
             {p.proposals.map((q) => (
               <div key={q.name} className="mt-1 flex flex-wrap items-center gap-3 font-mono">
                 <span>
-                  {q.name} = {q.value.toPrecision(5)}
-                  {q.uncertainty === undefined ? "" : ` ± ${q.uncertainty.toPrecision(2)}`} {q.unit}
+                  {paramLine(q.name, q.value.toPrecision(5), q.uncertainty?.toPrecision(2), q.unit)}
                 </span>
                 {props.canEdit && (
                   <button
@@ -232,7 +242,7 @@ export function CalibrationManager(props: {
                 <th>{t("science.cal.name")}</th>
                 <th>{t("science.cal.value")}</th>
                 <th>{t("science.cal.unit")}</th>
-                <th>±</th>
+                <th>{t("science.cal.uncertainty")}</th>
                 <th>{t("science.cal.source")}</th>
                 <th>{t("science.cal.lock")}</th>
                 <th />

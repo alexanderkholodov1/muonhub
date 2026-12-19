@@ -23,6 +23,7 @@ import {
 } from "./series";
 import { TimeChart } from "./TimeChart";
 import { useStreamMinutes } from "./useStreamMinutes";
+import { StreamScienceSection } from "@/features/science/StreamScience";
 
 const RANGES: ReadonlyArray<{ hours: number; label: MessageKey }> = [
   { hours: 1, label: "dashboard.range.1h" },
@@ -324,6 +325,10 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
             </div>
           </div>
         </section>
+      )}
+
+      {station !== null && (
+        <StreamScienceSection streamId={streamId} station={station} device={device} />
       )}
 
       <div className="space-y-2 text-secondary">

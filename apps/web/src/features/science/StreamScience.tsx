@@ -25,6 +25,7 @@ import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
+import { canManageDevicesAndStreams, resolveStationRole } from "@/features/stations/resolve-role";
 import { CardPanel } from "./CardPanel";
 import { mergeHourHistograms } from "./calibration-helpers";
 import {
@@ -447,7 +448,7 @@ function RecipeForm(props: {
         {d.pressure === "fixed" && (
           <>
             <label className="flex items-center gap-1">
-              β (%/hPa)
+              {t("science.recipe.beta")}
               <input
                 className={`${control} w-20`}
                 type="number"
@@ -457,7 +458,7 @@ function RecipeForm(props: {
               />
             </label>
             <label className="flex items-center gap-1">
-              P₀ (hPa)
+              {t("science.recipe.p0")}
               <input
                 className={`${control} w-20`}
                 type="number"
@@ -607,8 +608,9 @@ function SpectrumPanel({ stream }: { stream: StreamOption }): ReactNode {
                   sigma: (fit.sigmaMpv ?? 0).toFixed(1),
                   unit,
                 })
-              : t("science.spectrum.noFit")}{" "}
-            · {t("science.spectrum.saturated", { count: h.saturated })}
+              : t("science.spectrum.noFit")}
+            {t("ui.separator")}
+            {t("science.spectrum.saturated", { count: h.saturated })}
           </p>
           <CardPanel
             card={makeCard({
@@ -663,7 +665,9 @@ function QualityPanel({ stream }: { stream: StreamOption }): ReactNode {
       <dl className="grid gap-2 text-sm md:grid-cols-4">
         <div>
           <dt className="text-secondary">{t("science.quality.coverage")}</dt>
-          <dd className="font-mono">{(100 * q.coverage).toFixed(1)} %</dd>
+          <dd className="font-mono">
+            {t("science.percent", { value: (100 * q.coverage).toFixed(1) })}
+          </dd>
         </div>
         <div>
           <dt className="text-secondary">{t("science.quality.deadTime")}</dt>
@@ -736,5 +740,35 @@ export function StreamScience(props: { stream: StreamOption; canWrite: boolean }
       <SpectrumPanel stream={props.stream} />
       <QualityPanel stream={props.stream} />
     </div>
+  );
+}
+
+/** Science panels for the stream dashboard; resolves whether the user may write views. */
+export function StreamScienceSection(props: {
+  streamId: string;
+  station: v2.Station;
+  device: v2.Device | null;
+}): ReactNode {
+  const provider = useDataProvider();
+  const { user } = useAuth();
+  const role = useResource(
+    provider === null || user === null ? null : `role:${props.station.id}:${user.uid}`,
+    async () => {
+      if (provider === null || user === null) throw new Error("no provider");
+      return resolveStationRole(provider, props.station, user.uid);
+    },
+  );
+  const stream: StreamOption = {
+    streamId: props.streamId,
+    label: props.device?.label ?? props.streamId,
+    stationId: props.station.id,
+    stationName: props.station.name,
+    device: props.device,
+  };
+  return (
+    <StreamScience
+      stream={stream}
+      canWrite={role.status === "ready" && canManageDevicesAndStreams(role.data)}
+    />
   );
 }

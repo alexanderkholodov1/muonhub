@@ -19,7 +19,7 @@ Branch `v6.0.0-alpha.0.4.3/095-add-science`, worktree `Fauns/muonhub-v6-science`
   `i18n/en-science.ts` (spread into `en.ts`).
 
 ## Remaining
-- Routes `app/app/compare`, `app/app/coincidences`, `app/app/device`; mount AssemblyEditor in
-  StationView, StreamScience in StreamDashboard, device links; nav links in SiteHeader account menu.
+- (done) Routes, mounting (AssemblyEditor in StationView, StreamScienceSection in StreamDashboard,
+  device links), nav links.
 - Web tests (compute.ts, calibration-helpers, pages render with memory provider), lint, prettier.
 - Docs: THEORETICAL-FOUNDATION pointers, change note, plan ledger.

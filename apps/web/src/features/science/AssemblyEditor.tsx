@@ -79,7 +79,7 @@ function SideView({ rows, devices }: { rows: Row[]; devices: v2.Device[] }): Rea
               opacity={0.8}
             />
             <text x={px(r.y + side / 2) + 4} y={pz(r.z) + 4} fill="#e6edf3" fontSize="11">
-              {d.label} · z {r.z} cm
+              {t("science.assembly.plateLabel", { label: d.label, z: r.z })}
             </text>
           </g>
         );
@@ -198,9 +198,9 @@ export function AssemblyEditor({
           <tr className="text-left text-secondary">
             <th>{t("science.assembly.device")}</th>
             <th>{t("science.assembly.include")}</th>
-            <th>x (cm)</th>
-            <th>y (cm)</th>
-            <th>z (cm)</th>
+            <th>{t("science.assembly.x")}</th>
+            <th>{t("science.assembly.y")}</th>
+            <th>{t("science.assembly.z")}</th>
             <th>{t("science.assembly.tilt")}</th>
           </tr>
         </thead>
@@ -269,8 +269,8 @@ export function AssemblyEditor({
           <thead>
             <tr className="text-left text-secondary">
               <th>{t("science.assembly.pair")}</th>
-              <th>G (cm²·sr)</th>
-              <th>G cos² (cm²·sr)</th>
+              <th>{t("science.assembly.etendue")}</th>
+              <th>{t("science.assembly.etendueCos2")}</th>
               <th>{t("science.assembly.fraction")}</th>
               <th>{t("science.assembly.expectedPair")}</th>
               <th>{t("science.assembly.expectedAcc")}</th>
@@ -288,11 +288,11 @@ export function AssemblyEditor({
               return (
                 <tr key={`${a.deviceId}-${b.deviceId}`}>
                   <td className="font-sans">
-                    {da.label} / {db.label}
+                    {t("science.assembly.pairLabel", { top: da.label, bottom: db.label })}
                   </td>
                   <td>{e.acceptance.etendue.toPrecision(4)}</td>
                   <td>{e.acceptance.etendueCos2.toPrecision(4)}</td>
-                  <td>{(100 * e.geometricFraction).toFixed(1)} %</td>
+                  <td>{t("science.percent", { value: (100 * e.geometricFraction).toFixed(1) })}</td>
                   <td>{measured ? `${e.expectedPairRate.toExponential(2)} s⁻¹` : "—"}</td>
                   <td>{measured ? `${e.expectedAccidentalRate.toExponential(2)} s⁻¹` : "—"}</td>
                 </tr>

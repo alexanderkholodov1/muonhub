@@ -162,8 +162,14 @@ export function DevicePage(): ReactNode {
         )}
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">{device.label}</h1>
         <p className="text-secondary">
-          {device.deviceType.id} v{device.deviceType.version}
-          {device.serial === undefined ? "" : ` · ${device.serial}`} · {device.status}
+          {[
+            t("science.device.type", {
+              id: device.deviceType.id,
+              version: device.deviceType.version,
+            }),
+            ...(device.serial === undefined ? [] : [device.serial]),
+            device.status,
+          ].join(t("ui.separator"))}
         </p>
         <ul className="mt-2">
           {streams.map((s) => (

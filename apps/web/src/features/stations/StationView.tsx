@@ -11,6 +11,7 @@ import { useResource } from "@/lib/data/useResource";
 import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { StationForm } from "./StationForm";
+import { AssemblyEditor } from "@/features/science/AssemblyEditor";
 import { MembersSection, TransferSection } from "./MembersSection";
 import {
   canEditStationMetadata,
@@ -209,7 +210,13 @@ export function StationView({ stationId }: { stationId: string | null }): ReactN
           <ul className="space-y-2">
             {devices.map((device) => (
               <li key={device.id}>
-                <span>{device.label}</span>{" "}
+                {isMember(role) ? (
+                  <Link className="underline" href={`/app/device?id=${device.id}`}>
+                    {device.label}
+                  </Link>
+                ) : (
+                  <span>{device.label}</span>
+                )}{" "}
                 <span className="text-secondary">
                   {t("devices.statusLine", { status: t(`devices.status.${device.status}`) })}
                 </span>
@@ -252,6 +259,10 @@ export function StationView({ stationId }: { stationId: string | null }): ReactN
           </ul>
         )}
       </section>
+
+      {isMember(role) && devices.length > 0 && (
+        <AssemblyEditor stationId={station.id} canEdit={canManageInventory} />
+      )}
 
       {canEditMeta && (
         <>

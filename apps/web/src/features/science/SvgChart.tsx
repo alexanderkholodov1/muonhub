@@ -7,6 +7,7 @@
  * Absent values are simply absent: a line breaks at a gap, never drops to zero.
  */
 import React, { forwardRef, type ReactNode } from "react";
+import { t } from "@/i18n/t";
 
 export interface ChartPoint {
   readonly x: number;
@@ -80,7 +81,7 @@ export const SvgChart = forwardRef<SVGSVGElement, ChartProps>(
           aria-label={props.title}
         >
           <text x={W / 2} y={H / 2} textAnchor="middle" fill="#9aa4b2">
-            —
+            {t("science.none")}
           </text>
         </svg>
       );

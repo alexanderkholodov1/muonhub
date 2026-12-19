@@ -36,6 +36,8 @@ interface Channel {
   role: Role;
 }
 
+const pm = (value: string, sigma: string): string => t("science.pm", { value, sigma });
+
 const DEFAULT_WINDOWS = "1, 2, 4, 6, 8, 12, 16, 24, 32, 50, 100";
 
 function parseWindows(text: string): number[] {
@@ -229,7 +231,7 @@ export function CoincidencesPage(): ReactNode {
                 setChannels([]);
               }}
             >
-              <option value="">—</option>
+              <option value="">{t("science.none")}</option>
               {stations.map(([id, name]) => (
                 <option key={id} value={id}>
                   {name}
@@ -462,9 +464,9 @@ export function CoincidencesPage(): ReactNode {
             <table className="mt-3 w-full text-sm">
               <thead>
                 <tr className="text-left text-secondary">
-                  <th>τc (ms)</th>
+                  <th>{t("science.coinc.axis.window")}</th>
                   <th>{t("science.coinc.observed")}</th>
-                  <th>2·τc·R₁·R₂·T</th>
+                  <th>{t("science.coinc.accLinear")}</th>
                   <th>{t("science.coinc.accidental")}</th>
                   <th>{t("science.coinc.net")}</th>
                   <th>{t("science.coinc.netRateCol")}</th>
@@ -476,17 +478,13 @@ export function CoincidencesPage(): ReactNode {
                     <td>{r.halfWindowMs}</td>
                     <td>{r.observed}</td>
                     <td>
-                      {r.accidentalLinear === undefined ? "—" : r.accidentalLinear.toFixed(1)}
+                      {r.accidentalLinear === undefined
+                        ? t("science.none")
+                        : r.accidentalLinear.toFixed(1)}
                     </td>
-                    <td>
-                      {r.accidental.toFixed(1)} ± {r.accidentalSigma.toFixed(1)}
-                    </td>
-                    <td>
-                      {r.net.toFixed(1)} ± {r.netSigma.toFixed(1)}
-                    </td>
-                    <td>
-                      {r.netRate.toExponential(3)} ± {r.netRateSigma.toExponential(1)}
-                    </td>
+                    <td>{pm(r.accidental.toFixed(1), r.accidentalSigma.toFixed(1))}</td>
+                    <td>{pm(r.net.toFixed(1), r.netSigma.toFixed(1))}</td>
+                    <td>{pm(r.netRate.toExponential(3), r.netRateSigma.toExponential(1))}</td>
                   </tr>
                 ))}
               </tbody>
