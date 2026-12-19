@@ -137,6 +137,11 @@ export class MinuteAggregator {
     const out: AggregatorOutput[] = [];
     const m = floorMinute(hostTs);
     if (this.cur !== null && m > this.cur.ts) {
+      // A per-event dead time is the blind time before this event: a stall that closes the minute
+      // may have begun inside it, so the closing minute is marked too (it stays nominal).
+      if (event.deadTimeUs !== undefined && event.deadTimeUs > PER_EVENT_DEAD_MAX_US) {
+        this.cur.deadMaxUs = Math.max(this.cur.deadMaxUs, event.deadTimeUs);
+      }
       out.push(...this.close(this.cur));
       const closedTs = this.cur.ts;
       this.cur = null;

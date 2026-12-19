@@ -151,6 +151,17 @@ describe("MinuteAggregator (CA2)", () => {
     )[0];
     // One event reporting a 1.5 s stall: the stall may straddle a minute edge, so nothing is booked.
     expect(stall?.kind === "minute" && stall.record.liveSource).toBe("nominal");
+    // A 50 s stall reported by the first event of minute 2: minutes 1 and 2 both stay nominal.
+    const d = make();
+    const both = minutes(
+      Array.from({ length: 181 }, (_, s) =>
+        d.add(T0 + s * 1000, ev(s, s === 120 ? { deadTimeUs: 50_000_000 } : {})),
+      ).flat(),
+    );
+    expect(both.map((m) => m.kind === "minute" && m.record.liveSource)).toEqual([
+      "nominal",
+      "nominal",
+    ]);
   });
 
   it("a cumulative counter gives dead time from its increment between minutes", () => {

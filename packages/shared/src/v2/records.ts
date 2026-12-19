@@ -16,7 +16,8 @@
  *   i), each d_i counted in the minute of event i:
  *     deadMs = Σ d_i over the minute's events,  liveMs = 60 000 − deadMs,
  *   only when the minute has events, every event carried d_i and none exceeds 1 s. At most one d_i
- *   moves across each minute edge (≤ 157 ms on the real capture, far below √N); d_i runs on the
+ *   moves across each minute edge: ≤ 1 s enforced (a larger d_i makes both minutes nominal), ≤ 157 ms
+ *   observed on the real capture, far below √N; d_i runs on the
  *   device clock (≈ 0.5 % drift, negligible). An empty minute is nominal: its dead time is unknown.
  * Without either: liveSource "tau" (declared τ) or "nominal" (no liveMs; uncorrected).
  */

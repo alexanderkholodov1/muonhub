@@ -96,7 +96,8 @@ document this in tooltips. The amplitude spectrum is the rich physical observabl
   A decrease of the counter or of the device clock is a reset, never a fraction.
 - **Measured dead time per event:** devices that report each event's measured dead time d_i are
   equivalent to a counter: Δdead = Σ d_i over the window, each d_i booked to the interval it covers
-  (for MuNRa, the interval after the previous event; verified as per-event on a 2026-12-07 capture,
+  (for MuNRa, the interval after the previous event; implementations may book d_i to the minute of
+  event i when the per-edge error is bounded and stated; verified as per-event on a 2026-12-07 capture,
   complete coverage of the firmware's blind time not yet verified). A window without events has an
   unknown dead time, never zero.
 - **τ model (fallback only):** when no counter exists but a documented dead time per event does —
