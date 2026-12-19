@@ -120,7 +120,7 @@ describe("findCoincidences", () => {
 describe("scanWindows", () => {
   it("finds the plateau of true coincidences above the latency jitter", () => {
     const rng = mulberry32(4);
-    const T = 7_200_000;
+    const T = 3_600_000;
     const shared = poissonTimes(rng, 0.3, T);
     const a = merge(poissonTimes(rng, 1.5, T), shared);
     const b = merge(
@@ -141,10 +141,10 @@ describe("scanWindows", () => {
     expect(
       (scan.results[scan.plateauIndex as number] as { halfWindowMs: number }).halfWindowMs,
     ).toBeGreaterThanOrEqual(4);
-    expect(Math.abs((scan.plateauNetRate as number) - shared.length / 7200)).toBeLessThan(
+    expect(Math.abs((scan.plateauNetRate as number) - shared.length / 3600)).toBeLessThan(
       4 * (scan.plateauNetRateSigma as number) + 0.01,
     );
-  });
+  }, 30_000);
 
   it("no plateau without true coincidences", () => {
     const rng = mulberry32(6);

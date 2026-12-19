@@ -21,5 +21,5 @@ Branch `v6.0.0-alpha.0.4.3/095-add-science`, worktree `Fauns/muonhub-v6-science`
 ## Remaining
 - (done) Routes, mounting (AssemblyEditor in StationView, StreamScienceSection in StreamDashboard,
   device links), nav links.
-- Web tests (compute.ts, calibration-helpers, pages render with memory provider), lint, prettier.
+- (done) Web tests: `features/science/science-helpers.test.ts`, `test/science.test.tsx`.
 - Docs: THEORETICAL-FOUNDATION pointers, change note, plan ledger.
