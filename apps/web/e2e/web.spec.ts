@@ -139,7 +139,7 @@ test("station shows its device, labelled stream and healthy members section", as
   await expect(members.getByRole("alert")).toHaveCount(0);
 });
 
-test("stream renders three charts, recorded rate, coverage and freshness", async ({
+test("stream renders five charts, recorded rate, coverage and freshness", async ({
   page,
   seed,
 }) => {
@@ -148,7 +148,7 @@ test("stream renders three charts, recorded rate, coverage and freshness", async
   await page.clock.setFixedTime(seed.minutesEnd + 30_000);
   await openAsOwner(page, seed, `/app/stream?id=${seed.streamId}`);
   await expect(page.getByRole("heading", { name: seed.device.label, exact: true })).toBeVisible();
-  await expect(page.locator("canvas")).toHaveCount(3);
+  await expect(page.locator("canvas")).toHaveCount(5);
   for (const canvas of await page.locator("canvas").all()) await expect(canvas).toBeVisible();
   const rate = page.getByRole("figure", { name: t("dashboard.stat.rate"), exact: true });
   await expect(rate).toContainText("60.0 ± 0.6");

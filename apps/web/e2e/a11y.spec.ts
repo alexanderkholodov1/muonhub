@@ -67,7 +67,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page, "/app/station");
 
       await page.goto(`/app/stream?id=${seed.streamId}`);
-      await expect(page.locator("canvas")).toHaveCount(3);
+      await expect(page.locator("canvas")).toHaveCount(5);
       await expect(page.getByText(t("dashboard.freshness.fresh"), { exact: true })).toBeVisible();
       await expectAccessible(page, "/app/stream");
 
