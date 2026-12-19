@@ -11,7 +11,7 @@ export interface TimeProvenanceLike {
   readonly source: "ntp" | "rtc" | "gps" | "none";
   /** Host clock minus reference time (ms) when measured; corrected = host − offsetMs. */
   readonly offsetMs: number;
-  readonly driftPpm?: number;
+  readonly driftPpm?: number | undefined;
   readonly measuredAt: number;
 }
 

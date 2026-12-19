@@ -12,6 +12,7 @@
   "references": [
     { "path": "../../packages/shared" },
     { "path": "../../packages/physics" },
+    { "path": "../../packages/seismic" },
     { "path": "../../packages/data-provider" },
     { "path": "../../packages/simulator" }
   ]

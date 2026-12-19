@@ -72,6 +72,9 @@ importers:
       '@muonhub/physics':
         specifier: workspace:*
         version: link:../../packages/physics
+      '@muonhub/seismic':
+        specifier: workspace:*
+        version: link:../../packages/seismic
       '@muonhub/shared':
         specifier: workspace:*
         version: link:../../packages/shared

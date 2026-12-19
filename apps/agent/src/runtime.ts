@@ -66,6 +66,10 @@ export async function buildDaemon(
     binding?.deviceTypeId ?? config.deviceType,
     v2.BUILTIN_DEVICE_TYPES,
   );
+  if (deviceType.sampling !== undefined) {
+    // A sampled device (spec 0097) delivers frames of samples, never events: it has its own loop.
+    throw new Error(`device type ${deviceType.id} is a sampled type: run "muonhub-agent sampled"`);
+  }
   const store = await openLocalStore({
     path: stateFile(config, "agent.db"),
     driver: config.storage.driver,
