@@ -1,0 +1,30 @@
+{
+  "name": "@muonhub/seismic",
+  "private": true,
+  "description": "Pure seismic-channel processing: per-minute features, STA/LTA catalogue, time alignment, systematics flags, the pre-registered exploratory correlation protocol, FDSN/miniSEED/StationXML readers (spec 0097)",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run --coverage",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@muonhub/physics": "workspace:*"
+  }
+}
