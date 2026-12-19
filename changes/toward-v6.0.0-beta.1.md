@@ -3,6 +3,7 @@
 What a user gets in this release. Compiled into `CHANGELOG.md` when the maintainer merges it.
 
 ### Added
+- Stream dashboard: pulse-amplitude and live-time charts, ranges from 1 hour to 30 days and a custom day range, and a CSV download of the minutes shown (absent quantities as empty cells). An account page edits the display name. A v5 ↔ v6 parity matrix (`docs/archive/v5/parity.md`).
 - Dead time of the MuNRa firmware read as each event's own dead time (µs), as v5 reads it and as a real capture shows; the agent's live time per minute is 60 s minus the sum of the minute's dead times (≈ 9 % on the laboratory detector). The MuNRa device type moves to version 2.
 - Offline recording of the demo presentation (`apps/web/scripts/record-demo.mjs`): screenshots of each
   stop at 1366 and 390 px, a walk-through video and an index page, taken from the demo as served.
