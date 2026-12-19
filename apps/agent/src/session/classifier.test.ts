@@ -48,12 +48,18 @@ describe("LineClassifier", () => {
   });
 
   it("a dead-time counter or device clock that decreases is a reset too", () => {
-    const a = make();
+    const a = make({ ...v2.MUNRA, deadTimeSemantics: { kind: "cumulative", unit: "us" } });
     a.feed(munraLine(1, 1000, { deadUs: 500 }), 1000, 0);
     expect(kinds(a.feed(munraLine(2, 2000, { deadUs: 100 }), 2000, 1000))).toContain("end:reset");
     const b = make();
     b.feed(munraLine(1, 5000), 1000, 0);
     expect(kinds(b.feed(munraLine(2, 4000), 2000, 1000))).toContain("end:reset");
+  });
+
+  it("MuNRa's per-event dead time rises and falls without being a reset", () => {
+    const { feed } = make();
+    feed(munraLine(1, 1000, { deadUs: 44_021 }), 1000, 0);
+    expect(kinds(feed(munraLine(2, 2000, { deadUs: 6_044 }), 2000, 1000))).toEqual(["line"]);
   });
 
   it("a 32-bit device clock rollover is not a reset", () => {

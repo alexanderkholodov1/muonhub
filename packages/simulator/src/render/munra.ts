@@ -2,9 +2,9 @@
  * MuNRa (USFQ) variant renderer: `Event TimeStamp[ms] ADC1 ADC2 SiPM[mV] Pressure[Pa] Temp[C]
  * DeadTime[us] Coincident COSMIC`.
  *
- * ASSUMPTIONS until the capture of M1 step 9 (SERIAL-FORMATS §2, backlog B-M1-10): the dead-time
- * column meaning/unit (default: cumulative µs; configurable) and the content of ADC2 (rendered as
- * a copy of ADC1 here).
+ * The dead-time column is each event's own dead time in µs, as the real detector sends it (capture
+ * of 2026-12-07; configurable). Still an assumption: the content of ADC2 (rendered as a copy of
+ * ADC1 here).
  */
 import type { DeviceConfig } from "../config.js";
 import type { RecordedEvent } from "../scenario.js";
@@ -25,7 +25,7 @@ export function renderMunraLine(event: RecordedEvent, device: DeviceConfig): str
     event.amplitude.toFixed(2),
     (event.pressureHpa * 100).toFixed(1),
     event.temperatureC.toFixed(1),
-    String(deadTimeValue(event, device, device.render?.deadTimeColumn ?? "cumulativeUs")),
+    String(deadTimeValue(event, device, device.render?.deadTimeColumn ?? "perEventUs")),
     String(event.coincidenceFlag),
     "COSMIC",
   ].join("\t");

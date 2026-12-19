@@ -163,9 +163,10 @@ describe("device types (CA5)", () => {
     for (const type of BUILTIN_DEVICE_TYPES)
       expect(DeviceTypeSchema.safeParse(type).success).toBe(true);
   });
-  it("flags the MuNRa dead-time unit as unverified", () => {
-    expect(MUNRA.deadTimeSemantics).toEqual({ kind: "cumulative", unit: "us", unverified: true });
-    expect(MUNRA.parser.fields.find((f) => f.quantity === "deadTime")?.unverified).toBe(true);
+  it("reads MuNRa's dead time per event in µs, as verified on a real capture (version 2)", () => {
+    expect(MUNRA.version).toBe(2);
+    expect(MUNRA.deadTimeSemantics).toEqual({ kind: "perEvent", unit: "us" });
+    expect(MUNRA.parser.fields.find((f) => f.quantity === "deadTime")?.unverified).toBeUndefined();
   });
 });
 

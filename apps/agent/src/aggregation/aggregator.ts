@@ -50,6 +50,8 @@ interface Current {
   saturated: number;
   eventIdGaps: number;
   deadSumUs: number;
+  /** Events of the minute that carried a dead time. */
+  deadN: number;
   last: CounterSample | null;
 }
 
@@ -169,6 +171,7 @@ export class MinuteAggregator {
       saturated: 0,
       eventIdGaps: 0,
       deadSumUs: 0,
+      deadN: 0,
       last: null,
     };
   }
@@ -203,7 +206,10 @@ export class MinuteAggregator {
       c.pres.sum += e.pressureHpa;
       c.pres.n += 1;
     }
-    if (e.deadTimeUs !== undefined) c.deadSumUs += e.deadTimeUs;
+    if (e.deadTimeUs !== undefined) {
+      c.deadSumUs += e.deadTimeUs;
+      c.deadN += 1;
+    }
     if (e.deadTimeUs !== undefined && e.deviceTimeMs !== undefined) {
       c.last = { deadTimeUs: e.deadTimeUs, deviceTimeMs: e.deviceTimeMs };
     }
@@ -264,6 +270,15 @@ export class MinuteAggregator {
         liveSource = "counter";
         liveMs = liveMsForMinute(r.deadFraction);
         deadMs = r.deadMs;
+      }
+    } else if (dt.kind === "perEvent") {
+      // Each event's own dead time, counted in the minute of the event (records.ts). Only when every
+      // event carried one; a minute without events had no dead time.
+      const dead = c.deadSumUs / 1000;
+      if (c.deadN === c.n && dead < MINUTE_MS) {
+        liveSource = "counter";
+        liveMs = MINUTE_MS - dead;
+        deadMs = dead;
       }
     } else if (dt.kind !== "cumulative" && this.config.deviceType.defaults.tauUs !== undefined) {
       const live = MINUTE_MS - (c.n * this.config.deviceType.defaults.tauUs) / 1000;

@@ -104,6 +104,9 @@ Live time with a cumulative counter (shared with spec 0085):
 `liveMs = 60 000 · (1 − deadMs / Δt_device)`, where `Δt_device` is the device-clock span between the
 same two lines.
 
+Live time with a dead time per event d_i (MuNRa): `deadMs = Σ d_i` over the minute's events,
+`liveMs = 60 000 − deadMs` (every event must carry d_i; otherwise `nominal`).
+
 ## 5. Compact RTDB key table
 
 | Key | Field | Key | Field |

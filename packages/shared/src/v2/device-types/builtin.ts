@@ -96,13 +96,15 @@ export const COSMICWATCH_V3X: DeviceType = {
 /**
  * MuNRa firmware (USFQ, CosmicWatch v3X-derived, custom column order):
  * `Event TimeStamp[ms] ADC1 ADC2 SiPM[mV] Pressure[Pa] Temp[C] DeadTime[us] Coincident COSMIC`.
- * The dead-time meaning/unit, the SiPM unit, and the meaning of ADC2 are unverified until the
- * M1 step-9 capture.
+ * Dead time verified on the real detector (usbmon capture of 2026-12-07, 302 events, 119 s): column 7
+ * is the dead time of each event in µs (≈ 6 ms, ≈ 44 ms when the pressure and temperature sensor is
+ * read; ≈ 9 % of the time), the reading v5 uses in production. Version 2: version 1 assumed a
+ * cumulative counter. The SiPM unit and the meaning of ADC2 are still unverified.
  */
 export const MUNRA: DeviceType = {
   schemaVersion: 2,
   id: "munra",
-  version: 1,
+  version: 2,
   name: "CosmicWatch (MuNRa firmware)",
   status: "builtin",
   channels: 1,
@@ -121,14 +123,14 @@ export const MUNRA: DeviceType = {
         quantity: "ignored",
         unit: "adc",
         unverified: true,
-        note: "ADC2: meaning unverified (second reading or baseline?)",
+        note: "ADC2: a second pulse reading, saturates at 4095 (7 of 302 events on the 2026-12-07 capture); follows the SiPM column loosely (r = 0.66) while ADC1 follows it closely (r = 0.98); meaning still unverified",
       },
       {
         source: 4,
         quantity: "amplitude",
         unit: "mV",
         unverified: true,
-        note: "values below 1 suggest V rather than mV",
+        note: "0.3 to 15.4 on the 2026-12-07 capture, computed from ADC1 (r = 0.98); the header says mV and v5 stores it as mV; values below 1 suggest V rather than mV, unverified",
       },
       { source: 5, quantity: "pressure", unit: "Pa" },
       { source: 6, quantity: "temperature", unit: "degC" },
@@ -136,15 +138,14 @@ export const MUNRA: DeviceType = {
         source: 7,
         quantity: "deadTime",
         unit: "us",
-        unverified: true,
-        note: "assumed cumulative µs until the capture shows the column only increases",
+        note: "dead time of this event (µs), verified on a real capture; it rises and falls",
       },
       { source: 8, quantity: "coincidenceFlag", unit: "flag" },
     ],
   },
   timeSource: { kind: "deviceMs", rolloverBits: 32 },
   counterSemantics: "eventId",
-  deadTimeSemantics: { kind: "cumulative", unit: "us", unverified: true },
+  deadTimeSemantics: { kind: "perEvent", unit: "us" },
   defaults: {
     geometry: COSMICWATCH_GEOMETRY,
   },

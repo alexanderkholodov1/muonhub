@@ -45,7 +45,9 @@ describe("renderers (CA9)", () => {
     expect(MUNRA_HEADER).toBe(
       "Event TimeStamp[ms] ADC1 ADC2 SiPM[mV] Pressure[Pa] Temp[C] DeadTime[us] Coincident COSMIC",
     );
-    const p = parseMunra(renderMunraLine(ev, testDevice()));
+    const p = parseMunra(
+      renderMunraLine(ev, testDevice({ render: { deadTimeColumn: "cumulativeUs" } })),
+    );
     expect(p).toEqual({
       event: 270,
       timestampMs: 111_753,
@@ -69,6 +71,10 @@ describe("renderers (CA9)", () => {
     expect(d("perEventUs")).toBe(171);
     const line = renderMunraLine(ev, testDevice({ render: { deadTimeColumn: "cumulativeS" } }));
     expect(parseMunra(line)["deadTime"]).toBe(0.0461);
+    // By default it renders each event's own dead time, as the real firmware does.
+    expect(parseMunra(renderMunraLine(ev, testDevice({ deadTimeUs: 6044 })))["deadTime"]).toBe(
+      6044,
+    );
   });
 
   it("v3X line follows the official order and round-trips", () => {

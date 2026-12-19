@@ -3,14 +3,19 @@
  *
  * Established behavior kept: per-minute records exist only for COMPLETE minutes (partial first/last
  * minutes are discarded, as in v5); intensive quantities are time averages, never sums.
- * Changes labelled in the spec: dead time comes from the device's cumulative counter (increment per
- * minute), and a quantity a device does not report is ABSENT, never 0.
+ * Changes labelled in the spec: dead time comes from the device's own measurement (see below), and a
+ * quantity a device does not report is ABSENT, never 0.
  *
- * Dead time / live time — one definition shared with spec 0085: with a cumulative counter,
- *   deadMs = D(last line of this minute) − D(last line of the previous minute)
- *   liveMs = 60 000 · (1 − deadMs / Δt_device)
- * where Δt_device is the device-clock span between the same two lines (liveSource "counter").
- * Without a counter: liveSource "tau" (declared τ) or "nominal" (no liveMs; uncorrected).
+ * Dead time / live time — one definition shared with spec 0085. liveSource "counter" means the
+ * device measured its own dead time, in one of two ways:
+ * - a cumulative counter D:
+ *     deadMs = D(last line of this minute) − D(last line of the previous minute)
+ *     liveMs = 60 000 · (1 − deadMs / Δt_device)
+ *   where Δt_device is the device-clock span between the same two lines;
+ * - a dead time reported with each event d_i (e.g. the MuNRa firmware), each event's dead time
+ *   counted in the minute of that event:
+ *     deadMs = Σ d_i over the minute's events,  liveMs = 60 000 − deadMs.
+ * Without either: liveSource "tau" (declared τ) or "nominal" (no liveMs; uncorrected).
  */
 import { z } from "zod";
 import {

@@ -23,6 +23,23 @@ describe("device-type parser", () => {
     });
   });
 
+  it("reads the dead time of each event from real MuNRa lines (capture of 2026-12-07)", () => {
+    // Device lines as sent by the laboratory detector; the dead time rises and falls (per event).
+    const lines = [
+      "4863297\t1996016712\t91\t2499\t1.3\t76497.9\t29.8\t44021\t0\tCOSMIC",
+      "4863298\t1996016869\t64\t306\t0.4\t76497.9\t29.8\t6044\t0\tCOSMIC",
+      "4863299\t1996017165\t73\t1978\t1.0\t76493.6\t29.9\t43938\t0\tCOSMIC",
+      "4863301\t1996018682\t73\t2107\t1.1\t76516.0\t29.9\t81812\t0\tCOSMIC",
+      "4863302\t1996018820\t67\t201\t0.3\t76516.0\t29.9\t6078\t0\tCOSMIC",
+    ];
+    const dead = lines.map((l) => {
+      const r = munra.parse(l);
+      return r.kind === "event" ? r.event.deadTimeUs : undefined;
+    });
+    expect(dead).toEqual([44021, 6044, 43938, 81812, 6078]);
+    expect(v2.MUNRA.deadTimeSemantics).toEqual({ kind: "perEvent", unit: "us" });
+  });
+
   it("treats header and comment lines as headers, not malformed", () => {
     expect(munra.parse("Event TimeStamp[ms] ADC1 ADC2 SiPM[mV] Pressure[Pa] Temp[C]")).toEqual({
       kind: "header",

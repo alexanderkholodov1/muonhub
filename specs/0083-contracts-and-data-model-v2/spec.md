@@ -79,7 +79,7 @@ streams, not under stations or profiles.
   **Dead time and live time — one definition shared with spec 0085:** when the device type reports a
   cumulative dead-time counter, `deadMs` = D(last line of this minute) − D(last line of the previous
   minute) and `liveMs` = 60 000 · (1 − deadMs / Δt_device), where Δt_device is the device-clock span
-  between the same two lines; `liveSource: "counter"`. A counter decrease (reset) inside a minute
+  between the same two lines; `liveSource: "counter"`. A device type that reports **each event's own dead time** d_i (`perEvent`, e.g. the MuNRa firmware, verified on a real capture of 2026-12-07: d_i never exceeds the time since the previous event, so it is the blind time that preceded event i) gives `deadMs` = Σ d_i over the minute's events and `liveMs` = 60 000 − deadMs, `liveSource: "counter"`, only when every event of the minute carried d_i; a minute without events has `deadMs` 0. v5 shows only the mean d_i and corrects nothing (`docs/archive/v5/parity.md`). A counter decrease (reset) inside a minute
   invalidates that minute (it is discarded like a partial minute and counted). When no counter
   exists: `liveSource: "tau"` (live time from a declared τ, spec 0085) or `liveSource: "nominal"`
   with `liveMs` omitted — consumers treat `nominal` as **uncorrected** (never as zero dead time).

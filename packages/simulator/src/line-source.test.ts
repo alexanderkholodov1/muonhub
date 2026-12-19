@@ -230,4 +230,4 @@ describe("presets and end-to-end disruptions", () => {
   });
 });
 
-const REFERENCE_HASH = 2561885061;
+const REFERENCE_HASH = 3939018420;

@@ -11,7 +11,9 @@ function ev(i: number, extra: Partial<ParsedEvent> = {}): ParsedEvent {
   return {
     eventId: i,
     deviceTimeMs: i * 1000,
-    deadTimeUs: i * 200,
+    // MuNRa reports each event's own dead time: ≈ 44 ms when it reads the pressure sensor, ≈ 6 ms
+    // otherwise (real capture, 2026-12-07).
+    deadTimeUs: i % 10 === 0 ? 44_000 : 6_000,
     amplitude: { value: 100 + (i % 7), unit: "mV" },
     temperatureC: 24,
     pressureHpa: 768,
@@ -50,8 +52,8 @@ describe("MinuteAggregator (CA2)", () => {
       if (m.kind !== "minute") continue;
       expect(m.record.n).toBe(60);
       expect(m.record.liveSource).toBe("counter");
-      expect(m.record.liveMs).toBeCloseTo(60_000 * (1 - 0.2 / 1000), 3); // 200 us per second
-      expect(m.record.deadMs).toBeCloseTo(12, 6);
+      expect(m.record.deadMs).toBeCloseTo(6 * 44 + 54 * 6, 6); // 588 ms
+      expect(m.record.liveMs).toBeCloseTo(60_000 - 588, 6);
       expect(m.record.amplitude?.unit).toBe("mV");
     }
   });
@@ -78,10 +80,11 @@ describe("MinuteAggregator (CA2)", () => {
     expect(empty?.kind === "minute" && empty.record).toMatchObject({
       ts: T0 + 120_000,
       n: 0,
-      liveSource: "nominal",
+      liveSource: "counter",
+      deadMs: 0,
+      liveMs: 60_000,
     });
     expect(empty?.kind === "minute" && empty.record.amplitude).toBeUndefined();
-    expect(empty?.kind === "minute" && "liveMs" in empty.record).toBe(false);
   });
 
   it("a gap (long silence) discards the minute in progress and the next minute starts partial", () => {
@@ -120,6 +123,40 @@ describe("MinuteAggregator (CA2)", () => {
     const m = minutes(out)[0];
     expect(m?.kind === "minute" && m.record.temperatureC).toBeUndefined();
     expect(m?.kind === "minute" && m.record.pressureHpa).toBeUndefined();
+  });
+
+  it("per-event dead time falls back to nominal when an event lacks it or the sum fills the minute", () => {
+    const a = make();
+    const out: AggregatorOutput[] = [];
+    for (let s = 0; s < 121; s++) {
+      const e = ev(s);
+      if (s === 65) delete e.deadTimeUs; // minute 1 (minute 0 is the session's partial one)
+      out.push(...a.add(T0 + s * 1000, e));
+    }
+    expect(minutes(out)[0]?.kind === "minute" && minutes(out)[0]).toMatchObject({
+      record: { liveSource: "nominal" },
+    });
+    const b = make();
+    const full = minutes(
+      Array.from({ length: 121 }, (_, s) =>
+        b.add(T0 + s * 1000, ev(s, { deadTimeUs: 1_000_000 })),
+      ).flat(),
+    )[0];
+    expect(full?.kind === "minute" && full.record.liveSource).toBe("nominal");
+  });
+
+  it("a cumulative counter gives dead time from its increment between minutes", () => {
+    const a = make(v2.COSMICWATCH_V2);
+    const out: AggregatorOutput[] = [];
+    for (let s = 30; s < 185; s++)
+      out.push(...a.add(T0 + s * 1000, ev(s, { deadTimeUs: s * 200 })));
+    for (const m of minutes(out)) {
+      if (m.kind !== "minute") continue;
+      expect(m.record.liveSource).toBe("counter");
+      expect(m.record.deadMs).toBeCloseTo(12, 6); // 200 µs per second
+      expect(m.record.liveMs).toBeCloseTo(60_000 * (1 - 0.2 / 1000), 3);
+    }
+    expect(minutes(out)).toHaveLength(2);
   });
 
   it("uses tau for a device without a counter and nominal when no tau is declared", () => {

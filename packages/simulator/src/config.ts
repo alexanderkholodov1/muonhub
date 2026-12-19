@@ -30,7 +30,7 @@ export const PressureConfigSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-/** How the dead-time column is rendered (the MuNRa column semantics are unverified). */
+/** How the dead-time column is rendered (MuNRa reports each event's dead time in µs, verified 2026-12-07). */
 export const DeadTimeColumnSchema = z.enum([
   "cumulativeUs",
   "cumulativeMs",
