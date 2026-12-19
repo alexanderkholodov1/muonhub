@@ -16,7 +16,7 @@
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run --coverage",
     "validate": "vitest run --config vitest.validation.config.ts",
-    "lint": "eslint src",
+    "lint": "eslint src validation",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist *.tsbuildinfo"
   },
