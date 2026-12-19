@@ -19,11 +19,16 @@ Branch `v6.0.0-alpha.0.4.3/097-add-seismic`, worktree `Fauns/muonhub-v6-seismic`
   events, memory + Firebase), RTDB rules `sampledMinutes`, `seismicEvents`; emulator tests written
   (`rules-v2/rtdb-sampled.emulator.test.ts`, a case in `firebase-provider.emulator.test.ts`) — NOT run.
 
-## In progress
+- Agent `apps/agent/src/sampled/`: frame parser, SQLite store (`sampled.db`, immutable raw blocks,
+  retention), ingest, own outbox uploader, runner, `muonhub-agent sampled`; `runtime.ts` refuses a
+  sampled type in the event daemon. Tests CA9/CA10 in `sampled.test.ts`.
+- CI fix: the false-positive-rate tests use 19 surrogates (exact size α = 0.05), ~0.5 s each.
+- Milestone branch merged (CI: working-branch pushes run build + secret scan only).
 
-- Agent `apps/agent/src/sampled/`: frame parser, SQLite store (`sampled.db`), ingest, own outbox
-  uploader, runner, `muonhub-agent sampled` CLI subcommand; guard in `runtime.ts` so the event
-  daemon refuses a sampled device type.
+## Rule for every push
+
+Locally green first: `typecheck`, `lint`, `test` of every touched package (build shared, physics,
+seismic, simulator, data-provider first) and `npx prettier --check` on the changed files.
 
 ## Remaining
 
