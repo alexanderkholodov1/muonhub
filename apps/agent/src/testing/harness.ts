@@ -125,7 +125,7 @@ export function scriptedFactory(reconnect = true): FakeFactory {
   return f;
 }
 
-/** MuNRa data line at `eventId` with a device clock in ms and cumulative dead time in µs. */
+/** MuNRa data line at `eventId` with a device clock in ms and a dead time in µs. */
 export function munraLine(
   eventId: number,
   deviceMs: number,

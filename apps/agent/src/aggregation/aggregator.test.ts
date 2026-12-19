@@ -11,9 +11,9 @@ function ev(i: number, extra: Partial<ParsedEvent> = {}): ParsedEvent {
   return {
     eventId: i,
     deviceTimeMs: i * 1000,
-    // MuNRa reports each event's own dead time: ≈ 44 ms when it reads the pressure sensor, ≈ 6 ms
-    // otherwise (real capture, 2026-12-07).
-    deadTimeUs: i % 10 === 0 ? 44_000 : 6_000,
+    // MuNRa reports each event's own dead time; on the real capture of 2026-12-07 the mean was
+    // ≈ 36 ms (40 % below 10 ms, 45 % from 10 to 60 ms, 15 % above). Here: 6 ms and 44 ms alternating.
+    deadTimeUs: i % 2 === 0 ? 44_000 : 6_000,
     amplitude: { value: 100 + (i % 7), unit: "mV" },
     temperatureC: 24,
     pressureHpa: 768,
@@ -52,8 +52,8 @@ describe("MinuteAggregator (CA2)", () => {
       if (m.kind !== "minute") continue;
       expect(m.record.n).toBe(60);
       expect(m.record.liveSource).toBe("counter");
-      expect(m.record.deadMs).toBeCloseTo(6 * 44 + 54 * 6, 6); // 588 ms
-      expect(m.record.liveMs).toBeCloseTo(60_000 - 588, 6);
+      expect(m.record.deadMs).toBeCloseTo(30 * 44 + 30 * 6, 6); // 1 500 ms, 2.5 %
+      expect(m.record.liveMs).toBeCloseTo(60_000 - 1_500, 6);
       expect(m.record.amplitude?.unit).toBe("mV");
     }
   });
@@ -80,11 +80,11 @@ describe("MinuteAggregator (CA2)", () => {
     expect(empty?.kind === "minute" && empty.record).toMatchObject({
       ts: T0 + 120_000,
       n: 0,
-      liveSource: "counter",
-      deadMs: 0,
-      liveMs: 60_000,
+      liveSource: "nominal",
     });
     expect(empty?.kind === "minute" && empty.record.amplitude).toBeUndefined();
+    // The dead time of an empty minute is unknown (MuNRa reports it with the next event), never 0.
+    expect(empty?.kind === "minute" && "liveMs" in empty.record).toBe(false);
   });
 
   it("a gap (long silence) discards the minute in progress and the next minute starts partial", () => {
@@ -143,6 +143,14 @@ describe("MinuteAggregator (CA2)", () => {
       ).flat(),
     )[0];
     expect(full?.kind === "minute" && full.record.liveSource).toBe("nominal");
+    const c = make();
+    const stall = minutes(
+      Array.from({ length: 121 }, (_, s) =>
+        c.add(T0 + s * 1000, ev(s, s === 70 ? { deadTimeUs: 1_500_000 } : {})),
+      ).flat(),
+    )[0];
+    // One event reporting a 1.5 s stall: the stall may straddle a minute edge, so nothing is booked.
+    expect(stall?.kind === "minute" && stall.record.liveSource).toBe("nominal");
   });
 
   it("a cumulative counter gives dead time from its increment between minutes", () => {

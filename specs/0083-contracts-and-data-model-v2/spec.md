@@ -79,7 +79,7 @@ streams, not under stations or profiles.
   **Dead time and live time — one definition shared with spec 0085:** when the device type reports a
   cumulative dead-time counter, `deadMs` = D(last line of this minute) − D(last line of the previous
   minute) and `liveMs` = 60 000 · (1 − deadMs / Δt_device), where Δt_device is the device-clock span
-  between the same two lines; `liveSource: "counter"`. A device type that reports **each event's own dead time** d_i (`perEvent`, e.g. the MuNRa firmware, verified on a real capture of 2026-12-07: d_i never exceeds the time since the previous event, so it is the blind time that preceded event i) gives `deadMs` = Σ d_i over the minute's events and `liveMs` = 60 000 − deadMs, `liveSource: "counter"`, only when every event of the minute carried d_i; a minute without events has `deadMs` 0. v5 shows only the mean d_i and corrects nothing (`docs/archive/v5/parity.md`). A counter decrease (reset) inside a minute
+  between the same two lines; `liveSource: "counter"`. A device type that reports **each event's own dead time** d_i (`perEvent`, e.g. the MuNRa firmware; per-event reading verified on a 119 s capture of 2026-12-07: d_i never exceeds the time since the previous event, so it is the blind time that preceded event i) gives `deadMs` = Σ d_i over the minute's events and `liveMs` = 60 000 − deadMs, `liveSource: "counter"`, only when the minute has events, every event carried d_i and no d_i exceeds 1 s; otherwise `nominal` (an empty minute's dead time is unknown). At most one d_i moves across each minute edge. v5 shows only the mean d_i and corrects nothing (`docs/archive/v5/parity.md`). A counter decrease (reset) inside a minute
   invalidates that minute (it is discarded like a partial minute and counted). When no counter
   exists: `liveSource: "tau"` (live time from a declared τ, spec 0085) or `liveSource: "nominal"`
   with `liveMs` omitted — consumers treat `nominal` as **uncorrected** (never as zero dead time).
@@ -171,7 +171,7 @@ minute (e.g. after a parser fix) is written under a new session/version, never s
 - [ ] CA4: `Station` has no default visibility (a schema test fails without it); `publicStations`
   projection type contains no email, uid list, or exact coordinates.
 - [ ] CA5: built-in device types (CosmicWatch v2, v3X, MuNRa) validate against the `DeviceType`
-  schema; the MuNRa dead-time unit is flagged unverified.
+  schema; the MuNRa dead time is per event in µs (version 2, verified on the 2026-12-07 capture).
 - [ ] CA6: `docs/architecture/DATA-MODEL.md` lists every Firestore path and RTDB path of FR15–FR16
   and the v5 → v6 field mapping.
 - [ ] CA7: typecheck · lint · build · test · format:check green.

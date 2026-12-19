@@ -5,8 +5,12 @@
 > 2026-10-02/03 audit (`docs/audit/2026-10-02-V6-RESET-SESSION-RECORD.md` §4.3), verified by reading
 > the code:
 > - **On the official CosmicWatch firmware the dead-time column is cumulative**, not instantaneous:
->   the official v3X order documents `Deadtime[s] (cumulative)` (§0). On the custom MuNRa firmware
->   its meaning and unit are **unverified** — check on a raw capture whether the column only
+>   the official v3X order documents `Deadtime[s] (cumulative)` (§0). **Superseded for MuNRa (2026-12-18):** a
+>   usbmon capture of the laboratory detector (2026-12-07) shows the MuNRa column is the
+>   **per-event** dead time in µs (it rises and falls; mean ≈ 36 ms, 9.2 % dead), as v5 reads it;
+>   see `packages/shared/src/v2/device-types/builtin.ts` (MUNRA v2). The text that follows was
+>   written before that capture: on the custom MuNRa firmware
+>   its meaning and unit were **unverified** — check on a raw capture whether the column only
 >   increases. (The example line in §2 — 46,100 at 111.75 s, event 270 — fits a cumulative count of
 >   ≈ 171 µs per event; read as a per-event value it would imply ≈ 11 % dead time.) The first-attempt v6 parser
 >   (`apps/agent/src/parsers/cosmicwatch.ts`) converted the raw value into an instantaneous

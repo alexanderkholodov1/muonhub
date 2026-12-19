@@ -12,9 +12,12 @@
  *     deadMs = D(last line of this minute) − D(last line of the previous minute)
  *     liveMs = 60 000 · (1 − deadMs / Δt_device)
  *   where Δt_device is the device-clock span between the same two lines;
- * - a dead time reported with each event d_i (e.g. the MuNRa firmware), each event's dead time
- *   counted in the minute of that event:
- *     deadMs = Σ d_i over the minute's events,  liveMs = 60 000 − deadMs.
+ * - a dead time reported with each event d_i (e.g. the MuNRa firmware: the blind time before event
+ *   i), each d_i counted in the minute of event i:
+ *     deadMs = Σ d_i over the minute's events,  liveMs = 60 000 − deadMs,
+ *   only when the minute has events, every event carried d_i and none exceeds 1 s. At most one d_i
+ *   moves across each minute edge (≤ 157 ms on the real capture, far below √N); d_i runs on the
+ *   device clock (≈ 0.5 % drift, negligible). An empty minute is nominal: its dead time is unknown.
  * Without either: liveSource "tau" (declared τ) or "nominal" (no liveMs; uncorrected).
  */
 import { z } from "zod";

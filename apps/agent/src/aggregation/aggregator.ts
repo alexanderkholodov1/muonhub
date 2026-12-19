@@ -52,10 +52,15 @@ interface Current {
   deadSumUs: number;
   /** Events of the minute that carried a dead time. */
   deadN: number;
+  /** Largest single dead time of the minute (µs). */
+  deadMaxUs: number;
   last: CounterSample | null;
 }
 
 const floorMinute = (ms: number): number => Math.floor(ms / MINUTE_MS) * MINUTE_MS;
+
+/** A single per-event dead time above this (1 s) is a stall, not a measurement to book. */
+const PER_EVENT_DEAD_MAX_US = 1_000_000;
 
 export class MinuteAggregator {
   private sessionId = "";
@@ -172,6 +177,7 @@ export class MinuteAggregator {
       eventIdGaps: 0,
       deadSumUs: 0,
       deadN: 0,
+      deadMaxUs: 0,
       last: null,
     };
   }
@@ -209,6 +215,7 @@ export class MinuteAggregator {
     if (e.deadTimeUs !== undefined) {
       c.deadSumUs += e.deadTimeUs;
       c.deadN += 1;
+      if (e.deadTimeUs > c.deadMaxUs) c.deadMaxUs = e.deadTimeUs;
     }
     if (e.deadTimeUs !== undefined && e.deviceTimeMs !== undefined) {
       c.last = { deadTimeUs: e.deadTimeUs, deviceTimeMs: e.deviceTimeMs };
@@ -272,10 +279,12 @@ export class MinuteAggregator {
         deadMs = r.deadMs;
       }
     } else if (dt.kind === "perEvent") {
-      // Each event's own dead time, counted in the minute of the event (records.ts). Only when every
-      // event carried one; a minute without events had no dead time.
+      // Each d_i is the blind time before event i, booked to the minute of event i (records.ts): at
+      // most one d_i moves across each minute edge. Measured only when the minute has events, every
+      // event carried d_i, and no single d_i exceeds PER_EVENT_DEAD_MAX_US (a stall that may straddle
+      // a minute edge); otherwise the minute stays nominal. An empty minute's dead time is unknown.
       const dead = c.deadSumUs / 1000;
-      if (c.deadN === c.n && dead < MINUTE_MS) {
+      if (c.n > 0 && c.deadN === c.n && c.deadMaxUs <= PER_EVENT_DEAD_MAX_US && dead < MINUTE_MS) {
         liveSource = "counter";
         liveMs = MINUTE_MS - dead;
         deadMs = dead;

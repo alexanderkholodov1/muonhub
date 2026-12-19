@@ -68,7 +68,7 @@ and never mixed with real data.
     Deadtime[s] (cumulative), Temp[C], Press[Pa]` (accelerometer/gyroscope columns optional zeros);
   - **MuNRa variant (USFQ):** `Event TimeStamp[ms] ADC1 ADC2 SiPM[mV] Pressure[Pa] Temp[C]
     DeadTime[us] Coincident COSMIC`, including the header line it prints at start-up.
-  - Because the meaning and unit of the MuNRa dead-time column are **unverified** (SERIAL-FORMATS §2,
+  - (2026-12-18: the MuNRa column is now known to be per-event µs, the simulator's default.) Because the meaning and unit of the MuNRa dead-time column were **unverified** (SERIAL-FORMATS §2,
     backlog B-M1-10), the dead-time column semantics are a configuration option: cumulative in µs,
     ms, or s, or per-event. The default is cumulative µs and is labelled "assumption until the
     capture of M1 step 9".

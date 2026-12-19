@@ -96,10 +96,12 @@ export const COSMICWATCH_V3X: DeviceType = {
 /**
  * MuNRa firmware (USFQ, CosmicWatch v3X-derived, custom column order):
  * `Event TimeStamp[ms] ADC1 ADC2 SiPM[mV] Pressure[Pa] Temp[C] DeadTime[us] Coincident COSMIC`.
- * Dead time verified on the real detector (usbmon capture of 2026-12-07, 302 events, 119 s): column 7
- * is the dead time of each event in µs (≈ 6 ms, ≈ 44 ms when the pressure and temperature sensor is
- * read; ≈ 9 % of the time), the reading v5 uses in production. Version 2: version 1 assumed a
- * cumulative counter. The SiPM unit and the meaning of ADC2 are still unverified.
+ * Dead time (usbmon capture of the laboratory detector, 2026-12-07, 302 events, 119 s): column 7 is
+ * a per-event value in µs, the blind time before that event (it never exceeds the time since the
+ * previous event); mean ≈ 36 ms (40 % below 10 ms, 45 % from 10 to 60 ms, 15 % above, up to 157 ms),
+ * 9.2 % of the time in total; v5 reads it the same way. Whether it covers all of the firmware's
+ * blind time is not verified (needs the firmware source or a pulser test). Version 2: version 1
+ * assumed a cumulative counter. The SiPM unit and the meaning of ADC2 are still unverified.
  */
 export const MUNRA: DeviceType = {
   schemaVersion: 2,
@@ -123,14 +125,14 @@ export const MUNRA: DeviceType = {
         quantity: "ignored",
         unit: "adc",
         unverified: true,
-        note: "ADC2: a second pulse reading, saturates at 4095 (7 of 302 events on the 2026-12-07 capture); follows the SiPM column loosely (r = 0.66) while ADC1 follows it closely (r = 0.98); meaning still unverified",
+        note: "ADC2: 12-bit value (saturates at 4095: 7 of 302 events on the 2026-12-07 capture), minimum 201 suggests an offset; correlates with SiPM r = 0.66 (ADC1: 0.98); meaning unverified",
       },
       {
         source: 4,
         quantity: "amplitude",
         unit: "mV",
         unverified: true,
-        note: "0.3 to 15.4 on the 2026-12-07 capture, computed from ADC1 (r = 0.98); the header says mV and v5 stores it as mV; values below 1 suggest V rather than mV, unverified",
+        note: "0.3 to 15.4 on the 2026-12-07 capture; consistent with being derived from ADC1 (r = 0.98, CosmicWatch calibration is non-linear); a maximum of 15.4 rules out V; the header and v5 say mV, unverified",
       },
       { source: 5, quantity: "pressure", unit: "Pa" },
       { source: 6, quantity: "temperature", unit: "degC" },
@@ -138,7 +140,7 @@ export const MUNRA: DeviceType = {
         source: 7,
         quantity: "deadTime",
         unit: "us",
-        note: "dead time of this event (µs), verified on a real capture; it rises and falls",
+        note: "per-event dead time (µs), the blind time before this event; per-event reading verified on a 119 s capture",
       },
       { source: 8, quantity: "coincidenceFlag", unit: "flag" },
     ],
