@@ -19,6 +19,19 @@ export function createVirtualFactory(options: {
       // Loaded on demand: the simulator is a development dependency, absent from production bundles.
       const sim = await import("@muonhub/simulator");
       const name = options.preset ?? "disruptions";
+      if (name === "muograph" && options.scenario === undefined) {
+        // Simulator tier 2 (spec 0096): the virtual muograph in the assumed line format.
+        const muograph = sim.createVirtualMuograph(
+          { seed: options.seed ?? 1, startMs: Date.now(), durationS: 24 * 3600 },
+          options.speed === undefined ? undefined : sim.realTimePacing(options.speed),
+        );
+        return {
+          synthetic: true,
+          [Symbol.asyncIterator]: () =>
+            muograph[Symbol.asyncIterator]() as AsyncIterator<AgentChunk>,
+          close: () => muograph.close(),
+        } satisfies AgentLineSource;
+      }
       if (
         options.scenario === undefined &&
         !(sim.PRESET_NAMES as readonly string[]).includes(name)

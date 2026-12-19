@@ -17,6 +17,8 @@ import { builtinDeviceType } from "./parsing/parser.js";
 import { Reporter } from "./reporter.js";
 import { createSerialFactory } from "./sources/serial.js";
 import { createVirtualFactory } from "./sources/virtual.js";
+import { attachMuography } from "./muography/attach.js";
+import { sqliteOutbox } from "./muography/outbox.js";
 import type { SourceFactory } from "./sources/types.js";
 import { openLocalStore } from "./store/sqlite.js";
 import type { RefreshTokenSupport } from "./sync/auth.js";
@@ -62,10 +64,10 @@ export async function buildDaemon(
   const logger = createLogger({ level: config.logLevel });
   const reporter = new Reporter(logger);
   const binding = loadBinding(config);
-  const deviceType = builtinDeviceType(
-    binding?.deviceTypeId ?? config.deviceType,
-    v2.BUILTIN_DEVICE_TYPES,
-  );
+  const deviceType = builtinDeviceType(binding?.deviceTypeId ?? config.deviceType, [
+    ...v2.BUILTIN_DEVICE_TYPES,
+    v2.MUOGRAPH_ASSUMED,
+  ]);
   const store = await openLocalStore({
     path: stateFile(config, "agent.db"),
     driver: config.storage.driver,
@@ -132,6 +134,17 @@ export async function buildDaemon(
     synthetic,
     bootTimeMs: Date.now() - uptime() * 1000,
   });
+  // Muography lane (spec 0096): only for device types that produce multichannel hits.
+  if (v2.isMultichannelHitType(deviceType) && binding?.streamId !== undefined) {
+    attachMuography(agent, {
+      deviceType,
+      streamId: binding.streamId,
+      agentVersion: AGENT_VERSION,
+      synthetic,
+      outbox: await sqliteOutbox(stateFile(config, "muography.db")),
+      provider,
+    });
+  }
   const setup =
     provider !== null && agent.auth !== null
       ? createSetupApi({

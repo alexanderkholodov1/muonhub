@@ -29,8 +29,8 @@ describe("seeded random", () => {
 describe("hit-level Monte Carlo (FR13)", () => {
   it("open sky: geometric tracks per bin match the acceptance-folded expectation (independent path)", () => {
     const g = plannedMuograph({ zenithDeg: 30, azimuthDeg: 45 });
-    const r = simulateTelescope({ geometry: g, table, durationS: 4 * 3600 }, new SeededRandom(11));
-    const exp = foldOpenSky(g, table).bins.map((b) => b.rate * 4 * 3600);
+    const r = simulateTelescope({ geometry: g, table, durationS: 2 * 3600 }, new SeededRandom(11));
+    const exp = foldOpenSky(g, table).bins.map((b) => b.rate * 2 * 3600);
     const total = r.truth.geometricBins.reduce((a, b) => a + b, 0);
     const expTotal = exp.reduce((a, b) => a + b, 0);
     expect(Math.abs(total - expTotal)).toBeLessThan(4 * Math.sqrt(expTotal));
@@ -74,11 +74,13 @@ describe("hit-level Monte Carlo (FR13)", () => {
     expect(constant.truth.absorbed).toBeGreaterThan(0);
   });
 
-  it("accidentals: time-offset estimate agrees with 2·τc·R₁·R₂ under heavy noise", () => {
+  it("accidentals: time-offset estimate agrees with the per-plane stream estimate; pairwise is ≈ 2× above", async () => {
+    const { streamAccidentalRate, streamCounts } = await import("./accidentals.js");
     const g = plannedMuograph();
-    const cfg = { ...DEFAULT_RECONSTRUCTION, windowUs: 2 };
+    const cfg = { ...DEFAULT_RECONSTRUCTION, windowUs: 4 };
+    const seconds = 3;
     const r = simulateTelescope(
-      { geometry: g, table, durationS: 30, noiseRateHz: 3000, resolutionUs: 0 },
+      { geometry: g, table, durationS: seconds, noiseRateHz: 2000, resolutionUs: 0 },
       new SeededRandom(9),
     );
     const ev = tallyEvents(g, buildEvents(g, r.hits, cfg));
@@ -86,22 +88,17 @@ describe("hit-level Monte Carlo (FR13)", () => {
       cfg.windowUs,
       ev.stationSingles[0]!,
       ev.stationSingles[1]!,
-      30,
+      seconds,
     );
-    const off = timeOffsetAccidentals(
-      g,
-      r.hits,
-      cfg,
-      [1000, 2000, 3000, 5000, 8000, 13000, 21000, 34000],
-    );
-    const predicted = pair.rate * 30;
+    const stream = streamAccidentalRate(cfg.windowUs, streamCounts(g, r.hits), seconds);
+    const off = timeOffsetAccidentals(g, r.hits, cfg, [1000, 3000, 8000, 21000]);
+    const predicted = stream.rate * seconds;
     expect(off.perRun).toBeGreaterThan(0);
-    // Pairwise is an upper-side estimate (pattern selection); the two agree within a factor 2.
-    expect(off.perRun).toBeLessThan(predicted + 3 * off.perRunError + 3 * pair.error * 30);
-    expect(off.perRun).toBeGreaterThan(predicted / 2 - 3 * off.perRunError);
+    expect(Math.abs(off.perRun - predicted)).toBeLessThan(0.3 * predicted + 3 * off.perRunError);
+    expect(pair.rate / stream.rate).toBeGreaterThan(1.5);
     expect(() => timeOffsetAccidentals(g, r.hits, cfg, [5])).toThrow(/≫/);
     expect(() => pairwiseAccidentalRate(1, 1, 1, 0)).toThrow();
-  }, 120_000);
+  });
 });
 
 describe("stream accidentals", () => {

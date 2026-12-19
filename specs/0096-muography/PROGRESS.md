@@ -14,17 +14,16 @@ Branch `v6.0.0-alpha.0.4.3/096-add-muography`, worktree `Fauns/muonhub-v6-muogra
   `validation/REPORT-run1.md` (11/12 met; pairwise accidental bound failed — factor 2 explained);
   amendment 1 (c89a7ae) adds a per-plane stream accidental bound.
 
-## In progress
-- Validation run 2 with the amended script (`pnpm --filter @muonhub/muography validate`) →
-  `validation/REPORT.md`; then commit script + report; switch `lint` script to `eslint src validation`.
+- Validation run 2: every asserted bound met (`validation/REPORT.md`).
+- Contracts (shared `muography.ts`, `deviceTimeUs`, `channel`, `deviceUs`, `MUOGRAPH_ASSUMED`),
+  provider methods (memory + Firebase), rules `muographyHours` + emulator test (not run).
+- Agent lane `apps/agent/src/muography/` (parser, clock, accumulator, SQLite outbox, attach),
+  wired in `runtime.ts`; virtual source preset `muograph`. Milestone branch merged in (e940dba).
 
 ## Remaining (in order)
-1. Shared contracts: `ChannelEvent.deviceTimeUs`, quantity `channel`, time source `deviceUs`,
-   `MuographHour` schema (`packages/shared/src/v2/muography.ts`), built-in `muograph-assumed`
-   device type; rules hunk for `deviceUs` + `muographyHours` rules; provider methods
-   (interface, memory, firebase) + emulator rules tests (written, not run).
-2. Agent `apps/agent/src/muography/`: parse hits, unwrap clock, event building, minute → hour
-   counts with live time and provenance, upload; route from the pipeline for multichannel types.
-3. `tools/muography-offline/` (Python, numpy/scipy available; pytest).
-4. Web `/app/muography`.
-5. Docs: `docs/science/MUOGRAPHY.md`, foundation section, STATUS, change note.
+1. `tools/muography-offline/` (Python, numpy/scipy available; pytest).
+2. Web `/app/muography`.
+3. Docs: `docs/science/MUOGRAPHY.md`, foundation section, STATUS, change note.
+
+## Rule
+Before every push: typecheck, lint, test of touched packages, `npx prettier --check`; never push red.

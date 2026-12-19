@@ -43,7 +43,12 @@ export class LineClassifier {
     this.modulusMs =
       bits === undefined
         ? null
-        : 2 ** bits * (o.deviceType.timeSource.kind === "deviceS" ? 1000 : 1);
+        : 2 ** bits *
+          (o.deviceType.timeSource.kind === "deviceS"
+            ? 1000
+            : o.deviceType.timeSource.kind === "deviceUs"
+              ? 0.001
+              : 1);
   }
 
   get currentSessionId(): string | null {
