@@ -471,7 +471,7 @@ service cloud.firestore {
         && d.parser.fields is list && d.parser.fields.size() >= 1 && d.parser.fields.size() <= 256
         && d.timeSource is map
         && d.timeSource.keys().hasAll(['kind']) && d.timeSource.keys().hasOnly(['kind', 'rolloverBits'])
-        && d.timeSource.kind in ['host', 'deviceMs', 'deviceS']
+        && d.timeSource.kind in ['host', 'deviceMs', 'deviceS', 'deviceUs']
         && (!('rolloverBits' in d.timeSource)
           || (d.timeSource.rolloverBits is int && d.timeSource.rolloverBits > 0 && d.timeSource.rolloverBits <= 64))
         && d.counterSemantics in ['linePerEvent', 'eventId', 'cumulativeCount']
@@ -753,6 +753,59 @@ service cloud.firestore {
           && canWriteStation(streamDoc(streamId).data.stationId);
         allow delete: if false;
       }
+    }
+
+    // ── Muography hours (spec 0096 FR16) ─────────────────────────────────────────────────────
+    //
+    // One create-only document per stream, session and UTC hour: tracks per direction bin over the
+    // hour's complete minutes, with live time, quality and reconstruction provenance. Raw hits never
+    // reach the cloud. Element types of `counts` and the provenance values are enforced by the data
+    // layer's zod schema (MuographyHourSchema) before every write; the rules bound keys and sizes.
+
+    function validMuographyHour(d, streamId, hourId) {
+      let b = d.binning;
+      return d.keys().hasAll(['schemaVersion', 'streamId', 'sessionId', 'hourStart', 'completeMinutes',
+          'liveSource', 'liveMs', 'binning', 'counts', 'quality', 'provenance', 'createdAt'])
+        && d.keys().hasOnly(['schemaVersion', 'streamId', 'sessionId', 'hourStart', 'completeMinutes',
+          'liveSource', 'liveMs', 'binning', 'counts', 'quality', 'provenance', 'synthetic', 'createdAt'])
+        && d.schemaVersion == 2
+        && d.streamId == streamId
+        && isId(d.sessionId)
+        && d.hourStart is int && d.hourStart % 3600000 == 0 && pastMs(d.hourStart)
+        && hourId == string(d.hourStart) + '_' + d.sessionId
+        && d.completeMinutes is int && d.completeMinutes >= 1 && d.completeMinutes <= 60
+        && d.liveSource in ['counter', 'tau', 'nominal']
+        && d.liveMs is number && d.liveMs > 0 && d.liveMs <= d.completeMinutes * 60000
+        && b is map && b.keys().hasAll(['kind', 'nx', 'ny']) && b.keys().hasOnly(['kind', 'nx', 'ny'])
+        && b.kind == 'stripOffset'
+        && b.nx is int && b.nx >= 1 && b.nx <= 16 && b.ny is int && b.ny >= 1 && b.ny <= 16
+        && d.counts is list && d.counts.size() == (2 * b.nx - 1) * (2 * b.ny - 1)
+        && d.quality is map
+        && d.quality.keys().hasOnly(['ambiguous', 'wideCluster', 'incomplete', 'stationSingles',
+          'planeHits', 'offsetTracks', 'offsetCount', 'malformedLines', 'clockAnomalies'])
+        && d.quality.stationSingles is list && d.quality.stationSingles.size() <= 8
+        && d.quality.planeHits is list && d.quality.planeHits.size() <= 16
+        && d.provenance is map
+        && d.provenance.keys().hasAll(['reconstructionVersion', 'geometryHash', 'agentVersion',
+          'deviceTypeId', 'deviceTypeVersion'])
+        && d.provenance.keys().hasOnly(['reconstructionVersion', 'geometryHash', 'geometryLabel',
+          'stations', 'pitchCm', 'leverArmCm', 'pointing', 'windowUs', 'maxClusterSize', 'ambiguity',
+          'agentVersion', 'deviceTypeId', 'deviceTypeVersion'])
+        && d.provenance.geometryHash is string && d.provenance.geometryHash.matches('^[0-9a-f]{8}$')
+        && (!('synthetic' in d) || d.synthetic is bool)
+        && pastMs(d.createdAt);
+    }
+
+    match /streams/{streamId}/muographyHours/{hourId} {
+      allow get: if get(stationPath(streamDoc(streamId).data.stationId)).data.visibility == 'public'
+        || (signedIn() && canReadStation(streamDoc(streamId).data.stationId));
+      allow list: if (request.query.limit <= 200
+          && get(stationPath(streamDoc(streamId).data.stationId)).data.visibility == 'public')
+        || (signedIn() && canReadStation(streamDoc(streamId).data.stationId));
+      allow create: if signedIn()
+        && validMuographyHour(request.resource.data, streamId, hourId)
+        && canWriteStation(streamDoc(streamId).data.stationId);
+      allow update, delete: if false;
     }
 
     // ── Audit log (FR14) ─────────────────────────────────────────────────────────────────────

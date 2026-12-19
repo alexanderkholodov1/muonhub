@@ -9,6 +9,11 @@ export const ChannelEventSchema = z.strictObject({
   channel: z.number().int().nonnegative().max(1023),
   t: EpochMsSchema,
   amplitude: z.number(),
+  /**
+   * Device clock in microseconds (raw, after rollover unwrapping), optional. Coincidences use only
+   * this field: host time `t` carries millisecond USB jitter (spec 0096).
+   */
+  deviceTimeUs: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
 });
 
 export const SampleBlockSchema = z.strictObject({

@@ -270,6 +270,22 @@ export interface DaySummariesApi {
   ): Promise<Page<v2.DaySummary>>;
 }
 
+/** Muography derived counts (spec 0096 FR16): one create-only document per stream, session, hour. */
+export interface MuographyApi {
+  /** Creates the hour document; `already-exists` when it was written before (write-once). */
+  putMuographyHour(hour: v2.MuographyHour): Promise<void>;
+  /**
+   * Hours with `fromHour <= hourStart < toHour` (epoch ms), oldest first, at most 200 per page;
+   * invalid stored documents are quarantined.
+   */
+  listMuographyHours(
+    streamId: string,
+    fromHour: number,
+    toHour: number,
+    options?: { limit?: number; cursor?: string | null },
+  ): Promise<Page<v2.MuographyHour>>;
+}
+
 // ── Live window and status ─────────────────────────────────────────────────────────────────────
 
 export interface PruneResult {
@@ -320,6 +336,7 @@ export interface DataProviderV2
     StreamsApi,
     MinutesApi,
     DaySummariesApi,
+    MuographyApi,
     LiveApi,
     StatusApi {
   /** Releases connections. */
