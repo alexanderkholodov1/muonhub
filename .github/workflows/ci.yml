@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   verify:
-    name: build · test · lint · typecheck (push: build only)
+    name: "build · test · lint · typecheck (push: build only)"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
