@@ -1,8 +1,6 @@
 # Parallel project — Muography
 
-> Status: **parked** (maintainer, 2026-12-05): a parallel project inside MuonHub, advanced later and
-> only when the maintainer says so. Until then the work is perfecting what exists
-> ([`../ROADMAP.md`](../ROADMAP.md)). Items: [`../BACKLOG.md`](../BACKLOG.md#m6--muography).
+> Status: **in `v6.0.0`** (maintainer, 2026-12-19; parked 2026-12-05–12-19). Scope ledger: [`../plans/v6.0.0.md`](../plans/v6.0.0.md).
 > Below: the plan as approved on 2026-11-06 for milestone M6, kept as the starting point. Its
 > software-only fallback (simulated data recovered within a declared error) was approved that day.
 

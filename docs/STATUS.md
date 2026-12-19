@@ -14,7 +14,7 @@ Versions, branches and releases follow CASPIAN (ADR-010); the plan is
 | **`v6.0.0-beta.1`** | Perfect what exists: the work of M1 and M2, the remaining public pages, polish, accounts, CASPIAN versioning | 🔄 in progress — plan [`product/plans/v6.0.0-beta.1.md`](product/plans/v6.0.0-beta.1.md) |
 | Next betas | The agent at the laboratory; science; open platform — each planned in the chat | ⏳ |
 | `v6.0.0` | v5 → v6 migration; v6 replaces v5 in production | ⏳ his decision |
-| Parallel projects | Seismic channel, muography ([`product/parallel/`](product/parallel/)) | ⏸ parked until he says |
+| **`v6.0.0` branch** | Everything ever agreed, seismic channel and muography included (his order of 2026-12-19); no production, no PR | 🔨 branch `v6.0.0-alpha.0.4.3/toward-v6.0.0` — ledger [`product/plans/v6.0.0.md`](product/plans/v6.0.0.md) |
 
 ## `v6.0.0-beta.1` progress
 

@@ -59,17 +59,23 @@ Ordered by what using the beta shows first; the groups below are the candidates.
 
 ### `v6.0.0` — v6 replaces v5
 
-**Goal:** v5 users and data move to v6, and v6 takes over production (backlog M7).
+**Goal:** v5 users and data move to v6, and v6 takes over production (backlog M7). Since
+2026-12-19 the branch `v6.0.0-alpha.0.4.3/toward-v6.0.0` builds everything ever agreed for v6 at
+once (science, open platform, seismic channel, muography, migration, and the after-6.0 candidates
+as proofs of concept): [`plans/v6.0.0.md`](plans/v6.0.0.md).
 
 - v5 → v6 data migration, with a dry run whose counts reconcile with the sources.
 - Internationalization (English source; Spanish, Brazilian Portuguese), user manual, DOI.
 - The maintainer decides when; until then v5 stays in production.
 
-## Parallel projects
+## Seismic channel and muography (in `v6.0.0` since 2026-12-19)
 
-Research projects inside MuonHub, advanced later and only when the maintainer says so: the
-**seismic channel** and **muography** ([`parallel/`](parallel/)). The multichannel and sampled data
-model designed in M1 means neither forces a rewrite when it starts.
+Parked on 2026-12-05; brought back into `v6.0.0` by the maintainer on 2026-12-19 ("No lei nada
+sobre el muografo, que esto es algo que tambien idealmente debemos tener"), as he had first decided
+on 2026-11-05. Plans: [`parallel/`](parallel/); scope ledger: [`plans/v6.0.0.md`](plans/v6.0.0.md)
+(groups C and D). Without the instruments in hand they close software-only, as approved on
+2026-11-06: planted values recovered within an error declared before the run, the physical
+validation explicitly outstanding.
 
 ## Research articles
 

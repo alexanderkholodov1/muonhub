@@ -1,8 +1,6 @@
 # Parallel project — Seismic channel
 
-> Status: **parked** (maintainer, 2026-12-05): a parallel project inside MuonHub, advanced later and
-> only when the maintainer says so. Until then the work is perfecting what exists
-> ([`../ROADMAP.md`](../ROADMAP.md)). Items: [`../BACKLOG.md`](../BACKLOG.md#m5--seismic-channel).
+> Status: **in `v6.0.0`** (maintainer, 2026-12-19; parked 2026-12-05–12-19). Scope ledger: [`../plans/v6.0.0.md`](../plans/v6.0.0.md).
 > Below: the plan as approved on 2026-11-06 for milestone M5, kept as the starting point.
 
 ## Plan of 2026-11-06
