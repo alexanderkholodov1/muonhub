@@ -88,3 +88,30 @@ export type {
   ReferencePoint,
   Trial,
 } from "./protocol/correlation.js";
+export {
+  ENCODINGS,
+  MiniseedError,
+  decodeMiniseed,
+  decodeRecord,
+  decodeSteim,
+  mergeRecords,
+  sampleRateFromFactors,
+} from "./fdsn/miniseed.js";
+export type { MiniseedEncoding, MiniseedRecord, Trace } from "./fdsn/miniseed.js";
+export { parseXml, readStationXml } from "./fdsn/stationxml.js";
+export type {
+  StationXmlChannel,
+  StationXmlNetwork,
+  StationXmlStation,
+  XmlElement,
+} from "./fdsn/stationxml.js";
+export {
+  FDSN_ATTRIBUTION,
+  FDSN_NODES,
+  MAX_DATASELECT_MS,
+  buildDataselectUrl,
+  buildStationUrl,
+  fdsnTime,
+  fetchMiniseedBytes,
+} from "./fdsn/query.js";
+export type { DataselectQuery, FdsnNode, FetchLike, StationQuery } from "./fdsn/query.js";

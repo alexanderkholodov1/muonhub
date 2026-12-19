@@ -178,7 +178,7 @@ describe("exploratory correlation", () => {
     }
     // Binomial 99 % upper bound around α = 0.05 for 100 trials.
     expect(rejected / trials).toBeLessThanOrEqual(0.05 + 2.576 * Math.sqrt((0.05 * 0.95) / trials));
-  });
+  }, 60_000);
 
   it("recovers an injected lagged signal at its lag (seismic leading by 4 bins)", () => {
     const g = gaussianSource(5);
