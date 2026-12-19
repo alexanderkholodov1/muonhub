@@ -1,0 +1,97 @@
+{
+  "$comment": "Software-only muography validation (spec 0096 FR17). These bounds are DECLARED BEFORE the first run and committed on their own; the run must not change them. Approved close (maintainer, 2026-11-06): planted values recovered within an error declared before the run; physical validation stays outstanding.",
+  "declaredAt": "2026-12-19",
+  "setup": {
+    "geometry": "plannedMuograph (2 stations x (5 X + 5 Y) strips, pitch 5 cm, width 5 cm, lever arm 50 cm) - assumed",
+    "pointing": {
+      "zenithDeg": 60,
+      "azimuthDeg": 90
+    },
+    "siteAltitudeM": 2400,
+    "detectorOpacityGcm2": 10,
+    "stripEfficiency": 0.95,
+    "crosstalk": 0.05,
+    "noiseRateHzPerChannel": 0.5,
+    "jitterUs": 0.02,
+    "clockResolutionUs": 1,
+    "reconstruction": {
+      "windowUs": 1,
+      "maxClusterSize": 2,
+      "ambiguity": "reject"
+    },
+    "openSkyDays": 10,
+    "targetDays": 10,
+    "target": {
+      "kind": "block in the local image",
+      "tanX": [-0.2, 0.2],
+      "tanY": [-0.2, 0.2],
+      "insideGcm2": 600,
+      "outsideGcm2": 200
+    },
+    "seeds": {
+      "openSky": 1001,
+      "target": 2002,
+      "accidentals": 3003,
+      "coverage": [11, 12, 13, 14, 15, 16, 17, 18]
+    },
+    "coverageDays": {
+      "openSky": 1,
+      "target": 1
+    },
+    "accidentalsRun": {
+      "seconds": 60,
+      "noiseRateHzPerChannel": 3000,
+      "windowUs": 2,
+      "offsetsUs": [1000, 2000, 3000, 5000, 8000, 13000, 21000, 34000]
+    }
+  },
+  "bounds": {
+    "openSky": {
+      "statistic": "Poisson deviance, normalization fitted, chi2 with bins-1 dof",
+      "minPValue": 0.01,
+      "maxNormalizationDeviation": 0.03,
+      "normalizationSigmas": 3
+    },
+    "tracks": {
+      "minMatchedFraction": 0.99,
+      "minCorrectBinFraction": 0.99
+    },
+    "transmission": {
+      "minSkyCountsPerBin": 100,
+      "coverage68": [0.55, 0.85],
+      "minCoverage95": 0.88,
+      "maxMeanRatioDeviation": 0.02,
+      "meanRatioSigmas": 3
+    },
+    "opacity": {
+      "regions": ["inside (|di| <= 1 and |dj| <= 1)", "outside (|di| >= 3 or |dj| >= 3)"],
+      "maxRelativeError": 0.1,
+      "maxSigmas": 3
+    },
+    "accidentals": {
+      "comparison": "time-offset estimate vs pairwise 2*tau*R1*R2",
+      "maxRelativeDifference": 0.3,
+      "plusSigmas": 3,
+      "asserted": false,
+      "run1": "FAILED: time-offset 80.3 +- 3.2 vs pairwise 161.5 +- 1.0 accidental tracks per 60 s run (REPORT-run1.md). Kept and reported, no longer asserted: in a noise-dominated run the station singles are themselves random X-Y coincidences, and the pairwise form overestimates by a factor 2 for two stations (2 tau (2 tau R^2)^2 = 8 tau^3 R^4 against the 4-fold 4 tau^3 R^4)."
+    },
+    "coverage": {
+      "quantity": "inside-region opacity 68.3 % interval covers 600 g/cm2",
+      "minCoveringSeeds": 4,
+      "maxAbsMeanPull": 1.0
+    },
+    "accidentalsStreams": {
+      "comparison": "time-offset estimate vs the 4-stream estimate sum_i R_i prod_{j!=i}(1 - exp(-R_j tau)) from the per-plane hit rates",
+      "maxRelativeDifference": 0.3,
+      "plusSigmas": 3
+    }
+  },
+  "amendments": [
+    {
+      "declaredAt": "2026-12-19",
+      "afterRun": 1,
+      "reason": "Run 1 showed that 2*tau*R1*R2 is a factor-2 overestimate when station singles are random X-Y coincidences. The estimate for independent per-plane streams that must all fall in one start-anchored window, R = sum_i R_i prod_{j!=i} (1 - exp(-R_j tau)), is added and bounded with the same tolerance as the original check. No other bound changes.",
+      "adds": "bounds.accidentalsStreams"
+    }
+  ]
+}

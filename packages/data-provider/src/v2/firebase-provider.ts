@@ -1227,6 +1227,46 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         };
       }),
 
+    // Muography hours (spec 0096) --------------------------------------------------------------
+    putMuographyHour: (input) =>
+      guard(async () => {
+        const h = parseOrInvalid(v2.MuographyHourSchema, input, "muography hour");
+        const ref = docRef("streams", h.streamId, "muographyHours", v2.muographyHourId(h));
+        // Create-only: the rules deny updates, so an existing document is reported, not replaced.
+        if ((await serverDoc(ref)).exists()) throw new DataProviderError("already-exists");
+        await setDoc(ref, stripUndefined(h));
+      }),
+    listMuographyHours: (streamId, fromHour, toHour, options) =>
+      guard(async (): Promise<Page<v2.MuographyHour>> => {
+        if (!Number.isInteger(fromHour) || !Number.isInteger(toHour) || toHour < fromHour)
+          throw invalid("Hour range must be integers with fromHour <= toHour.");
+        const n = options?.limit ?? 200;
+        if (!Number.isInteger(n) || n < 1 || n > 200) throw invalid("Invalid page size.");
+        const cursor = options?.cursor ?? null;
+        const constraints = [
+          where(documentId(), ">=", `${fromHour}_`),
+          where(documentId(), "<", `${toHour}_`),
+          fsOrderBy(documentId()),
+          ...(cursor === null ? [] : [fsStartAfter(cursor)]),
+          fsLimit(n),
+        ];
+        const snap = await serverDocs(
+          fsQuery(collection(fs, "streams", streamId, "muographyHours"), ...constraints),
+        );
+        const taken = snap.docs;
+        const parsed = parseEntries(
+          taken.map((d) => [d.id, d.data()] as const),
+          (key, value) => {
+            const h = v2.MuographyHourSchema.parse(value);
+            if (v2.muographyHourId(h) !== key || h.streamId !== streamId)
+              throw new Error("muography hour does not match its path");
+            return h;
+          },
+        );
+        const last = taken[taken.length - 1];
+        return { ...parsed, nextCursor: taken.length === n && last !== undefined ? last.id : null };
+      }),
+
     // Live window ---------------------------------------------------------------------------
     pushLiveEvents: (streamId, events) =>
       baseGuard(async () => {

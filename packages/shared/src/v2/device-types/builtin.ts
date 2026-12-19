@@ -155,3 +155,53 @@ export const MUNRA: DeviceType = {
 };
 
 export const BUILTIN_DEVICE_TYPES: readonly DeviceType[] = [COSMICWATCH_V2, COSMICWATCH_V3X, MUNRA];
+
+/**
+ * Muograph, ASSUMED format (spec 0096 FR14): the USFQ muograph's real output is not yet identified
+ * (D9). Assumed: one line per hit, `<deviceTimeUs> <channel> <adc>`, a free-running 32-bit
+ * microsecond device clock (Arduino `micros()`-like), channels 0–19 = station 0 X 0–4, Y 0–4,
+ * station 1 X 0–4, Y 0–4. Every field is `unverified`. Not part of `BUILTIN_DEVICE_TYPES` (the
+ * catalogue the CosmicWatch agent offers) until the format is confirmed; the agent routes it to
+ * the muography pipeline because a field maps to `channel`.
+ */
+export const MUOGRAPH_ASSUMED: DeviceType = {
+  schemaVersion: 2,
+  id: "muograph-assumed",
+  version: 1,
+  name: "Muograph (assumed format, unverified)",
+  status: "builtin",
+  channels: 20,
+  transport: { baud: 115200, lineTerminator: "LF", encoding: "ascii" },
+  parser: {
+    kind: "columns",
+    separator: "whitespace",
+    headerPattern: "^[A-Za-z#]",
+    fields: [
+      {
+        source: 0,
+        quantity: "deviceTime",
+        unit: "us",
+        unverified: true,
+        note: "assumed 32-bit µs clock",
+      },
+      {
+        source: 1,
+        quantity: "channel",
+        unit: "none",
+        unverified: true,
+        note: "assumed channel map",
+      },
+      { source: 2, quantity: "amplitude", unit: "adc", unverified: true },
+    ],
+  },
+  timeSource: { kind: "deviceUs", rolloverBits: 32 },
+  counterSemantics: "linePerEvent",
+  deadTimeSemantics: { kind: "none" },
+  defaults: {},
+  createdAt: CREATED,
+};
+
+/** True when a device type produces multichannel hits (a field maps to `channel`). */
+export function isMultichannelHitType(t: DeviceType): boolean {
+  return t.parser.fields.some((f) => f.quantity === "channel");
+}

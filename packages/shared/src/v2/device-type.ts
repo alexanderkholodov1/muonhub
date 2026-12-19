@@ -29,6 +29,8 @@ export const CanonicalQuantitySchema = z.enum([
   "pressure",
   "deadTime",
   "coincidenceFlag",
+  /** Channel number of a multichannel hit (one line per hit, e.g. a muograph). */
+  "channel",
   "ignored",
 ]);
 
@@ -83,7 +85,7 @@ export const DeviceTypeSchema = z.strictObject({
     fields: z.array(FieldMappingSchema).min(1).max(256),
   }),
   timeSource: z.strictObject({
-    kind: z.enum(["host", "deviceMs", "deviceS"]),
+    kind: z.enum(["host", "deviceMs", "deviceS", "deviceUs"]),
     /** Counter width in bits for rollover (e.g. 32 for Arduino millis()). */
     rolloverBits: z.number().int().positive().max(64).optional(),
   }),

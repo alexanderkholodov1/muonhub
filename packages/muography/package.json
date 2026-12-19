@@ -1,0 +1,29 @@
+{
+  "name": "@muonhub/muography",
+  "private": true,
+  "description": "Pure muography analysis: telescope geometry, event building, tracks, acceptance, flux model, transmission, opacity, accidentals, feasibility, and a seeded hit-level Monte Carlo (spec 0096)",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run --coverage",
+    "validate": "vitest run --config vitest.validation.config.ts",
+    "lint": "eslint src validation",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

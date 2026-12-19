@@ -822,6 +822,35 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       return { ...parsed, nextCursor: taken.length === n && last !== undefined ? last[0] : null };
     },
 
+    async putMuographyHour(input) {
+      const h = validate(v2.MuographyHourSchema, input, "muography hour");
+      const path = `streams/${h.streamId}/muographyHours/${v2.muographyHourId(h)}`;
+      if (store.docs.has(path)) throw new DataProviderError("already-exists");
+      store.docs.set(path, clone(h));
+    },
+    async listMuographyHours(streamId, fromHour, toHour, opts) {
+      if (!Number.isInteger(fromHour) || !Number.isInteger(toHour) || toHour < fromHour)
+        fail("Hour range must be integers with fromHour <= toHour.");
+      const n = opts?.limit ?? 200;
+      if (!Number.isInteger(n) || n < 1 || n > 200) fail("Invalid page size.");
+      const cursor = opts?.cursor ?? null;
+      const rows = children(`streams/${streamId}/muographyHours`)
+        .filter(([id]) => {
+          const t = Number(id.split("_")[0]);
+          return t >= fromHour && t < toHour && (cursor === null || id > cursor);
+        })
+        .sort(([a], [b]) => (a < b ? -1 : 1));
+      const taken = rows.slice(0, n);
+      const parsed = parseEntries(taken, (key, value) => {
+        const h = v2.MuographyHourSchema.parse(value);
+        if (v2.muographyHourId(h) !== key || h.streamId !== streamId)
+          throw new Error("muography hour does not match its path");
+        return h;
+      });
+      const last = taken[taken.length - 1];
+      return { ...parsed, nextCursor: taken.length === n && last !== undefined ? last[0] : null };
+    },
+
     async pushLiveEvents(streamId, events) {
       const entries = events.map((e) => {
         const value = toLiveValue(validate(v2.LiveEventSchema, e, "live event"));
