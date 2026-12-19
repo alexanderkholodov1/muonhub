@@ -51,7 +51,8 @@ export const AssemblySchema = z.strictObject({
   updatedAt: EpochMsSchema,
 });
 
-export const ParameterOriginSchema = z.enum(["default", "suggested", "manual", "imported"]);
+/** Where a calibration parameter's value came from (spec 0095 FR10; `automatic` = a routine's proposal the user accepted). */
+export const ParameterOriginSchema = z.enum(["default", "automatic", "manual", "imported"]);
 
 export const CalibrationParameterSchema = z.strictObject({
   value: z.number(),
@@ -59,6 +60,8 @@ export const CalibrationParameterSchema = z.strictObject({
   origin: ParameterOriginSchema,
   uncertainty: z.number().nonnegative().optional(),
   locked: z.boolean(),
+  /** `fn@version` of the routine that proposed the value (origin `automatic`). */
+  routine: z.string().min(1).max(120).optional(),
 });
 
 /** `devices/{deviceId}/calibrations/{version}` — append-only. */
