@@ -38,9 +38,10 @@ node scripts/build-version.mjs                       # this build's version (git
 Everything runs on Linux, macOS and Windows; the emulators start and always stop through
 `infra/firebase/with-emulators.mjs`.
 
-CI runs `typecheck · lint · format:check · build · test`, the emulator tests, the web end-to-end
-tests and gitleaks on pushes to `main` and to `v*/**` branches; run every step locally before each
-push. `main` is protected and only the maintainer merges. Versions and branches follow CASPIAN
+CI on a push to a `v*/**` branch runs only the quick checks (build, gitleaks); the pull request to
+`main` runs `typecheck · lint · format:check · build · test`, the emulator tests, the web
+end-to-end tests and gitleaks. Run the checks of what you changed locally before each push, and
+every step before asking for the pull request. `main` is protected and only the maintainer merges. Versions and branches follow CASPIAN
 (ADR-010): no version is ever typed by hand.
 
 ## Monorepo map

@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use MuonHub or its data, please cite it as below."
+title: "MuonHub"
+abstract: >-
+  An open-science platform for acquiring, storing, visualizing, comparing and analysing data from
+  low-cost cosmic-ray detectors and related instruments, built for a research network across Latin
+  America. Started at the USFQ physics laboratory (Quito, Ecuador).
+type: software
+authors:
+  - family-names: "Kholodov"
+    given-names: "Alexander"
+    affiliation: "Universidad San Francisco de Quito (USFQ)"
+repository-code: "https://github.com/alexanderkholodov1/MuonHub"
+license: MIT
+keywords:
+  - cosmic rays
+  - scintillator
+  - CosmicWatch
+  - muography
+  - open science
+  - Ecuador
+# The DOI and the version are added by the release (Zenodo mints the DOI when the maintainer publishes it).
