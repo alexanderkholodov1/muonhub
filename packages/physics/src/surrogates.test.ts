@@ -167,6 +167,11 @@ describe("surrogate test: false-positive rate and injected-signal recovery", () 
   // Binomial 99 % bound around α for 200 trials: α ± 2.576·√(α(1−α)/200) ≈ [0.010, 0.090].
   const upper = alpha + 2.576 * Math.sqrt((alpha * (1 - alpha)) / trials);
 
+  // 19 surrogates: p ≤ 0.05 only when no surrogate is as extreme as the observed value, so under an
+  // exchangeable null the test's size is exactly 1/20 = α. More surrogates sharpen the p-value but
+  // do not change the false-positive rate this test checks, and cost five times more.
+  const count = 19;
+
   it("keeps α on independent AR(1) pairs (φ = 0.9) where the naive test does not", () => {
     const rng = createSeededRng(20261219);
     let naive = 0;
@@ -179,14 +184,14 @@ describe("surrogate test: false-positive rate and injected-signal recovery", () 
       const p = surrogateTest(x, y, {
         statistic: pearsonCorrelation,
         method: { kind: "phase" },
-        count: 99,
+        count,
         rng,
       });
       if (p.pValue <= alpha) phase += 1;
       const b = surrogateTest(x, y, {
         statistic: pearsonCorrelation,
         method: { kind: "block-bootstrap", blockLength: blockLengthRule(x) },
-        count: 99,
+        count,
         rng,
       });
       if (b.pValue <= alpha) block += 1;

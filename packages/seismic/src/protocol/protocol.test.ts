@@ -168,7 +168,9 @@ describe("exploratory correlation", () => {
     for (let t = 0; t < trials; t++) {
       const n = 256;
       const r = runExploratoryCorrelation(
-        frozenFast(n, t + 1),
+        // 19 surrogates: the family-wise test rejects only when no surrogate maximum reaches the
+        // observed one, so its size is exactly 1/20 = α; more surrogates would only cost time.
+        frozenFast(n, t + 1, { null: { ...FAST.null, seed: t + 1, surrogates: 19 } }),
         series(
           ar1(n, 0.9, g).map((v) => 1000 + 10 * v),
           ar1(n, 0.9, g).map((v) => 50 + v),
@@ -178,7 +180,7 @@ describe("exploratory correlation", () => {
     }
     // Binomial 99 % upper bound around α = 0.05 for 100 trials.
     expect(rejected / trials).toBeLessThanOrEqual(0.05 + 2.576 * Math.sqrt((0.05 * 0.95) / trials));
-  }, 60_000);
+  });
 
   it("recovers an injected lagged signal at its lag (seismic leading by 4 bins)", () => {
     const g = gaussianSource(5);
