@@ -8,7 +8,7 @@ import {
 } from "./alignment.js";
 import type { ChannelMinuteFeatures } from "./features.js";
 import { ols } from "./regression.js";
-import { flagSystematics } from "./systematics.js";
+import { flagSystematics, relativeThresholds } from "./systematics.js";
 import { gaussianSource } from "./test-helpers.js";
 
 const T0 = Date.UTC(2026, 11, 19, 0, 0, 0);
@@ -161,5 +161,34 @@ describe("covariate regression", () => {
     const noCov = ols([1, 2, 3, 4, 5], {});
     expect(noCov.status).toBe("ok");
     expect(noCov.intercept).toBe(3);
+  });
+});
+
+describe("relative systematics thresholds", () => {
+  const ch = (channel: number, mean: number, bandRms?: number) => ({
+    channel,
+    samples: 6000,
+    mean,
+    rms: 1,
+    peak: 1,
+    min: -1,
+    max: 1,
+    warmup: bandRms === undefined,
+    ...(bandRms === undefined ? {} : { bandRms, triggers: 0 }),
+  });
+  it("scales with the series and stays unflagged without band values", () => {
+    const seismic = [1, 2, 3, 4, 5].map((i) => ({
+      ts: T0 + i * 60_000,
+      channels: [ch(0, 0, i), ch(1, 10 + i)],
+    }));
+    expect(relativeThresholds(seismic)).toEqual({
+      bandRms: 15,
+      tiltCounts: 5,
+      horizontalChannels: [1, 2],
+      events: true,
+    });
+    const none = relativeThresholds([{ ts: T0, channels: [ch(0, 0)] }], [], 3);
+    expect(none.bandRms).toBe(Number.POSITIVE_INFINITY);
+    expect(none.tiltCounts).toBe(1);
   });
 });

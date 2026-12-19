@@ -88,3 +88,34 @@ export function flagSystematics(
     return { ts, reasons: [...reasons], detail };
   });
 }
+
+/**
+ * Thresholds relative to the series itself, for a station without calibrated ones: vibration above
+ * `factor` × the median band RMS of the range, tilt above `factor` × the median absolute deviation
+ * of each horizontal channel's mean (at least 1 count). Sensor gain differs between stations, so an
+ * absolute threshold has no meaning until the station's own is set; these are a starting point.
+ */
+export function relativeThresholds(
+  seismic: readonly SeismicMinuteLike[],
+  horizontalChannels: readonly number[] = [1, 2],
+  factor = 5,
+): SystematicsThresholds {
+  const band = seismic.flatMap((m) =>
+    m.channels.flatMap((c) => (c.bandRms === undefined ? [] : [c.bandRms])),
+  );
+  let tilt = 1;
+  for (const ch of horizontalChannels) {
+    const means = seismic.flatMap((m) =>
+      m.channels.filter((c) => c.channel === ch).map((c) => c.mean),
+    );
+    if (means.length === 0) continue;
+    const med = median(means);
+    tilt = Math.max(tilt, factor * median(means.map((v) => Math.abs(v - med))));
+  }
+  return {
+    bandRms: band.length === 0 ? Number.POSITIVE_INFINITY : factor * median(band),
+    tiltCounts: tilt,
+    horizontalChannels: [...horizontalChannels],
+    events: true,
+  };
+}
