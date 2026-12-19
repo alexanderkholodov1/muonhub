@@ -26,18 +26,18 @@ const CALIBRATION_THRESHOLD = "noiseThreshold";
 export interface RecipeMinute {
   readonly ts: number;
   readonly n: number;
-  readonly liveMs?: number;
-  readonly pressureHpa?: number;
+  readonly liveMs?: number | undefined;
+  readonly pressureHpa?: number | undefined;
 }
 
 export interface RecipeHour {
   readonly hourStart: number;
   readonly completeMinutes: number;
   readonly n: number;
-  readonly liveMs?: number;
-  readonly pressureHpa?: number;
-  readonly histogram?: readonly number[];
-  readonly saturated?: number;
+  readonly liveMs?: number | undefined;
+  readonly pressureHpa?: number | undefined;
+  readonly histogram?: readonly number[] | undefined;
+  readonly saturated?: number | undefined;
 }
 
 export interface RecipeCalibration {
@@ -96,10 +96,10 @@ interface Cell {
   readonly ts: number;
   readonly nominalMs: number;
   readonly n: number;
-  readonly liveMs?: number;
-  readonly pressureHpa?: number;
-  readonly histogram?: readonly number[];
-  readonly saturated?: number;
+  readonly liveMs?: number | undefined;
+  readonly pressureHpa?: number | undefined;
+  readonly histogram?: readonly number[] | undefined;
+  readonly saturated?: number | undefined;
 }
 
 function calibrationAt(

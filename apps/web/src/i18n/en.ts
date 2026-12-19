@@ -2,6 +2,8 @@
  * English UI strings — the source locale (spec 0088 FR5). Every user-visible text comes from here;
  * translations (es, pt-BR) are added in M7 with the same keys.
  */
+import { enScience } from "./en-science";
+
 export const en = {
   "app.name": "MuonHub",
   "app.tagline": "Open science for cosmic-ray detectors",
@@ -551,6 +553,7 @@ export const en = {
   "data.download.title": "Downloads",
   "data.download.p1":
     "Public downloads are not available yet. In this beta, owners see their streams in the dashboard; export and public downloads come in a later version.",
+  ...enScience,
 } as const;
 
 export type MessageKey = keyof typeof en;

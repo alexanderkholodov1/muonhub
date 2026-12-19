@@ -24,7 +24,7 @@ export interface ParameterProposal {
   readonly name: string;
   readonly value: number;
   readonly unit: string;
-  readonly uncertainty?: number;
+  readonly uncertainty?: number | undefined;
   readonly origin: "automatic";
   /** `fn@version` of the routine that produced it. */
   readonly routine: string;
@@ -186,9 +186,9 @@ export interface StoredParameter {
   readonly value: number;
   readonly unit: string;
   readonly origin: "default" | "automatic" | "manual" | "imported";
-  readonly uncertainty?: number;
+  readonly uncertainty?: number | undefined;
   readonly locked: boolean;
-  readonly routine?: string;
+  readonly routine?: string | undefined;
 }
 
 export interface MergeResult {

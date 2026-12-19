@@ -19,7 +19,9 @@
   },
   "dependencies": {
     "@muonhub/data-provider": "workspace:*",
+    "@muonhub/physics": "workspace:*",
     "@muonhub/shared": "workspace:*",
+    "@muonhub/simulator": "workspace:*",
     "@muonhub/ui": "workspace:*",
     "geist": "^1.9.1",
     "lucide-react": "~1.66.0",

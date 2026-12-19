@@ -131,9 +131,15 @@ importers:
       '@muonhub/data-provider':
         specifier: workspace:*
         version: link:../../packages/data-provider
+      '@muonhub/physics':
+        specifier: workspace:*
+        version: link:../../packages/physics
       '@muonhub/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@muonhub/simulator':
+        specifier: workspace:*
+        version: link:../../packages/simulator
       '@muonhub/ui':
         specifier: workspace:*
         version: link:../../packages/ui

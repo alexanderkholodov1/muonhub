@@ -16,7 +16,7 @@ export interface MinuteCounts {
   readonly ts: number;
   readonly n: number;
   /** Measured live time; absent for nominal minutes. */
-  readonly liveMs?: number;
+  readonly liveMs?: number | undefined;
 }
 
 export interface BinValue {
