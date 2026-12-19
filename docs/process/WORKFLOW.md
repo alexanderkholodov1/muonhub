@@ -25,8 +25,10 @@ v5 in production (ADR-010). The work toward each release is a milestone.
    how it is executed, how it is reviewed, and what needs approval.
 2. **Approve.** The maintainer approves or adjusts it. Nothing is executed before that.
 3. **Execute on localhost.** Work happens on the milestone branch with small commits, against the
-   Firebase emulators and the virtual detector, on any operating system. Before every push, every CI
-   step runs locally; a failing check is fixed at its root the same session. Progress is reported in
+   Firebase emulators and the virtual detector, on any operating system. On GitHub a push runs only
+   the quick checks (build, secret scan); the pull request to `main` runs every check. Before every
+   push the checks of what changed run locally, and every CI step before the pull request; a failing
+   check is fixed at its root the same session. Progress is reported in
    the chat as it happens.
 4. **Review after each large step.** The agent checks the result in a browser and tells the
    maintainer how to open it on localhost; he reviews it there.
