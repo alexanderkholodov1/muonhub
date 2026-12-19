@@ -291,6 +291,9 @@ importers:
 
   packages/simulator:
     dependencies:
+      '@muonhub/muography':
+        specifier: workspace:*
+        version: link:../muography
       '@muonhub/shared':
         specifier: workspace:*
         version: link:../shared

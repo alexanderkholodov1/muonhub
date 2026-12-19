@@ -1,7 +1,7 @@
 {
   "name": "@muonhub/simulator",
   "private": true,
-  "description": "Tier-1 synthetic event streams and a virtual detector for testing (spec 0086) — synthetic data only",
+  "description": "Tier-1 synthetic event streams and a virtual detector for testing (spec 0086) \u2014 synthetic data only",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
@@ -25,6 +25,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@muonhub/muography": "workspace:*",
     "@muonhub/shared": "workspace:*",
     "zod": "catalog:"
   }
