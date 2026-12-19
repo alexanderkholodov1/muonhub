@@ -13,3 +13,5 @@ export * from "./raw.js";
 export * from "./access.js";
 export * from "./serialize.js";
 export * from "./device-types/builtin.js";
+export * from "./sampled.js";
+export * from "./device-types/seismometer.js";

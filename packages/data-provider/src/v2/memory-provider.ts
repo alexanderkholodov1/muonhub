@@ -30,6 +30,7 @@ import {
   LIVE_BATCH_SIZE,
 } from "./live-window.js";
 import { writeMinutesChunked } from "./minute-writer.js";
+import { createSampledApi, sampledSessionOf } from "./sampled.js";
 import { buildMinutePage, planMinuteRange } from "./pagination.js";
 import { buildPublicStation, isPublic, newTransferId } from "./public-station.js";
 import { describeFailure, parseEntries, type ListResult, type Page } from "./quarantine.js";
@@ -789,6 +790,33 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
         plan,
       );
     },
+
+    // Sampled streams (spec 0097): same write-once key-value layout as minutes.
+    ...createSampledApi({
+      guard: async (op) => {
+        requireUid();
+        return op();
+      },
+      async readExisting(path, firstKey, lastKey) {
+        const found = new Map<string, string | null>();
+        for (const [k, v] of rtOf(path)) {
+          if (k >= firstKey && k <= lastKey) found.set(k, sampledSessionOf(v));
+        }
+        return found;
+      },
+      async writeEntries(path, entries) {
+        if (Object.keys(entries).some((k) => store.rtdb.has(`${path}/${k}`))) {
+          throw new DataProviderError("permission-denied");
+        }
+        for (const [k, v] of Object.entries(entries)) store.rtdb.set(`${path}/${k}`, clone(v));
+        store.notify();
+      },
+      async readRange(path, startKey, startExclusive, endKey, limit) {
+        return rtOf(path)
+          .filter(([k]) => (startExclusive ? k > startKey : k >= startKey) && k < endKey)
+          .slice(0, limit);
+      },
+    }),
 
     async putDaySummary(input) {
       const s = validate(v2.DaySummarySchema, input, "day summary");
