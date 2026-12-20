@@ -45,8 +45,7 @@ Branch `v6.0.0-alpha.0.4.3/097-add-seismic`, worktree `Fauns/muonhub-v6-seismic`
 - Docs: a seismic note in `docs/science/THEORETICAL-FOUNDATION.md`, architecture,
   `docs/product/parallel/seismic-channel.md` (the change note `changes/097-add-seismic.md` is written).
 - Physicist review.
-- Coordinator: run the emulator tests `rules-v2/rtdb-sampled.emulator.test.ts` and the new case in
-  `firebase-provider.emulator.test.ts` (`pnpm --filter @muonhub/data-provider test:emulator`).
+- ~~Coordinator: run the emulator tests~~ done 2026-12-20: data-provider emulator suites 427/427.
 
 ## Decisions and why
 

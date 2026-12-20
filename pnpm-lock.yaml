@@ -137,6 +137,9 @@ importers:
       '@muonhub/data-provider':
         specifier: workspace:*
         version: link:../../packages/data-provider
+      '@muonhub/muography':
+        specifier: workspace:*
+        version: link:../../packages/muography
       '@muonhub/physics':
         specifier: workspace:*
         version: link:../../packages/physics

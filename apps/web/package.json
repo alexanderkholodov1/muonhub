@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@muonhub/data-provider": "workspace:*",
+    "@muonhub/muography": "workspace:*",
     "@muonhub/physics": "workspace:*",
     "@muonhub/seismic": "workspace:*",
     "@muonhub/shared": "workspace:*",

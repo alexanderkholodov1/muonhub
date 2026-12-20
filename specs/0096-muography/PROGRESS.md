@@ -72,13 +72,17 @@ target 600 g/cm² inside |tan| ≤ 0.2, 200 g/cm² outside.
    `scipy.optimize.least_squares`), EcoMug/PUMAS adapters if installed (licences to verify:
    github.com/dr4kan/EcoMug — unverified; github.com/niess/pumas — LGPLv3 per the backlog), README,
    pytest.
-2. Web `/app/muography` (hit map per plane, track side views, open-sky rate vs expected heatmap,
-   transmission/opacity maps with uncertainty, exposure and feasibility calculators; simulator data
-   in the memory provider and a stream's hours via `listMuographyHours`; link in app navigation).
+2. ~~Web `/app/muography`~~ **done 2026-12-20** on the milestone branch: `apps/web/src/features/muography/`
+   (`compute.ts` pure: hours → exposure, virtual muograph → reconstructed exposure, open-sky
+   comparison, transmission and opacity per bin, feasibility; `MuographyPage.tsx`; tests including
+   the planted 600 g/cm² recovered from 30 min runs). Strings in `i18n/en-muography.ts`; link in the
+   account menu. Never opened in a browser yet; polish after his approval. Site altitude is fixed at
+   2400 m (USFQ) for the model; a station altitude field would replace it.
 3. Docs: `docs/science/MUOGRAPHY.md`, a section in `THEORETICAL-FOUNDATION.md` (physicist review),
-   `docs/architecture/DATA-MODEL.md` (muographyHours), STATUS, change note `changes/…`.
+   `docs/architecture/DATA-MODEL.md` (muographyHours), STATUS (change note
+   `changes/096-add-muography.md` is written).
 4. Reviews: physicist, security (rules), code.
-5. Coordinator: run `pnpm --filter @muonhub/data-provider test:emulator` (new rules test).
+5. ~~Coordinator: run the emulator rules test~~ done 2026-12-20: data-provider emulator suites 427/427.
 
 ## Verify
 ```bash

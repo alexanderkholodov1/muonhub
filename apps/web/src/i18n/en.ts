@@ -4,6 +4,7 @@
  */
 import { enScience } from "./en-science";
 import { enSeismic } from "./en-seismic";
+import { enMuography } from "./en-muography";
 
 export const en = {
   "app.name": "MuonHub",
@@ -556,6 +557,7 @@ export const en = {
     "Public downloads are not available yet. In this beta, owners see their streams in the dashboard; export and public downloads come in a later version.",
   ...enScience,
   ...enSeismic,
+  ...enMuography,
 } as const;
 
 export type MessageKey = keyof typeof en;
