@@ -114,6 +114,9 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
                 <Link className="block underline" href="/app/device-types">
                   {t("nav.deviceTypes")}
                 </Link>
+                <Link className="block underline" href="/app/external">
+                  {t("nav.external")}
+                </Link>
                 <Button
                   size="lg"
                   variant="secondary"
