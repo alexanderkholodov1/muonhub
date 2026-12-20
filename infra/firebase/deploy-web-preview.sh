@@ -12,6 +12,7 @@ set -euo pipefail
 CHANNEL="${1:-landing}"
 EXPIRES="${2:-30d}"
 # Betas go to `muonhub-dev` (ADR-010): MUONHUB_PROJECT=muonhub-dev bash infra/firebase/deploy-web-preview.sh beta1
+# App Check: APP_CHECK_SITE_KEY=<reCAPTCHA Enterprise key id> bash infra/firebase/deploy-web-preview.sh ... (public; OPS-14)
 PROJECT="${MUONHUB_PROJECT:-muonhub}"
 case "$PROJECT" in
   muonhub) APP_ID="1:1062287112089:web:2a3b6cdc5f3ca300c84508" ;;
@@ -46,6 +47,7 @@ rm -rf apps/web/.next apps/web/out
   NEXT_PUBLIC_FIREBASE_PROJECT_ID="$PROJECT" \
   NEXT_PUBLIC_FIREBASE_DATABASE_URL="https://$PROJECT-default-rtdb.firebaseio.com" \
   NEXT_PUBLIC_FIREBASE_APP_ID="$APP_ID" \
+  NEXT_PUBLIC_APP_CHECK_SITE_KEY="${APP_CHECK_SITE_KEY:-}" \
   NEXT_PUBLIC_USE_EMULATORS=0 \
   pnpm build
 )

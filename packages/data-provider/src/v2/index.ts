@@ -62,3 +62,5 @@ export {
   RECENT_SIGN_IN_MS,
 } from "./operations.js";
 export type { OperationsApi, AuditQuery } from "./operations.js";
+export type { FlagsApi, FlagsSnapshot } from "./flags.js";
+export { defaultFlags, FLAGS_FETCH_INTERVAL_MS } from "./flags.js";

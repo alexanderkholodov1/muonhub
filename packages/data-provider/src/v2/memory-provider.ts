@@ -38,6 +38,7 @@ import { describeFailure, parseEntries, type ListResult, type Page } from "./qua
 import { memoryScience } from "./memory-science.js";
 import { memoryCatalogue } from "./catalogue.js";
 import { memoryOperations } from "./operations.js";
+import { defaultFlags } from "./flags.js";
 
 type Listener = () => void;
 
@@ -101,6 +102,8 @@ export class MemoryStore {
   readonly verificationEmails: string[] = [];
   readonly docs = new Map<string, unknown>(); // Firestore-like: "collection/id/..." → document
   readonly rtdb = new Map<string, unknown>(); // flat RTDB-like: "minutes/{stream}/{key}" → value
+  /** Published Remote Config flags (tests); unset flags keep their defaults. */
+  flags: Partial<v2.FeatureFlags> | null = null;
   private readonly listeners = new Set<Listener>();
   /** Issued refresh tokens → uid; a token is valid while it is here and its account is enabled. */
   readonly refreshTokens = new Map<string, string>();
@@ -973,6 +976,11 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       hasDoc: (path) => store.docs.has(path),
     }),
 
+    async getFeatureFlags() {
+      return store.flags === null
+        ? { flags: defaultFlags(), status: "defaults" as const }
+        : { flags: { ...defaultFlags(), ...store.flags }, status: "remote" as const };
+    },
     ...memoryOperations({
       validate,
       requireUid,

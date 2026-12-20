@@ -132,6 +132,13 @@ metrics (empty until the website sends tokens in M2).
 
 **Note:** on the free plan reCAPTCHA offers 4 score levels instead of 11. That is enough for MuonHub.
 
+**Part C — give the key to the website (OPS-14, built).** The key id is public. Build the site with
+it: `NEXT_PUBLIC_APP_CHECK_SITE_KEY` in `apps/web/.env.local`, or
+`APP_CHECK_SITE_KEY=<key id> bash infra/firebase/deploy-web-preview.sh …` for a preview. The site
+then sends App Check tokens; the APIs tab starts showing verified requests. **Before enforcing:**
+the agent (Node.js) sends no token yet, so enforcement on the Realtime Database or Firestore would
+block every agent until it gets an App Check provider of its own.
+
 ---
 
 ## 5. Cloud Messaging — browser notifications
@@ -152,12 +159,16 @@ every existing notification subscription.
 
 ---
 
-## 6. Remote Config — nothing to create yet
+## 6. Remote Config — feature flags (OPS-14, D13)
 
 **What it is:** settings that can change the website's behaviour without a redeploy (feature flags,
 an emergency switch for the public live page).
-**What to do now:** open **Remote Config** once, only to see where it lives. **Do not publish any
-parameters** — they are created in the milestone that needs them.
+**The flags MuonHub reads** (`packages/shared/src/v2/flags.ts`), all **off** unless published:
+`rawCloudUpload` (B-M4-10 proof of concept) and `bringYourOwnDatabase` (B-M4-11). To turn one on:
+**Remote Config → Add parameter**, the flag's exact name, type **Boolean**, value `true`,
+**Publish changes**. The site fetches at most once an hour; the admin area (`/app/admin`, Feature
+flags) shows what it reads. **Do not publish** a flag before its proof of concept is built and he
+has approved turning it on.
 
 ---
 

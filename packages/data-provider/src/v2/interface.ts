@@ -20,6 +20,7 @@ import type { SampledApi } from "./sampled.js";
 import type { CatalogueApi } from "./catalogue.js";
 import { DataProviderError } from "./errors.js";
 import type { OperationsApi } from "./operations.js";
+import type { FlagsApi } from "./flags.js";
 
 export type Unsubscribe = () => void;
 
@@ -380,7 +381,8 @@ export interface DataProviderV2
     StatusApi,
     ScienceApi,
     CatalogueApi,
-    OperationsApi {
+    OperationsApi,
+    FlagsApi {
   /** Releases connections. */
   close(): Promise<void>;
 }

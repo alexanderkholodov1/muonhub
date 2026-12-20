@@ -11,6 +11,7 @@ import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { t } from "@/i18n/t";
 import { UsageSection } from "./UsageSection";
+import { FlagsSection } from "./FlagsSection";
 import { AdminsSection, AnnouncementsSection, AuditSection, ReviewQueue } from "./sections";
 
 const SECTIONS = [
@@ -19,6 +20,7 @@ const SECTIONS = [
   ["audit-title", "admin.audit.title"],
   ["review-title", "admin.review.title"],
   ["ann-title", "admin.ann.title"],
+  ["flags-title", "admin.flags.title"],
 ] as const;
 
 export function AdminPage(): ReactNode {
@@ -50,6 +52,7 @@ export function AdminPage(): ReactNode {
       <AuditSection />
       <ReviewQueue />
       <AnnouncementsSection />
+      <FlagsSection />
     </div>
   );
 }

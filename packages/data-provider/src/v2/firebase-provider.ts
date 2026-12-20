@@ -129,6 +129,8 @@ import {
 import { firebaseScience } from "./firebase-science.js";
 import { firebaseCatalogue } from "./catalogue.js";
 import { firebaseOperations } from "./operations.js";
+import { firebaseFlags } from "./flags.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 
 /** Device type statuses anyone may read (firestore.rules, deviceTypeReadable). */
 const PUBLISHED_DEVICE_TYPE_STATUSES: v2.DeviceTypeStatus[] = ["builtin", "verified"];
@@ -160,6 +162,11 @@ export interface FirebaseV2Config {
   sessionRestore?: boolean;
   /** Local emulators; never set in production. */
   emulators?: { auth?: string; firestore?: HostPort; database?: HostPort };
+  /**
+   * reCAPTCHA Enterprise key id for App Check (OPS-14), browsers only. Without it, or with
+   * emulators, no App Check token is sent (enforcement stays off in the console until then).
+   */
+  appCheckSiteKey?: string;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -207,6 +214,14 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       appName,
     );
     fresh = true;
+  }
+  const browser = typeof (globalThis as { window?: unknown }).window !== "undefined";
+  // App Check before any other service, so their first requests already carry a token.
+  if (fresh && browser && config.emulators === undefined && config.appCheckSiteKey !== undefined) {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(config.appCheckSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
   }
   const restorer: RestorablePersistence | null =
     fresh && config.sessionRestore === true ? createRestorablePersistence() : null;
@@ -1446,6 +1461,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       listParsed,
     }),
 
+    ...firebaseFlags(app, browser && config.emulators === undefined),
     ...firebaseOperations({
       fs,
       auth,

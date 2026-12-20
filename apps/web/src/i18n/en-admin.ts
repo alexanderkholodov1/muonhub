@@ -77,6 +77,19 @@ export const enAdmin = {
   "admin.review.meta": "Under review · {n} open reports",
 
   "admin.ann.title": "Announcements",
+  "admin.flags.title": "Feature flags",
+  "admin.flags.help":
+    "Flags are published in Firebase Remote Config. Unpublished flags keep their default: off.",
+  "admin.flags.status.remote": "Values published in Remote Config.",
+  "admin.flags.status.defaults": "Nothing published: every flag has its default.",
+  "admin.flags.status.failed":
+    "Remote Config could not be read: the defaults (or the last values read) apply.",
+  "admin.flags.status.unavailable":
+    "Remote Config is not available here (local emulators): every flag has its default.",
+  "admin.flags.sep": ": ",
+  "admin.flags.on": "on",
+  "admin.flags.off": "off",
+  "admin.flags.console": "Open Remote Config in the Firebase console",
   "admin.ann.text": "Text (shown to every visitor of the app)",
   "admin.ann.level": "Level",
   "admin.ann.info": "Information",

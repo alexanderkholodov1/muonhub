@@ -19,6 +19,8 @@ export const PublicConfigSchema = z.object({
     .regex(/^[A-Za-z0-9.-]+$/)
     .default("127.0.0.1"),
   AUTH_GOOGLE: z.enum(["0", "1"]).default("0"),
+  /** reCAPTCHA Enterprise key id for App Check (OPS-14); without it no App Check token is sent. */
+  APP_CHECK_SITE_KEY: nonEmpty.optional(),
 });
 
 export type PublicConfig = z.infer<typeof PublicConfigSchema>;
@@ -36,6 +38,7 @@ export function readRawConfig(): Record<keyof PublicConfig, string | undefined> 
     USE_EMULATORS: process.env.NEXT_PUBLIC_USE_EMULATORS,
     EMULATOR_HOST: process.env.NEXT_PUBLIC_EMULATOR_HOST,
     AUTH_GOOGLE: process.env.NEXT_PUBLIC_AUTH_GOOGLE,
+    APP_CHECK_SITE_KEY: process.env.NEXT_PUBLIC_APP_CHECK_SITE_KEY,
   };
 }
 

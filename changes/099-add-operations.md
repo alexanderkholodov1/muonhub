@@ -14,3 +14,7 @@ What a user gets. Folded into the milestone's change note when the coordinator m
 - Account deletion (`/app/account`): after typing their username, a user removes their profile,
   username and sign-in and leaves the stations shared with them. It is refused while they own a
   station, so no station's data is deleted this way, and while they are an admin.
+- Feature flags: admins see in the admin area which flags the site reads (all off until published
+  in Firebase Remote Config) with a link to publish them there.
+- App Check: the site can prove it is MuonHub to the databases once its key is configured,
+  protecting the free quotas from abuse.

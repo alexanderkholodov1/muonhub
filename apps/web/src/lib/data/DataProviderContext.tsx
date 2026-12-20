@@ -18,6 +18,9 @@ export function createBrowserProvider(config: PublicConfig): dp.DataProviderV2 {
     projectId: config.FIREBASE_PROJECT_ID,
     databaseURL: config.FIREBASE_DATABASE_URL,
     appId: config.FIREBASE_APP_ID,
+    ...(config.APP_CHECK_SITE_KEY === undefined
+      ? {}
+      : { appCheckSiteKey: config.APP_CHECK_SITE_KEY }),
     ...(config.USE_EMULATORS === "1"
       ? {
           emulators: {

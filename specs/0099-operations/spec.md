@@ -128,6 +128,30 @@ reading, and sees the status and runway; a test account is deleted and can no lo
 
 ## Out of scope
 
-Automatic readings from Cloud Monitoring (B-M4-04, needs his service account), Remote Config flags
-and App Check (OPS-14), "view as user", reassignment of stations and devices by an admin, email
-notices.
+Automatic readings from Cloud Monitoring (B-M4-04, needs his service account), "view as user",
+reassignment of stations and devices by an admin, email notices. App Check and Remote Config flags:
+Part 2 below.
+
+## Part 2 — App Check and feature flags (OPS-14)
+
+- **FR12 — App Check.** The web client starts App Check with the reCAPTCHA Enterprise key id of
+  `NEXT_PUBLIC_APP_CHECK_SITE_KEY`, before any other Firebase service, and refreshes its token
+  automatically. Without the variable, with the emulators, or outside a browser (the agent) no token
+  is sent. Enforcement is a console step, switched on only after the console's metrics show verified
+  traffic only (`docs/operations/FIREBASE-SETUP.md` §4); the agent has no App Check provider yet, so
+  enforcing Realtime Database or Firestore would block every agent (before enforcement, B-M4-03
+  agents need a debug or custom provider).
+- **FR13 — Feature flags (D13).** The flags and their defaults are one list
+  (`packages/shared/src/v2/flags.ts`: `rawCloudUpload`, `bringYourOwnDatabase`, both off). The data
+  layer reads them from Remote Config (fetched at most once an hour); only the strings `true` and
+  `false` count; if Remote Config cannot be read, the defaults (or the last values read) apply and
+  the status says so. The admin area shows each flag, the status and a link to Remote Config;
+  flags are published only in the console.
+- **FR14 — Analytics** stays off: it waits for a privacy notice, whose words are his to approve.
+
+Acceptance:
+
+- [x] CA6: memory provider: flags off by default, published values apply; only `true`/`false`
+      count. Typecheck · lint · build · tests green.
+- [ ] CA7 (console, his step): App Check registered in monitor mode on `muonhub-dev`, the beta built
+      with its key, and the console shows verified requests.
