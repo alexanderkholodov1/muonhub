@@ -24,7 +24,7 @@
 >   operations work.
 
 - **Status:** accepted (2026-06-14)
-- **Context owners:** Adjutant + maintainer (design dialogue 2026-06-14)
+- **Context owners:** agent + maintainer (design dialogue 2026-06-14)
 - **Supersedes/extends:** the minute-record model in `planning/02-DATA-MODEL.md`; informs the
   migration (`planning/16`), admin console (`planning/15`), notifications (`planning/12`),
   monetization (`planning/13`).

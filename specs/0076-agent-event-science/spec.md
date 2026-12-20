@@ -4,8 +4,8 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** implemented
-- **Responsible:** Adjutant (spec) → Cursor (impl) → independent review (Cursor review-only / Gemini
-  when quota returns) → Adjutant (verify + macro + PR)
+- **Responsible:** Agent (spec) → Cursor (impl) → independent review (Cursor review-only / Gemini
+  when quota returns) → Agent (verify + macro + PR)
 - **Depends on:** 0075 (`StorageTierConfig`, `SignalRecord`, `EventSummary`, `NoiseCalibration`),
   0005 (`@munhub/physics` `buildAmplitudeHistogram`/`estimateMpv`), 0013 (agent acquisition core).
   **Stacks on #50 (0075)** — branch off `spec/0075-event-storage-contract`; rebase onto `main` once
@@ -74,5 +74,5 @@ via NTP. This milestone builds that pure, testable logic (real NTP/serial verifi
 
 ## Documentation (D42)
 - `docs/technical/ARCHITECTURE.md` (edge event-science pipeline), `docs/research/THEORETICAL-FOUNDATION.md`
-  cross-ref for the noise-threshold rule, spec status, `docs/STATUS.md` (Adjutant),
+  cross-ref for the noise-threshold rule, spec status, `docs/STATUS.md` (Agent),
   `changelog.d/agent-event-science.added.md`.

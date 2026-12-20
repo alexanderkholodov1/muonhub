@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** in-progress
-- **Responsible:** Adjutant (Opus) — keystone abstraction
+- **Responsible:** Agent (Opus) — keystone abstraction
 - **Depends on:** 0003 (shared contracts); D4 (master plan); `planning/01-ARCHITECTURE.md` §3
 - **Phase:** F1 · **Epic:** EPIC-1 · **Backlog:** S04
 

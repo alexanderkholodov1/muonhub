@@ -3,7 +3,7 @@
 - **Status:** in-progress (first version built 2026-11-06 at the maintainer's instruction, before the
   M2 plan's formal approval)
 - **Milestone:** M2 — Web platform (`6.0.0-alpha.2.x`), step 4
-- **Owner:** written and implemented by the MuonHub brigadista; reviewed by code, silent-failure,
+- **Owner:** written and implemented by the MuonHub agent; reviewed by code, silent-failure,
   physicist (labels, units, statistics) and design-language reviewers
 - **Depends on:** specs 0083 (minute record v2), 0084 (rules), 0088 (foundation, accounts);
   ADR-005 (free tier), ADR-006 (data integrity); `docs/science/THEORETICAL-FOUNDATION.md`

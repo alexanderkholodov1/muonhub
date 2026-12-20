@@ -30,7 +30,7 @@ This folder is the single place where MuonHub records **why** the project is bui
 | [007](adr/007-agent-runtime-headless-daemon.md) | Agent runtime: headless daemon | Accepted (2026-10-03) |
 | [008](adr/008-versioning-and-milestone-pr-policy.md) | Versioning and milestone PR policy | Superseded by ADR-010 (2026-12-05) |
 | [009](adr/009-security-baseline.md) | Security baseline | Accepted (2026-10-04, with the maintainer's correction: owners can share and transfer ownership) |
-| [010](adr/010-caspian-versioning-and-release-gated-validation.md) | CASPIAN versioning, local development and release-gated validation | Accepted (2026-12-05) |
+| [010](adr/010-versioning-and-release-gated-validation.md) | Versioning, local development and release-gated validation | Accepted (2026-12-05) |
 
 ## Historical decision log (D1–D46)
 
@@ -79,7 +79,7 @@ session ([session record](../audit/2026-10-02-V6-RESET-SESSION-RECORD.md)).
 | D30 | One checkpoint commit per milestone by the maintainer | Superseded by D32 | — |
 | D31 | Ingestion: installable agent as the standard path; Web Serial as an optional demo | Amended by ADR-007 | The standard path is the headless daemon agent, signed in with the user's MuonHub account; the optional Web Serial demo idea remains. |
 | D32 | Feature branches + PR + CI; protected `main`; only the maintainer merges | Amended by ADR-008, then ADR-010 | One PR per release, with the maintainer's yes; release tags on `main`; versions from `git describe`. |
-| D33 | Multi-provider agent fleet | Retired (maintainer, 2026-10-02) | No other AI providers for now; one Claude Code session (the Adjutant) working with parallel subagents. |
+| D33 | Multi-provider agent fleet | Retired (maintainer, 2026-10-02) | No other AI providers for now; one Claude Code session (the agent) working with parallel subagents. |
 | D34 | Defense-in-depth quality gates | Amended | CI (build, test, lint, typecheck, emulator tests, secret scan) plus independent reviewer subagents (code, security, silent-failure, docs); Bugbot and Copilot review are not used. |
 | D35 | Cross-review by a different provider | Amended | The author is never the only reviewer; independent reviewer subagents provide the second view. |
 | D36 | Design language "Observatory Dark" | Active | `docs/design/DESIGN-LANGUAGE.md`. |
@@ -92,4 +92,4 @@ session ([session record](../audit/2026-10-02-V6-RESET-SESSION-RECORD.md)).
 | D43 | Mixture-of-experts in spirit only | Active (ML part) | The fleet-routing part retired with D33. |
 | D44 | Commit/PR style: state what the change delivers | Active | Unchanged. |
 | D45 | Versioning: SemVer, `6.0.0` = launch | Superseded by ADR-008, then ADR-010 | Release tags `v6.0.0-beta.N` → `v6.0.0`; every other build named by `git describe`. |
-| D46 | Command structure: maintainer → Adjutant → supervisors → workers | Amended (maintainer, 2026-10-02/03) | Maintainer → Adjutant (one Claude Code session) → parallel subagents. The maintainer reads only the chat: every step is explained and approved there before it is built, and nothing lives only in the chat (ADR-008). |
+| D46 | Command structure: maintainer → Agent → supervisors → workers | Amended (maintainer, 2026-10-02/03) | Maintainer → Agent (one Claude Code session) → parallel subagents. The maintainer reads only the chat: every step is explained and approved there before it is built, and nothing lives only in the chat (ADR-008). |

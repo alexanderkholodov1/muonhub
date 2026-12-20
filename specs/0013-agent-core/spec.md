@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** done
-- **Responsible:** Adjutant (spec) → Cursor (implementation, Claude model) → Gemini (cross-provider review, D35) → Adjutant (verification + macro + PR)
+- **Responsible:** Agent (spec) → Cursor (implementation, Claude model) → Gemini (cross-provider review, D35) → Agent (verification + macro + PR)
 - **Depends on:** 0003 (`MinuteRecord`/`RealtimeRecord` schemas + constants), 0007 (`DataProvider.pushMinuteRecord`/`pushRealtimeRecord`). Branches from a linear `main`.
 - **Phase:** F2 · **Epic:** EPIC-4 · **Backlog:** 0013 (multiplatform serial parsing) + 0014 (local SQLite backup) + 0015 (offline sync queue). Closes the MVP data path: detector → agent → provider → dashboard.
 - **Reference:** `docs/technical/SERIAL-FORMATS.md` (the 4 wire formats) and the v5 reference in `public/`.
@@ -85,5 +85,5 @@ validate at the boundary with zod.
 
 ## Documentation (D42)
 - `docs/technical/SERIAL-FORMATS.md` (confirm/refresh the parsed formats), `docs/technical/ARCHITECTURE.md`
-  (agent acquisition core + offline-first), spec status, `docs/STATUS.md` (Adjutant),
+  (agent acquisition core + offline-first), spec status, `docs/STATUS.md` (Agent),
   `changelog.d/agent-core.added.md`. Note the manual hardware-verification step in the agent docs.

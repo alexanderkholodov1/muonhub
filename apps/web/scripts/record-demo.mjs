@@ -139,7 +139,7 @@ writeFileSync(
 <style>body{background:#0b0f14;color:#e6edf3;font:16px/1.5 system-ui,sans-serif;margin:0 auto;max-width:1400px;padding:16px}
 img,video{max-width:100%;border:1px solid #30363d;border-radius:8px}figure{margin:32px 0}a{color:#7cc4ff}</style>
 <h1>MuonHub v6 demo — recorded ${when}</h1>
-<p>Recorded from the demo as served on Beacon (${baseUrl}), with the detector running at the LEOPARD lab, mirrored read-only from v5. Nothing was staged: the script only opens pages and clicks. ${lastMinute}.</p>
+<p>Recorded from the demo as served on the demo machine (${baseUrl}), with the detector running at the LEOPARD lab, mirrored read-only from v5. Nothing was staged: the script only opens pages and clicks. ${lastMinute}.</p>
 <p>Console errors during the recording: ${errors.length === 0 ? "none" : errors.length}.</p>
 <h2>Walk-through video (desktop, 1366 px)</h2>
 <video controls src="video/walkthrough.webm"></video>

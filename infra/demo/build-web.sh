@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the web app for the demo: talks to the emulators on Beacon's Tailscale address.
+# Builds the web app for the demo: talks to the emulators on the demo machine's Tailscale address.
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
 cd "$REPO/apps/web"

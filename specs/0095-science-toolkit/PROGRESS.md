@@ -1,6 +1,6 @@
 # 0095 — progress (resume point)
 
-Branch `v6.0.0-alpha.0.4.3/095-add-science`, worktree `Fauns/muonhub-v6-science`. Spec: `spec.md`.
+Branch `v6.0.0-alpha.0.4.3/095-add-science`. Spec: `spec.md`.
 Milestone branch `v6.0.0-alpha.0.4.3/toward-v6.0.0` merged in (fb8d188).
 
 ## Done

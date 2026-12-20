@@ -10,7 +10,7 @@
 |---|---|
 | 1 | The real-hardware gate before every merge "is an immense obstacle; it only blocks progress". Production always lives normally; development runs on localhost, reviewed after each large step; published betas live on a temporary Firebase link, in `muonhub-dev`. |
 | 2 | The seismic channel and muography become parallel projects inside MuonHub, advanced later; now, perfect what exists. |
-| 3 | CASPIAN's versioning prevails; MuonHub migrates to it (ADR-010). |
+| 3 | MuonHub adopts a new versioning (ADR-010). |
 | 4 | The research articles come only when he says the platform is ready. |
 | 5 | Remove useless tests and CI: "so many tests that so far have not prevented bugs and errors at all". |
 | 6 | Merge `feat/m1-core-agent`, `feat/m2-web-platform` and `feat/m2-public-profile` into the new branch, then delete them. |

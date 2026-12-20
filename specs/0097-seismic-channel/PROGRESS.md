@@ -1,6 +1,6 @@
 # 0097 — progress (resume point)
 
-Branch `v6.0.0-alpha.0.4.3/097-add-seismic`, worktree `Fauns/muonhub-v6-seismic`. Spec: `spec.md`
+Branch `v6.0.0-alpha.0.4.3/097-add-seismic`. Spec: `spec.md`
 (FR1–FR13, CA1–CA13). Work stopped on the maintainer's order; everything below is pushed and green.
 
 ## Done (committed, pushed, checks green)

@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** ready for implementation
-- **Responsible:** Adjutant (spec) → Sonnet executor (implementation) → cross-provider review (D35)
+- **Responsible:** Agent (spec) → Sonnet executor (implementation) → cross-provider review (D35)
 - **Depends on:** 0003 (shared contracts + zod schemas), 0004 (`DataProvider` interface),
   0005 (physics — derived fields are computed upstream, not here). All merged.
 - **Phase:** F1 → unblocks F2/F3 · **Epic:** EPIC-2 · **Backlog:** 0006 (FirebaseProvider)
@@ -157,5 +157,5 @@ this provider end-to-end — not the full 0008 ruleset:
 - `docs/technical/ARCHITECTURE.md`: note FirebaseProvider as the first concrete DataProvider; SDK
   boundary (client vs admin) confined to this package.
 - `specs/0006-insights-v0/spec.md`: update the dependency line (FirebaseProvider now exists).
-- `docs/STATUS.md`: F1 / specs-in-flight (orchestrator-owned — Adjutant edits at consolidation).
+- `docs/STATUS.md`: F1 / specs-in-flight (orchestrator-owned — agent edits at consolidation).
 - `changelog.d/firebase-provider.added.md`.

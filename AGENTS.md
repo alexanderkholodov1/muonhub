@@ -28,7 +28,7 @@ temporary link in `muonhub-dev`; development runs on localhost against the emula
 ## How we work with the maintainer (non-negotiable)
 
 The **maintainer** (Alexander Kholodov) sets direction, approves decisions, and is the only person
-who merges. The **Adjutant** is the agent session he talks to; it plans, builds, reviews,
+who merges. The **agent** is the session he talks to; it plans, builds, reviews,
 integrates, and reports.
 
 1. **The maintainer reads only the chat.** Whatever is not explained there, he does not know — and
@@ -79,7 +79,7 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
 
 ## Guardrails (non-negotiable)
 
-1. **Versions, branches and pull requests follow CASPIAN (ADR-010).** A release is a tag
+1. **Versions, branches and pull requests follow ADR-010.** A release is a tag
    `vX.Y.Z[-beta.N]` on `main`, made when the maintainer merges; every other build is named by
    `git describe` at build time, and **no version is typed by hand** into code, packages, documents
    or commits. The milestone branch says where it starts and where it goes

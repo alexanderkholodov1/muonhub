@@ -1,6 +1,6 @@
 # 0096 — progress (resume point)
 
-Branch `v6.0.0-alpha.0.4.3/096-add-muography`, worktree `Fauns/muonhub-v6-muography`. Work stopped
+Branch `v6.0.0-alpha.0.4.3/096-add-muography`. Work stopped
 on the maintainer's order (2026-12-19) after the agent lane; everything committed is green.
 Read first: the brief items in `spec.md` (FR1–FR19), `docs/product/BACKLOG.md` §M6,
 `docs/product/parallel/muography.md`, reset record §3.12, §6, A.7.8.

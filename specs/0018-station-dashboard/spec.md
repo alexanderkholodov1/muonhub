@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** implemented
-- **Responsible:** Adjutant (spec) → Cursor (implementation, Claude model) → Gemini (cross-provider review, D35) → Adjutant (verification + macro + PR)
+- **Responsible:** Agent (spec) → Cursor (implementation, Claude model) → Gemini (cross-provider review, D35) → Agent (verification + macro + PR)
 - **Depends on:** 0005 (`@munhub/physics`), 0007 (`DataProvider.getMinuteRecords`/`subscribeRealtime`), 0008 (`@munhub/ui`), 0009 (auth), 0011 (station/detector). Branches from a linear `main`.
 - **Phase:** F2/F3 entry · **Epic:** EPIC-5 · **Implements:** backlog 0018 (station dashboard) **and** `specs/0006-insights-v0` (corrected rate + statistical baseline). Honest particle labeling per D9 (backlog 0021).
 
@@ -80,5 +80,5 @@ env vars are absent because `getDataProvider()` throws at init.
 
 ## Documentation (D42)
 - `docs/technical/ARCHITECTURE.md` (dashboard consumes physics + provider; graceful config),
-  `specs/0006-insights-v0` status (implemented here), `docs/STATUS.md` (Adjutant),
+  `specs/0006-insights-v0` status (implemented here), `docs/STATUS.md` (Agent),
   `changelog.d/station-dashboard.added.md`.

@@ -1,6 +1,6 @@
 # State of the project — audit & reconstruction work packages
 
-> **Date:** 2026-06-12 · **Author:** Adjutant session (project audit)
+> **Date:** 2026-06-12 · **Author:** Agent session (project audit)
 > **Audience:** the maintainer and every future agent session. This document is self-contained:
 > nothing in it depends on any chat history. It records (1) what the audit found, (2) the
 > external research that informed the decisions, (3) the decision queue for the maintainer, and
@@ -211,7 +211,7 @@ win — is proposed here:
 Rules: translate faithfully; keep D-numbers, tables, file references intact; do NOT alter
 decisions or numbers (WP-04 owns numbers); remove conversational phrasing ("Pendiente para el
 humano", direct address) in favor of neutral register; one PR per ~5 files to keep review
-tractable. Router: Gemini or Sonnet; spot-review by Adjutant. Acceptance: no non-English prose
+tractable. Router: Gemini or Sonnet; spot-review by agent. Acceptance: no non-English prose
 left outside i18n translation files; `rg '[áéíóúñ¿¡]' --glob '!public/js/auth.js' --glob '!pnpm-lock.yaml'` returns nothing.
 
 **WP-02 — Re-issue the GitHub issue queue.** Close #3–#18 with a comment linking their
@@ -243,7 +243,7 @@ context, decision, consequences), drop the question-to-the-maintainer ending. Ro
 sessions + Routines, Cursor Cloud Agents, Copilot coding agent, GitHub-Actions agents — **no
 parallel agents on the maintainer's machine**; local CLIs only for single interactive sessions.
 Feedback loop is mandatory: every wave ends by updating `docs/STATUS.md` + the PR queue; the
-Adjutant subscribes to PR activity. Router: Adjutant (policy) — this paragraph is the spec.
+Agent subscribes to PR activity. Router: agent (policy) — this paragraph is the spec.
 
 **WP-08 — Import ECC reviewer personas.** Create `.claude/agents/` with `code-reviewer`,
 `security-reviewer`, `silent-failure-hunter` adapted from `everything-claude-code` (pin the
@@ -252,11 +252,11 @@ review flow (`planning/18 §6 Layer C`). Router: Sonnet.
 
 **WP-09 — Spec "Insights v0".** Write `specs/000X-insights-v0/spec.md` per §6: per-station
 baseline + corrected rate + error bands, computed client-side from `packages/physics`; no
-backend. Router: Opus/Adjutant writes spec → Sonnet implements after S03/S04/physics merge.
+backend. Router: Opus/agent writes spec → Sonnet implements after S03/S04/physics merge.
 
 **WP-10 — Extract The Fleet.** After Q2: create the `fleet` repo from `fleet/README.md`,
 port the generalizable assets listed there, then delete `fleet/` from MunHub and have
-MunHub *consume* the fleet kit as its first customer. Router: Adjutant session in the new repo.
+MunHub *consume* the fleet kit as its first customer. Router: agent session in the new repo.
 
 **Sequencing:** Q1 (merge #24/#25) → WP-03 → WP-02 → WP-01 (waves) ∥ WP-04 → WP-05/WP-06 ∥
 WP-07/WP-08 anytime ∥ WP-09 after physics package exists ∥ WP-10 after Q2.

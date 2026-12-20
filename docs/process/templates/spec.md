@@ -14,7 +14,7 @@
 
 - **Status:** draft
 - **Release:** `<vX.Y.Z-beta.N>` (the milestone toward it)
-- **Owner:** <Adjutant / lane — who writes it, who implements it, who reviews it>
+- **Owner:** <who writes it, who implements it, who reviews it>
 - **Depends on:** <specs, ADRs, merged milestones>
 
 ## Context

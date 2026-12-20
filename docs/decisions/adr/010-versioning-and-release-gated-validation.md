@@ -1,4 +1,4 @@
-# ADR-010 — CASPIAN versioning, local development and release-gated validation
+# ADR-010 — Versioning, local development and release-gated validation
 
 - **Status:** Accepted
 - **Date:** 2026-12-05 (the maintainer's decisions of that day)
@@ -18,11 +18,11 @@
   production always lives normally; development runs on localhost and is reviewed after each large
   step; published betas live on a temporary Firebase link; the seismic channel and muography become
   parallel projects advanced later; the research articles come only when he says the platform is
-  ready; **CASPIAN's versioning prevails** and MuonHub migrates to it.
+  ready; MuonHub adopts the versioning below.
 
 ## Decision
 
-### Versions (CASPIAN `system/versioning.md`)
+### Versions
 - **A release is a git tag `vX.Y.Z[-beta.N]` on `main`,** made when the maintainer merges. The v6
   line continues from the last tag (`v6.0.0-alpha.0.4.3`): `v6.0.0-beta.1`, `v6.0.0-beta.2`, … then
   **`v6.0.0`**, when v6 replaces v5 in production. The agent proposes each number from what the
@@ -31,7 +31,7 @@
   `v6.0.0-beta.1-21-g1a2b3c4`, computed when it is built (`scripts/build-version.mjs`): the web shows
   it in the footer and the agent reports it with its sessions. **No version is typed by hand** into
   code, `package.json` files, documents or commit subjects.
-- **Hotfixes** follow CASPIAN: a fix to a live beta `X.Y.Z-beta.N` is `X.Y.Z-beta.N.M`, from the live
+- **Hotfixes:** a fix to a live beta `X.Y.Z-beta.N` is `X.Y.Z-beta.N.M`, from the live
   tag, on its own branch.
 
 ### Branches

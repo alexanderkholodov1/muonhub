@@ -164,7 +164,7 @@ Primary series = `accent`. Gridlines = `border` at low opacity. Always offer err
 - **Design generators (optional, e.g. v0.dev):** prepend the prompt kit (§8.1) so output is on-brand
   from the first token; integrate results into `packages/ui` with these tokens. Never hand-pick raw
   hex — use semantic tokens.
-- **The Adjutant (design role):** art-directs, maintains this document, and reviews every UI change
+- **The agent (design role):** art-directs, maintains this document, and reviews every UI change
   against §0.
 - The concrete token implementation (Tailwind theme + CSS variables + shadcn config) lands in a
   dedicated UI spec under `packages/ui`; this document is its source of truth.

@@ -3,7 +3,7 @@
 - **Status:** draft (implementation started 2026-11-06 at the maintainer's instruction, before the
   M2 plan's formal approval — see [`../../docs/product/plans/M2-web-platform.md`](../../docs/product/plans/M2-web-platform.md))
 - **Milestone:** M2 — Web platform (`6.0.0-alpha.2.x`), steps 1 and 2
-- **Owner:** written by the MuonHub brigadista; implemented by Codex workers and the brigadista;
+- **Owner:** written by the MuonHub agent; implemented by Codex workers and the agent;
   reviewed by code, security and silent-failure reviewers
 - **Depends on:** specs 0083 (contracts v2), 0084 (rules v2); ADR-004 (terminology), ADR-005 (free
   tier, static hosting), ADR-009 (security baseline); `docs/design/DESIGN-LANGUAGE.md`

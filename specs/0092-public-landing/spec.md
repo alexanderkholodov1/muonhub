@@ -2,9 +2,9 @@
 
 - **Status:** in-progress (built 2026-11-13 at the maintainer's request: "por lo menos haz el landing
   page … quisiera que lo despliegues en una URL de pruebas de Firebase"; he delegated the design
-  session to the brigadista)
+  session to the agent)
 - **Milestone:** M2 — Web platform (`6.0.0-alpha.2.x`), step 6 (first part)
-- **Owner:** written and implemented by the MuonHub brigadista
+- **Owner:** written and implemented by the MuonHub agent
 - **Depends on:** spec 0088 (foundation, i18n, design tokens); spec 0091 (network map);
   [`PUBLIC-SITE-PLAN.md`](../../docs/product/PUBLIC-SITE-PLAN.md) §1;
   [`LANDING-CONCEPT.md`](../../docs/design/LANDING-CONCEPT.md); DESIGN-LANGUAGE §0 and §7;

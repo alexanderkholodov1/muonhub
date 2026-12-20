@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** ready for implementation
-- **Responsible:** Adjutant (spec) → Cursor (implementation, Claude model) → Gemini (cross-provider review, D35) → Adjutant (verification + macro + PR)
+- **Responsible:** Agent (spec) → Cursor (implementation, Claude model) → Gemini (cross-provider review, D35) → Agent (verification + macro + PR)
 - **Depends on:** 0003 (`Station`/`Detector`/`Calibration` schemas), 0007 (FirebaseProvider `upsertStation`/`upsertDetector`/`listDetectors`), 0008 (`@munhub/ui`), 0009 (auth — the owner is the signed-in user). Branches from a linear `main`.
 - **Phase:** F1 · **Epic:** EPIC-3 · **Backlog:** 0011 (station creation) + 0012 (detector management). Bundled: a user naturally creates a station **and** registers its first detector in one onboarding flow — the MVP step after auth.
 
@@ -82,4 +82,4 @@ the detector. Never use "detector" for the profile.
 
 ## Documentation (D42)
 - `docs/technical/DATA-MODEL.md` (station/detector creation, calibration defaults), spec status,
-  `docs/STATUS.md` (Adjutant), `changelog.d/station-detector.added.md`.
+  `docs/STATUS.md` (Agent), `changelog.d/station-detector.added.md`.

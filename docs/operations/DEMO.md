@@ -1,6 +1,6 @@
-# M2 demo on Beacon
+# M2 demo on the demo machine
 
-The v6 web app, running against the Firebase **emulators** on the agent node Beacon, with the
+The v6 web app, running against the Firebase **emulators** on the demo machine, with the
 detector that is running now at the LEOPARD lab. No Firebase project is touched: the emulators hold
 the demo's accounts and data, and the v5 project (`munhub-1`) is only **read**.
 
@@ -8,7 +8,7 @@ the demo's accounts and data, and the v5 project (`munhub-1`) is only **read**.
 
 - **URL:** <http://100.120.140.56:8085/> — reachable from the maintainer's devices on the Tailscale
   network (phone or laptop with Tailscale on). It is not on the public internet.
-- **Account:** `demo@muonhub.test`; its password is in `~/.cache/muonhub-demo/demo.json` on Beacon
+- **Account:** `demo@muonhub.test`; its password is in `~/.cache/muonhub-demo/demo.json` on the demo machine
   (`ownerPassword`, file mode 600). These accounts exist only inside the emulators. To read it:
   `ssh akbase 'jq -r .ownerPassword ~/.cache/muonhub-demo/demo.json'`.
 - **Pages:** `/signin` → `/app` (my stations) → the station → its stream (`/app/stream?id=…`).
@@ -36,7 +36,7 @@ the demo's accounts and data, and the v5 project (`munhub-1`) is only **read**.
 A recording of this presentation, taken from the demo as served (the real detector data, nothing
 staged; the script only opens pages and clicks), opens without any network:
 
-- **Folder on Beacon:** `~/.cache/muonhub-demo/presentation/2026-11-06T0907/` — recorded
+- **Folder on the demo machine:** `~/.cache/muonhub-demo/presentation/2026-11-06T0907/` — recorded
   2026-11-06 09:07 UTC from build 2.5 (last minute shown 09:06 UTC, no console errors):
   `index.html` (open it in Chrome, Edge or Firefox), a walk-through video `video/walkthrough.webm`
   (1366 px), and screenshots of each stop at 1366 px (`desktop-*.png`) and 390 px (`phone-*.png`).
@@ -51,7 +51,7 @@ staged; the script only opens pages and clicks), opens without any network:
 
 | Service (systemd user unit) | What it does |
 |---|---|
-| `muonhub-demo-emulators` | Auth, Firestore and Realtime Database emulators with the v2 security rules, on Beacon's Tailscale address; data restored from the last snapshot on start |
+| `muonhub-demo-emulators` | Auth, Firestore and Realtime Database emulators with the v2 security rules, on the demo machine's Tailscale address; data restored from the last snapshot on start |
 | `muonhub-demo-mirror` | Seeds the demo account, station, device and stream (once), then every minute copies the new minutes of the public v5 profile `leopard_test` into the stream (`apps/v5-mirror`; read-only on v5, write-once on v6) |
 | `muonhub-demo-web` | Serves the promoted build (`~/.cache/muonhub-demo/web/current`, a link to a kept build such as `2.1`) with clean URLs on port 8085 |
 | `muonhub-demo-export.timer` | Every 10 minutes, snapshots the emulators' data to `~/.cache/muonhub-demo/data` (atomic swap) |
@@ -80,7 +80,7 @@ bash ~/MuonHub/infra/demo/install.sh
 
 ## Limits
 
-- Memory: the emulators use about 0.7 GB of Beacon's 3.3 GB.
+- Memory: the emulators use about 0.7 GB of the demo machine's 3.3 GB.
 - The mirror copies minutes as v5 recorded them: counts are uncorrected (`liveSource: "nominal"`),
   and the dashboard says so.
 - Accounts created in the demo live only in the emulators; they are not MuonHub accounts.

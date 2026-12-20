@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** implemented
-- **Responsible:** Adjutant (spec) → Cursor (impl) → independent review (Gemini — re-probe first; Cursor review-only if down) → Adjutant (verify + macro + PR)
+- **Responsible:** Agent (spec) → Cursor (impl) → independent review (Gemini — re-probe first; Cursor review-only if down) → Agent (verify + macro + PR)
 - **Depends on:** 0075 (`SignalRecord`, `EventSummary`), 0007 (FirebaseProvider), 0076 (the agent produces them). Branches from `main`.
 - **Phase:** F2/F3 · **Epic:** EPIC-2/9 · **Source:** ADR-003 §6 (raw as compressed blobs; the real 1 GB fix).
 
@@ -67,5 +67,5 @@ Extend the `DataProvider` interface (+ in-memory mock + FirebaseProvider):
 
 ## Documentation (D42)
 - `docs/technical/DATA-MODEL.md` (blob layout + EventSummary node), `docs/technical/ARCHITECTURE.md`
-  (Cloud Storage in the provider), spec status, `docs/STATUS.md` (Adjutant),
+  (Cloud Storage in the provider), spec status, `docs/STATUS.md` (Agent),
   `changelog.d/blob-storage.added.md`.

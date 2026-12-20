@@ -33,7 +33,7 @@
 - Step 1 first (everything depends on it), then 2, 3 and 4 in parallel on disjoint feature folders,
   then 5; step 6 waits for the design session; 7 and 8 at the end.
 - Implementation goes to Codex workers through the fleet queue, each on its own git worktree and
-  branch with a self-contained brief; the brigadista writes the specs, reviews every result, and
+  branch with a self-contained brief; the agent writes the specs, reviews every result, and
   integrates into `feat/m2-web-platform`. Each step ends in a versioned commit (`6.0.0-alpha.2.<n>`).
 
 ## How it is validated
@@ -52,7 +52,7 @@
 |---|---|---|
 | Next.js static export forbids dynamic segments for unknown ids | certain | query-parameter routes (`/app/station?id=…`), decided in spec 0088 |
 | Next 16 / React 19 changes against the first attempt's code | medium | the first attempt is reference only; new code is written for the new versions |
-| Beacon has 3.3 GB of RAM for builds | medium | one build at a time; heavy end-to-end runs in CI |
+| The demo machine has 3.3 GB of RAM for builds | medium | one build at a time; heavy end-to-end runs in CI |
 | Realtime Database's 100 simultaneous connections | known | signed-in dashboards subscribe only while visible; the public page waits for the measurement |
 
 ## Out of scope
@@ -78,12 +78,12 @@ migration from v5 (M7).
 |---|---|---|
 | — | plan proposed (2026-11-06) | steps 1–4 started the same night at the maintainer's instruction |
 | — | 1 — foundation | `apps/web` (Next.js 16.4, React 19.3, Tailwind 4.3); `@muonhub/ui` on React 19 types; release-age policy kept (lucide-react pinned to an older release instead of an exception) |
-| — | 2 — accounts | built by a Codex worker (stopped by its quota) and finished and verified by the brigadista: data-provider 125 unit and 375 emulator tests, web 49 tests |
+| — | 2 — accounts | built by a Codex worker (stopped by its quota) and finished and verified by the agent: data-provider 125 unit and 375 emulator tests, web 49 tests |
 | — | 3 — stations | built by a Cursor worker; verified; a real-browser check against the emulator rules found that private profiles broke the members and transfer sections — fixed with a regression test |
 | — | 4 — dashboard | uPlot charts on the real minutes of the running v5 detector (read-only mirror); checked in headless Chromium at 1366 px and 390 px |
-| 6.0.0-alpha.2.1 | first increment | CI green (build, tests, lint, typecheck; emulator tests; gitleaks); demo live on Beacon |
+| 6.0.0-alpha.2.1 | first increment | CI green (build, tests, lint, typecheck; emulator tests; gitleaks); demo live on the demo machine |
 | 6.0.0-alpha.2.2 | 5 — network map | `/network` (MapLibre GL 6, OpenFreeMap); the browser check found MapLibre's module worker missing from the bundle and served with the wrong type — the build now copies it and the demo server serves `.mjs` as JavaScript; promoted to the demo as build 2.2 after CI and the 1366/390 check |
 | 6.0.0-alpha.2.2.1 | 4 — dashboard fix | independent physicist review (agy): seven findings verified against the foundation and applied (always-on uncorrected notice incl. temperature, minute-aligned coverage, Compton and altitude in the physics note, "mean count rate", time zones). The browser check caught a formatter that threw in browsers before it reached the demo; promoted as build 2.3 |
-| 6.0.0-alpha.2.3 | 7 — end-to-end suite | built by a Codex worker (its sandbox could not commit), verified by the brigadista (12/12 end-to-end, 75 unit tests) and merged; the suite found that the data provider was created during hydration, leaving the reset form's controls disabled — fixed; CI job `web · end-to-end` green; promoted to the demo as build 2.4 |
+| 6.0.0-alpha.2.3 | 7 — end-to-end suite | built by a Codex worker (its sandbox could not commit), verified by the agent (12/12 end-to-end, 75 unit tests) and merged; the suite found that the data provider was created during hydration, leaving the reset form's controls disabled — fixed; CI job `web · end-to-end` green; promoted to the demo as build 2.4 |
 | 6.0.0-alpha.2.4 | 7 — accessibility pass | axe (WCAG 2.2 A/AA + best practices) in the end-to-end suite on every page, both themes, desktop and phone; keyboard-only sign-in and controls with a visible focus ring; reduced motion; theme set before the first paint; contrast tokens fixed (light accent, muted text in both themes); charts with text alternatives; coverage rounds down. The pass found the new-device form denied to every non-admin (unconstrained device-type list) — fixed in the data provider with emulator and end-to-end regression tests |
-| 6.0.0-alpha.2.5 | 6 — public landing (first part) | At the maintainer's request (2026-11-13, "por lo menos haz el landing page"; the design session delegated to the brigadista): the landing shows the LEOPARD lab detector live — each real detection drawn as a track crossing a drawn detector moments later, the latest minute with ±√N, the last hour against the band chance alone fills — and what MuonHub is; the network page lists the detector with its live state. Live data read-only from the v5 public window until the v6 agent runs at the lab. Hosting config and a preview-channel deploy script (spec 0092) |
+| 6.0.0-alpha.2.5 | 6 — public landing (first part) | At the maintainer's request (2026-11-13, "por lo menos haz el landing page"; the design session delegated to the agent): the landing shows the LEOPARD lab detector live — each real detection drawn as a track crossing a drawn detector moments later, the latest minute with ±√N, the last hour against the band chance alone fills — and what MuonHub is; the network page lists the detector with its live state. Live data read-only from the v5 public window until the v6 agent runs at the lab. Hosting config and a preview-channel deploy script (spec 0092) |

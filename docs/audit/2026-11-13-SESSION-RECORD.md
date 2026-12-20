@@ -1,4 +1,4 @@
-# Session record — 2026-11-13 (MuonHub brigadista, Beacon)
+# Session record — 2026-11-13 (MuonHub agent)
 
 ## 1. The maintainer's words
 
@@ -12,7 +12,7 @@
 Read as: build the public landing myself, no delegation, following his recorded instructions
 (`PUBLIC-SITE-PLAN.md` §1, `LANDING-CONCEPT.md`, `DESIGN-LANGUAGE.md`), which the earlier start page
 (a title and two sign-in buttons) and the bare `/network` page did not follow; then deploy it to a
-Firebase test URL. The design session of M2 step 6 is delegated to the brigadista by this request.
+Firebase test URL. The design session of M2 step 6 is delegated to the agent by this request.
 
 ## 2. What was built (`6.0.0-alpha.2.5`, spec 0092)
 
@@ -63,7 +63,7 @@ Firebase test URL. The design session of M2 step 6 is delegated to the brigadist
   and 404 checked with curl.
 - Sign-in: the first `firebase login --no-localhost` link (CLI 15.20.0, opened ~15 minutes later)
   answered `invalid_request: Unable to verify client`; a fresh one from CLI 15.34.0, opened at once,
-  worked. The Firebase CLI on Beacon is now signed in with his account (it sees `muonhub` and
+  worked. The Firebase CLI on the demo machine is now signed in with his account (it sees `muonhub` and
   `munhub-1`); `firebase logout` removes it.
 - The first deploy was refused: Hosting does not publish a folder outside the directory of
   `firebase.json`, which the Hosting emulator had not checked. Fixed in `a600ab7` (a git-ignored copy

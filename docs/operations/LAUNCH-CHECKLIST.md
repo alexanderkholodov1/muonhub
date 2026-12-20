@@ -1,7 +1,7 @@
 # Launch checklist — `v6.0.0` (backlog B-M7-06)
 
 > Every line is checked before the maintainer is asked for the pull request to `main`. The pull request
-> runs every check (CASPIAN `system/versioning.md`); he never sees one fail.
+> runs every check (ADR-010); he never sees one fail.
 
 ## His decisions
 - [ ] The decisions of `docs/product/plans/v6.0.0.md` (D1–D11) answered and applied.

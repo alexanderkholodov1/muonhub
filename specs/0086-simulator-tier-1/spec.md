@@ -2,7 +2,7 @@
 
 - **Status:** approved (2026-10-07)
 - **Milestone:** M1 — Core + Agent (version range `6.0.0-alpha.1.x`)
-- **Owner:** Adjutant (spec) · implementation lane: `packages/simulator` · review: `physicist`
+- **Owner:** Agent (spec) · implementation lane: `packages/simulator` · review: `physicist`
   (science), `code-reviewer`
 - **Depends on:** ADR-004 (terminology), ADR-006 (data integrity), spec 0083 (contracts v2 — device
   type definitions), spec 0087 (agent — adopts the `LineSource` interface defined here),

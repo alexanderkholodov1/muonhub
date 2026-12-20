@@ -2,7 +2,7 @@
 
 - **Status:** in-progress (built; physicist review pending)
 - **Release:** `v6.0.0` (branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`)
-- **Owner:** Adjutant (writes, implements); physicist, security and code reviewers before the PR
+- **Owner:** Agent (writes, implements); physicist, security and code reviewers before the PR
 - **Depends on:** spec 0095 (comparison physics: alignment, correlation with n_eff, lagged
   correlation), ADR-005 (Firebase Spark: no Cloud Functions), ADR-009; ledger
   [`docs/product/plans/v6.0.0.md`](../../docs/product/plans/v6.0.0.md) B-M4-07, B-M4-08, B-M4-09

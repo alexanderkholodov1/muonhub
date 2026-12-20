@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** done
-- **Responsible:** Adjutant (spec) → Cursor (implementation, Claude model) → Gemini (cross-provider review, D35) → Adjutant (verification + macro + PR)
+- **Responsible:** Agent (spec) → Cursor (implementation, Claude model) → Gemini (cross-provider review, D35) → Agent (verification + macro + PR)
 - **Depends on:** 0007 (`DataProvider.listStations`/`getMinuteRecords`/`subscribeRealtime`), 0008 (`@munhub/ui` + landing shell), 0018 (dashboard chart components + physics). Branches from a linear `main`.
 - **Phase:** F3 · **Epic:** EPIC-6 · **Backlog:** 0024 (detector map) + 0025 (live demo). The outreach face of the platform.
 
@@ -67,4 +67,4 @@ still deferred to the design session — this is the calm, on-brand structured l
 
 ## Documentation (D42)
 - `docs/technical/ARCHITECTURE.md` (public landing + city-aggregated map + privacy boundary),
-  spec status, `docs/STATUS.md` (Adjutant), `changelog.d/public-landing-map.added.md`.
+  spec status, `docs/STATUS.md` (Agent), `changelog.d/public-landing-map.added.md`.

@@ -1,7 +1,7 @@
 name: Jobs
 
 # Manual jobs (spec 0105): silence alerts, usage readings, integrity checks. Started only by hand
-# (his decision, 2026-12-20); a dry run unless `apply` is ticked. The identity comes from Workload
+# (maintainer decision, 2026-12-20); a dry run unless `apply` is ticked. The identity comes from Workload
 # Identity Federation: no key is stored. The repository variables below are identifiers, not
 # secrets; until they exist the run stops and says which console steps are missing
 # (docs/operations/JOBS.md). Actions are pinned by commit, because this workflow holds cloud access.

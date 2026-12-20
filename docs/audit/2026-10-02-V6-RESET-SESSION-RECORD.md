@@ -6,7 +6,7 @@
 > is kept as written on 2026-10-02.
 
 > **What this is:** the durable record of the 2026-10-02 planning session between the maintainer
-> and the Adjutant (Claude Code). It captures the maintainer's decisions, the product requirements
+> and the agent (Claude Code). It captures the maintainer's decisions, the product requirements
 > stated in the session, the verified audit findings on the v6 code, the research results, and the
 > topics still open. **No implementation work started**; milestone H0 waits for the maintainer.
 >
@@ -68,7 +68,7 @@ derived series.
 
 1. **Public live demo is mandatory:** live data of stations marked **public** must be viewable by
    anonymous visitors on the landing page (it may be limited in some way). The design must still
-   respect the RTDB limit of 100 simultaneous connections. *(The Adjutant's earlier proposal "live
+   respect the RTDB limit of 100 simultaneous connections. *(The agent's earlier proposal "live
    only for signed-in users" contradicted this requirement and is withdrawn.)*
 2. **Location:** exact coordinates are stored. What is abstracted is the **public display**, at the
    owner's choice (exact / approximate / city / country / hidden), enforced by security rules — not

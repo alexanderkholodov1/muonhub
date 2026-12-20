@@ -2,7 +2,7 @@
 
 - **Status:** in-progress
 - **Release:** `v6.0.0` (branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`)
-- **Owner:** Adjutant (writes, implements); security and code reviewers before the PR
+- **Owner:** Agent (writes, implements); security and code reviewers before the PR
 - **Depends on:** spec 0099 (usage readings, admins), 0084 (rules), 0103 (history streams), ADR-005,
   ADR-006, ADR-009; ledger [`docs/product/plans/v6.0.0.md`](../../docs/product/plans/v6.0.0.md)
   B-M4-04. **His answer (2026-12-20):** manual start only (`workflow_dispatch`), no secret; the

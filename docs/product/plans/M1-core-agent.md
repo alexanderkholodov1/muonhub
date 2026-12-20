@@ -84,7 +84,7 @@ enforcement (M2).
 - **A. Test environment `muonhub-dev`** (a separate free project for experiments, measurements, and
   the virtual detector) so `muonhub` only ever receives real data. Recommended. It is a different
   purpose, not load splitting, so it complies with Google's terms. The maintainer creates it; its
-  configuration can be done by the Adjutant through the API, or by the maintainer.
+  configuration can be done by the agent through the API, or by the maintainer.
 - **B. v5 coexistence: a "v5 compatibility bridge" in the agent** — the agent serves
   `ws://localhost:8765` with the same messages as v5's Python bridge (`serial_data` lines,
   `bridge_info`, `ping`/`status`), so the open v5 page keeps recording to `munhub-1` while the agent

@@ -2,7 +2,7 @@
 
 - **Status:** approved (2026-10-07)
 - **Milestone:** M1 — Core + Agent (version range `6.0.0-alpha.1.x`)
-- **Owner:** Adjutant (spec and implementation in `infra/firebase/` and the emulator tests in
+- **Owner:** Agent (spec and implementation in `infra/firebase/` and the emulator tests in
   `packages/data-provider`); reviewer: **security-reviewer (mandatory)**, code-reviewer.
 - **Depends on:** spec 0083 (paths FR15–FR16, entity shapes), ADR-005, ADR-006, ADR-009 (rules 1–4,
   including the maintainer's correction of 2026-10-04); backlog B-M1-17, B-M1-18.

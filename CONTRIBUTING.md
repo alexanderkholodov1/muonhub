@@ -76,7 +76,7 @@ the number the maintainer chose ([Keep a Changelog](https://keepachangelog.com/)
 removed.
 
 ## Versioning
-CASPIAN versioning (ADR-010), on [Semantic Versioning](https://semver.org/):
+Versioning (ADR-010), on [Semantic Versioning](https://semver.org/):
 
 - **A release is a git tag on `main`,** made when the maintainer merges: `v6.0.0-beta.1`,
   `v6.0.0-beta.2`, … then **`v6.0.0`**, when v6 replaces v5 in production. A fix to a live beta

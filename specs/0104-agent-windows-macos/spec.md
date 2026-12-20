@@ -2,7 +2,7 @@
 
 - **Status:** in-progress
 - **Release:** `v6.0.0` (branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`)
-- **Owner:** Adjutant (writes, implements); security and code reviewers before the PR
+- **Owner:** Agent (writes, implements); security and code reviewers before the PR
 - **Depends on:** spec 0087 (agent), ledger [`docs/product/plans/v6.0.0.md`](../../docs/product/plans/v6.0.0.md)
   B-M4-03 and D3 ("agent builds for Windows and macOS: Node, same code"),
   [`docs/operations/AGENT.md`](../../docs/operations/AGENT.md)

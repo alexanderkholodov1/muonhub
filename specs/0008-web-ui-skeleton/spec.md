@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** ready for implementation
-- **Responsible:** Adjutant (spec) → Sonnet executor (implementation) → cross-provider review (D35)
+- **Responsible:** Agent (spec) → Sonnet executor (implementation) → cross-provider review (D35)
 - **Depends on:** 0003 (shared), 0001 (scaffold). Independent of 0007 (FirebaseProvider, PR #42) —
   disjoint file set, branches cleanly from `main`.
 - **Phase:** F1 → enables F2/F3 UI · **Epic:** EPIC-5/6 foundation · **Design:** binding —
@@ -85,4 +85,4 @@ in `docs/design/LANDING-CONCEPT.md` is explicitly deferred to a dedicated design
 - `docs/technical/ARCHITECTURE.md`: note the web shell + static-export decision and the
   `@munhub/ui` token foundation.
 - `docs/design/DESIGN-LANGUAGE.md`: mark the token implementation as landed (link to `packages/ui`).
-- `docs/STATUS.md` (Adjutant, at consolidation); `changelog.d/web-ui-skeleton.added.md`.
+- `docs/STATUS.md` (Agent, at consolidation); `changelog.d/web-ui-skeleton.added.md`.

@@ -2,7 +2,7 @@
 
 - **Status:** in-progress
 - **Release:** `v6.0.0` (branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`)
-- **Owner:** Adjutant (writes, implements); physicist, security and code reviewers before the PR
+- **Owner:** Agent (writes, implements); physicist, security and code reviewers before the PR
 - **Depends on:** spec 0083 (device types v2), 0087 (agent parser), ADR-004, ADR-006, ADR-009;
   ledger [`docs/product/plans/v6.0.0.md`](../../docs/product/plans/v6.0.0.md) B-M4-01, B-M4-02
 

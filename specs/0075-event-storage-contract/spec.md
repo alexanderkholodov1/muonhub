@@ -4,8 +4,8 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** implemented
-- **Responsible:** Adjutant (spec + ADR-003) → Cursor (impl) → cross-provider review (D35; Gemini or
-  supervisor fallback if Gemini quota is out) → Adjutant (verify + macro + PR)
+- **Responsible:** Agent (spec + ADR-003) → Cursor (impl) → cross-provider review (D35; Gemini or
+  supervisor fallback if Gemini quota is out) → Agent (verify + macro + PR)
 - **Depends on:** 0003 (shared schema patterns), 0005 (`@munhub/physics` histogram/MPV types).
   Branches from `main`. Pure contracts — no provider/agent/UI changes here.
 - **Phase:** F2/F3 · **Epic:** EPIC-2/9 (data + lifecycle) · **Source:** ADR-003.
@@ -76,4 +76,4 @@ This milestone lands the **shared zod contracts** they all build on — the sing
 
 ## Documentation (D42)
 - `docs/technical/DATA-MODEL.md` (link ADR-003; the event/tier model summary), `docs/technical/adr/003-*`
-  (this ADR), spec status, `docs/STATUS.md` (Adjutant), `changelog.d/event-storage-contract.added.md`.
+  (this ADR), spec status, `docs/STATUS.md` (Agent), `changelog.d/event-storage-contract.added.md`.

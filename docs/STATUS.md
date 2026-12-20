@@ -3,7 +3,7 @@
 _Last updated: 2026-12-20 · last release `v6.0.0-alpha.0.4.3` · next `v6.0.0-beta.1` · work branch
 `v6.0.0-alpha.0.4.3/toward-v6.0.0` (everything agreed for `v6.0.0`)_
 
-Versions, branches and releases follow CASPIAN (ADR-010); the plan is
+Versions, branches and releases follow ADR-010; the plan is
 [`product/ROADMAP.md`](product/ROADMAP.md). Production is v5 on `munhub-lab.web.app`, untouched.
 
 ## Releases
@@ -11,7 +11,7 @@ Versions, branches and releases follow CASPIAN (ADR-010); the plan is
 | Release | Scope | State |
 |---|---|---|
 | `v6.0.0-alpha.0.4.3` | Foundation (former M0) | ✅ released 2026-10-04 (PR [#57](https://github.com/alexanderkholodov1/MuonHub/pull/57)) |
-| **`v6.0.0-beta.1`** | Perfect what exists: the work of M1 and M2, the remaining public pages, polish, accounts, CASPIAN versioning | 🔄 in progress — plan [`product/plans/v6.0.0-beta.1.md`](product/plans/v6.0.0-beta.1.md) |
+| **`v6.0.0-beta.1`** | Perfect what exists: the work of M1 and M2, the remaining public pages, polish, accounts, versioning (ADR-010) | 🔄 in progress — plan [`product/plans/v6.0.0-beta.1.md`](product/plans/v6.0.0-beta.1.md) |
 | Next betas | The agent at the laboratory; science; open platform — each planned in the chat | ⏳ |
 | `v6.0.0` | v5 → v6 migration; v6 replaces v5 in production | ⏳ his decision |
 | **`v6.0.0` branch** | Everything ever agreed, seismic channel and muography included (his order of 2026-12-19); no production, no PR | 🔨 branch `v6.0.0-alpha.0.4.3/toward-v6.0.0` — ledger [`product/plans/v6.0.0.md`](product/plans/v6.0.0.md) |
@@ -20,7 +20,7 @@ Versions, branches and releases follow CASPIAN (ADR-010); the plan is
 
 | # | Step | State |
 |---|---|---|
-| 1 | CASPIAN versioning (ADR-010) | ✅ |
+| 1 | Versioning (ADR-010) | ✅ |
 | 2 | Roadmap rewritten; parallel projects | ✅ |
 | 3 | Branch up to date; useless tests and CI removed; every suite runs on Windows, macOS, Linux | ✅ CI green on GitHub |
 | 4 | Accounts in Firebase (`muonhub-dev`: email and password, Google) | ✅ |
@@ -39,7 +39,7 @@ suites. Details: [`product/plans/M1-core-agent.md`](product/plans/M1-core-agent.
 
 ## Resume here (2026-12-20)
 
-On branch `v6.0.0-alpha.0.4.3/toward-v6.0.0` (worktree `muonhub-v6`), his order: finish everything
+On branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`, his order: finish everything
 agreed for `v6.0.0`, no production, no pull request; priority E, G, A, F. Ledger and its execution
 log: [`product/plans/v6.0.0.md`](product/plans/v6.0.0.md). Session record:
 [`audit/2026-12-20-SESSION-RECORD.md`](audit/2026-12-20-SESSION-RECORD.md).
@@ -111,7 +111,7 @@ he approves the functionality.
    ≈ 730 hPa of central Quito; P₀ will be the station's own long-term mean (B-M1-08, B-M1-35).
 3. Whether a recipient must accept an ownership transfer.
 
-**Decided 2026-12-05:** CASPIAN versioning and release-gated validation (ADR-010); first release
+**Decided 2026-12-05:** versioning and release-gated validation (ADR-010); first release
 `v6.0.0-beta.1`; public profiles (member names) ship in it; OpenFreeMap for map tiles; betas on
 `muonhub-dev` (created by the maintainer that day); the seismic channel and muography parked as
 parallel projects; the articles wait for his word. **2026-12-06:** the site's contact address is his Google

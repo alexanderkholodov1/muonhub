@@ -3,7 +3,7 @@
 All notable changes to MuonHub are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html) as CASPIAN uses it (ADR-010): a release is
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html) as ADR-010 applies it: a release is
 a git tag on `main`; every other build is named by `git describe`.
 
 ## [Unreleased]
@@ -106,8 +106,8 @@ a git tag on `main`; every other build is named by `git describe`.
   (`infra/firebase/database.rules.json`) and Firebase-Emulator integration + rules tests
   (`pnpm test:emulator`); the default `pnpm test` needs no emulator. Unblocks insights-v0 (0006),
   the station dashboards, and the v5→v6 migration engine.
-- Fleet command charter (`planning/20-FLEET-COMMAND-AND-ADJUTANT.md`) defining the CEO → Adjutant →
-  supervisor → worker structure and the Adjutant's orchestration authority (D46).
+- Fleet command charter (`planning/20-AGENT-COMMAND-STRUCTURE.md`) defining the CEO → Agent →
+  supervisor → worker structure and the agent's orchestration authority (D46).
 - Fleet dispatch hardening: an executable wave-preflight gate (`infra/fleet/wave-preflight.ps1`)
   that blocks a fan-out unless lanes are disjoint, no work package touches an orchestrator-owned
   high-contention file, every routed executor is reachable, and the PR queue is dependency-clear.

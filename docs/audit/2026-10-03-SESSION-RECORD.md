@@ -55,12 +55,12 @@
 - **Physicist review gap [verified]:** the rules required a physicist review that no reviewer could
   run; a `physicist` reviewer was added (available as an agent type after the session restart, and
   used to verify the science fixes).
-- **Correction of an Adjutant statement:** the status-pill lesson is that, after a reboot, the v5
+- **Correction of an agent statement:** the status-pill lesson is that, after a reboot, the v5
   uploader's session was not restored and its writes were silently rejected — not that "the
   uploader did not come back".
 
 ## 5. Open — needs the maintainer
 
-See [`../STATUS.md`](../STATUS.md) (§ Open questions): wording proposed by the Adjutant in ADR-004,
+See [`../STATUS.md`](../STATUS.md) (§ Open questions): wording proposed by the agent in ADR-004,
 ADR-006, ADR-008, and ADR-009; the public live demo mechanism; the website contact address; the
 staging environment.

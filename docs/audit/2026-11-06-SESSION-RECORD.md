@@ -1,7 +1,7 @@
 # Session record — 2026-11-06
 
 > Continues [`2026-10-04-SESSION-RECORD.md`](2026-10-04-SESSION-RECORD.md). Session held on the agent
-> node Beacon by the agent dedicated to MuonHub, on the evening of 2026-11-05 in Ecuador
+> the demo machine by the agent dedicated to MuonHub, on the evening of 2026-11-05 in Ecuador
 > (2026-11-06 UTC). No code changed; documentation and planning only.
 
 ## 1. The maintainer's words
@@ -9,12 +9,12 @@
 | # | Words (verbatim) | Meaning |
 |---|---|---|
 | 1 | "quisiera que lo probemos integrar EN la v6, antes de sacar el release oficial" | Integrate the seismic channel and muography into v6, before the official `6.0.0` release, instead of 6.x. |
-| 2 | "De todo lo que me dijiste, has todo lo que mas puedes tu solo. Si necesitas las llaves de acceso, estan en la laptop, no se como movertelas a Beacon sin una interfaz grafica." | Do everything possible without him; access keys are on his laptop if needed. |
+| 2 | "De todo lo que me dijiste, has todo lo que mas puedes tu solo. Si necesitas las llaves de acceso, estan en la laptop, no se como movertelas a the demo machine sin una interfaz grafica." | Do everything possible without him; access keys are on his laptop if needed. |
 | 3 | "1. Me gusta." | Approves the placement: M5 Seismic channel, M6 Muography, M7 Migration + launch. |
 | 4 | "2. Existen, pero no sabremos esos datos a menos de tener acceso directo a la maquina del laboratorio - que crees, deberia conectarla a Tailscale con mi cuenta? Es posible que la conexion sea solo unidireccional, para que nadie obtenga acceso a mi computadora? Que pasa si uso otro correo, podre usar Tailscale PARA UNA RED y simultaneamente PARA LA OTRA?" | Both instruments exist; their details need access to the lab PC. Asks how to connect it to Tailscale safely (§6). |
 | 5 | "3. Si, perfecto, e idealmente los datos deben comprobarse y no tener un error demasiado grande." | Accepts a software-only M6 on simulated data if the muograph is not ready, provided the results are verified within a bounded error. |
 | 6 | "Configura Firebase tu mismo, crea el repo tu mismo." | The agent sets up Firebase (M1 step 8) and creates the test project `muonhub-dev` itself, instead of the maintainer following `FIREBASE-SETUP.md` by hand. |
-| 7 | "Continua, ya estas en tmux y puedes trabajar tranquilo. "El ensayo de 72 horas simuladas dura unos 40 minutos reales" - no creo que es algo urgente que debes hacer, no entiendo tus prioridades, hay muchisimas otras cosas pendientes que constuir, todavia ni tenemos sistemas robustos para verificar la simiilutd con simulaciones. Avanza la construcicon de MuonHub por favor, lo que mas puedes. Dejo un capitan que te puede ayudar en cualquier cosa y mantenerte activo y trabajando lo que mas alcances" | Stop the simulated rehearsal; build MuonHub as far as possible overnight, with the Beacon captain's help. |
+| 7 | "Continua, ya estas en tmux y puedes trabajar tranquilo. "El ensayo de 72 horas simuladas dura unos 40 minutos reales" - no creo que es algo urgente que debes hacer, no entiendo tus prioridades, hay muchisimas otras cosas pendientes que constuir, todavia ni tenemos sistemas robustos para verificar la simiilutd con simulaciones. Avanza la construcicon de MuonHub por favor, lo que mas puedes. Dejo un capitan que te puede ayudar en cualquier cosa y mantenerte activo y trabajando lo que mas alcances" | Stop the simulated rehearsal; build MuonHub as far as possible overnight, with the the demo machine captain's help. |
 | 8 | "EL DETECTOR YA ESTA CORRIENDO EN https://munhub-lab.web.app/, mira y lee todo lo que necesitas, no tienes que simular nada para eso!!!!!!!! NO ALUCINES!!!!!!!! Y PARA QUE NECESITAS SUS DATOS!?!?!" | Use the detector that is already running (read what munhub-lab publishes) instead of simulating it. |
 
 ## 2. Decisions
@@ -33,7 +33,7 @@
 - **M1** (`feat/m1-core-agent`): last commit `68d93bc` on 2026-10-12 (step 7, `6.0.0-alpha.1.7`);
   its CI run is green in all three jobs — build/test/lint/typecheck, emulator tests, gitleaks
   **[verified]**. Steps 8–12 have not started; no work happened between 2026-10-12 and this session.
-- **Local verification was not re-run on Beacon:** its system disk is 97 % full (≈ 1.4 GB free)
+- **Local verification was not re-run on the demo machine:** its system disk is 97 % full (≈ 1.4 GB free)
   **[verified by running]**, and a full install with the Firebase emulator could fill it and stop
   other work on the node. CI remains the referee for the branch head.
 - **Keys:** the maintainer's laptop (reachable over SSH through Tailscale, so files can be moved
@@ -69,7 +69,7 @@ sources it cites and all seven were applied:
   first); the step-11 validation
   tooling of spec 0087 ("Validation in practice": disruption scripts and the cloud-versus-local
   reconciliation check), which needs a machine with enough free disk for the install and the
-  emulator (the laptop's WSL has it; Beacon does not).
+  emulator (the laptop's WSL has it; the demo machine does not).
 
 ## 6. Remote access to the lab PC — proposal (2026-11-06)
 
@@ -84,13 +84,13 @@ personal account.
 - **One-way by default [verified, Tailscale docs kb/1084 "Sharing"]:** "Tailscale quarantines shared
   machines by default. A shared machine can receive incoming connections (from the other user's
   tailnet) but cannot start connections." The lab PC can never open a connection to his laptop,
-  Beacon or any other of his devices, with no access-policy editing.
+  the demo machine or any other of his devices, with no access-policy editing.
 - **No need for two networks at once:** a device has only one active tailnet at a time and "is not
   able to transmit packets on multiple tailnets simultaneously" [verified, kb/1225 "Fast user
   switching"]. With sharing, his devices stay in his own tailnet and see the lab PC as one of their
   machines; only the lab PC lives in the lab tailnet.
-- **All of his devices can reach it:** all of them (Beacon, the laptop and two others) are signed
-  in as his user and untagged [verified by running `tailscale status` on Beacon], and a share is
+- **All of his devices can reach it:** all of them (the demo machine, the laptop and two others) are signed
+  in as his user and untagged [verified by running `tailscale status` on the demo machine], and a share is
   visible to the recipient user's devices; tagged machines could not use it [verified, kb/1084].
 - **Others at the lab cannot join the lab tailnet unnoticed:** tailnets created since 2025-05-22
   require an administrator to approve each new user [verified, kb/1239 "User approval"].
@@ -143,10 +143,10 @@ maintainer asked on 2026-11-06 what it is for; the answer given:
 
 - **What was built** (branch `feat/m2-web-platform`): the M2 plan (Proposed) and specs 0088–0090;
   `apps/web` with accounts, stations, devices, streams and sharing, and the stream dashboard;
-  `apps/v5-mirror` and `infra/demo` — the demo on Beacon over Tailscale, fed every minute with the
+  `apps/v5-mirror` and `infra/demo` — the demo on the demo machine over Tailscale, fed every minute with the
   real minutes of the detector that is running (public v5 profile `leopard_test`, read-only).
 - **How:** Codex (accounts, until its quota ran out) and Cursor (stations) built bounded pieces on
-  their own worktrees from written briefs; the brigadista wrote the specs, the mirror, the demo and
+  their own worktrees from written briefs; the agent wrote the specs, the mirror, the demo and
   the dashboard, and verified and integrated every piece.
 - **Evidence:** CI green on `1235f2c` (build, tests, lint, typecheck; emulator tests; gitleaks);
   web 65 tests; a headless-Chromium visit at 1366 px and 390 px — sign-in, home, station, stream —
@@ -183,7 +183,7 @@ maintainer asked on 2026-11-06 what it is for; the answer given:
 
 ## 11. Morning (08:30–09:20Z): the captain's three items
 
-The captain of Beacon reopened the night at 08:30Z with the maintainer's words for it ("asegúrate
+The agent on the demo machine reopened the night at 08:30Z with the maintainer's words for it ("asegúrate
 de que haga todo lo que pueda") and three items that need no decision from him.
 
 - **Presentation fallback.** `apps/web/scripts/record-demo.mjs` walks the five-minute script of

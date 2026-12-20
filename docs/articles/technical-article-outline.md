@@ -1,7 +1,7 @@
 # Technical article — outline
 
 > Status: outline (started 2026-12-19 from his list of 2026-12-09, "empezar el esquema del paper técnico";
-> caspian-kb `projects/muonhub/work/001`). Written in English; the venue and authorship are his decision.
+> ) Written in English; the venue and authorship are his decision.
 > Every number below is a placeholder until it is measured on the released platform.
 
 **Working title:** MuonHub: an open, free-tier platform for networks of low-cost cosmic-ray detectors,

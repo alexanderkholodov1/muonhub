@@ -2,7 +2,7 @@
 
 - **Status:** implemented (spec 0089 — web stations, devices, streams, sharing; CA1–CA6 covered in `@muonhub/web` tests and build)
 - **Milestone:** M2 — Web platform (`6.0.0-alpha.2.x`), step 3
-- **Owner:** written by the MuonHub brigadista; implemented by a Codex worker; reviewed by code and
+- **Owner:** written by the MuonHub agent; implemented by a Codex worker; reviewed by code and
   security reviewers
 - **Depends on:** spec 0088 (foundation, accounts); specs 0083 (contracts v2), 0084 (rules v2);
   ADR-004 (terminology), ADR-009 (rights change only through authorized flows)

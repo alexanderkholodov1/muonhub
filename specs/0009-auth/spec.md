@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** implemented
-- **Responsible:** Adjutant (spec) → Cursor (implementation, Claude model) → Gemini (cross-provider review, D35) → Adjutant (final review + PR)
+- **Responsible:** Agent (spec) → Cursor (implementation, Claude model) → Gemini (cross-provider review, D35) → Agent (final review + PR)
 - **Depends on:** 0007 (FirebaseProvider — client SDK + `/users` access), 0008 (`@munhub/ui` primitives + web shell), 0003 (shared `User`/`Language` schemas). Stacks on PRs #42 + #43; rebase onto `main` once they merge.
 - **Phase:** F1 · **Epic:** EPIC-3 · **Backlog:** 0009. First step of the MVP "an authenticated user creates a station+detector".
 
@@ -79,4 +79,4 @@ Add to the interface in `packages/data-provider/src/provider.ts` (and the in-mem
 
 ## Documentation (D42)
 - `docs/technical/ARCHITECTURE.md` (auth behind the provider), `docs/technical/DATA-MODEL.md`
-  (`/users` write on register), spec status, `docs/STATUS.md` (Adjutant), `changelog.d/auth.added.md`.
+  (`/users` write on register), spec status, `docs/STATUS.md` (Agent), `changelog.d/auth.added.md`.

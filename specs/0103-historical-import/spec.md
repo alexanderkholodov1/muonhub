@@ -2,7 +2,7 @@
 
 - **Status:** in-progress
 - **Release:** `v6.0.0` (branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`)
-- **Owner:** Adjutant (writes, implements); security, physicist and code reviewers before the PR
+- **Owner:** Agent (writes, implements); security, physicist and code reviewers before the PR
 - **Depends on:** spec 0084 (rules v2: `since`, write-once minutes), 0087 (agent pipeline), 0100
   (bundles), ADR-006, ADR-009; ledger [`docs/product/plans/v6.0.0.md`](../../docs/product/plans/v6.0.0.md)
   B-M4-13, D4; v5 behaviour: `public/js/session-manager.js` and `public/tools/serial_bridge.py` on

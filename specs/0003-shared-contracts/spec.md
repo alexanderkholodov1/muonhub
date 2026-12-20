@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** in-progress
-- **Responsible:** Adjutant (Opus) — decisive contract spec
+- **Responsible:** Agent (Opus) — decisive contract spec
 - **Depends on:** 0001 (scaffold); D4, D7, D9, D21, D23 (master plan); `planning/02-DATA-MODEL.md`
 - **Phase:** F1 · **Epic:** EPIC-1 · **Backlog:** S03
 

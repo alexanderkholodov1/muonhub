@@ -6,11 +6,11 @@
 >
 > Console labels change over time. Menu names below follow the Firebase documentation as of October
 > 2026 (for example **Security > Authentication**, **Databases & Storage > Firestore**). If a label
-> differs, look for the closest match and note it for the Adjutant. Steps marked **(verify)** are the
+> differs, look for the closest match and note it for the agent. Steps marked **(verify)** are the
 > ones most likely to look different.
 >
 > **Golden rule:** nothing here costs money. If any screen asks you to add a billing account,
-> upgrade to Blaze, or accept a paid feature — **stop** and tell the Adjutant.
+> upgrade to Blaze, or accept a paid feature — **stop** and tell the agent.
 
 The current state of the project is in [`ENVIRONMENTS.md`](ENVIRONMENTS.md).
 
@@ -81,7 +81,7 @@ gives it its configuration.
    later.
 4. **Register app**. Firebase shows a configuration object (`apiKey`, `authDomain`, `projectId`,
    `storageBucket`, `messagingSenderId`, `appId`, and `measurementId` if Analytics is on).
-5. You do not need to copy anything now: the Adjutant reads it from the console API (read-only, with
+5. You do not need to copy anything now: the agent reads it from the console API (read-only, with
    your authorisation) or from **Project settings > General > Your apps**.
 
 **Good to know:** these values are **public by design**. They are shipped to every browser and
@@ -154,7 +154,7 @@ the site is closed.
 
 **How to verify:** a key pair is listed under Web Push certificates.
 
-**Do not:** delete or regenerate the key pair later without telling the Adjutant — it would break
+**Do not:** delete or regenerate the key pair later without telling the agent — it would break
 every existing notification subscription.
 
 ---
@@ -192,9 +192,9 @@ to the web configuration.
       `MuonHub web`; token TTL raised; **nothing enforced**.
 - [ ] Cloud Messaging: Web Push key pair generated.
 - [ ] Remote Config: visited, nothing published.
-- [ ] Analytics: postponed (or enabled, if you decided otherwise — tell the Adjutant).
+- [ ] Analytics: postponed (or enabled, if you decided otherwise — tell the agent).
 - [ ] No screen asked for billing (if one did, you stopped there).
 
-**When done:** tell the Adjutant in the chat. With your authorisation, the Adjutant verifies every
+**When done:** tell the agent in the chat. With your authorisation, the agent verifies every
 item read-only through the Firebase APIs and records the result in
 [`ENVIRONMENTS.md`](ENVIRONMENTS.md).

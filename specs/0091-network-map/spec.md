@@ -3,7 +3,7 @@
 - **Status:** in-progress (built 2026-11-06 at the maintainer's instruction, before the M2 plan's
   formal approval)
 - **Milestone:** M2 — Web platform (`6.0.0-alpha.2.x`), step 5
-- **Owner:** written and implemented by the MuonHub brigadista; reviewed by security (privacy) and
+- **Owner:** written and implemented by the MuonHub agent; reviewed by security (privacy) and
   design-language reviewers
 - **Depends on:** spec 0084 (public projections `publicStations/{id}`, readable by anyone, pages of
   at most 100); spec 0088 (foundation); ADR-009 (public data only through projections)

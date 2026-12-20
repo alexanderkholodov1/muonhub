@@ -2,7 +2,7 @@
 
 - **Status:** approved (2026-10-07)
 - **Milestone:** M1 — Core + Agent (version range `6.0.0-alpha.1.x`)
-- **Owner:** Adjutant (spec and implementation of `apps/agent`); reviewers: code-reviewer,
+- **Owner:** Agent (spec and implementation of `apps/agent`); reviewers: code-reviewer,
   silent-failure-hunter (serial, sync, listeners), security-reviewer (sign-in, session storage,
   local panel, bridge), physicist (aggregation semantics).
 - **Depends on:** spec 0083 (contracts, storage paths, raw-line contract), spec 0085 (dead fraction

@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** implemented
-- **Responsible:** Adjutant (spec) → Cursor (impl) → Gemini (D35) → Adjutant (verify + macro + PR)
+- **Responsible:** Agent (spec) → Cursor (impl) → Gemini (D35) → Agent (verify + macro + PR)
 - **Depends on:** 0003 (schemas), 0007 (FirebaseProvider serializer + realtime cap). Branches from `main`.
 - **Phase:** F3 · **Epic:** Storage federation (M1) · **Source:** storage strategy 2026-06-14. Non-migration; the canonical **slim record format** here is what the future v5→v6 migration also writes.
 
@@ -54,4 +54,4 @@ the slim format the migration will use.
 
 ## Documentation (D42)
 - `docs/technical/DATA-MODEL.md` (slim stored format + "derived recomputed, ts is the key" + realtime
-  retention), spec status, `docs/STATUS.md` (Adjutant), `changelog.d/record-slimming.added.md`.
+  retention), spec status, `docs/STATUS.md` (Agent), `changelog.d/record-slimming.added.md`.

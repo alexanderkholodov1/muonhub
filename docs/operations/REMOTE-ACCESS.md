@@ -57,7 +57,7 @@ Tailscale SSH works on Linux and macOS machines. Windows cannot act as a Tailsca
 - Only your own devices should be in the tailnet. Do not share the detector PC with other accounts.
 - Protect the account you sign in with (two-factor authentication on that identity provider).
 - Remove devices you no longer use from the **Machines** page.
-- Keep the default SSH policy (owner only, check mode) unless the Adjutant proposes a change in the
+- Keep the default SSH policy (owner only, check mode) unless the agent proposes a change in the
   chat.
 - University IT rules for remote-access software are unknown — check them if in doubt.
 

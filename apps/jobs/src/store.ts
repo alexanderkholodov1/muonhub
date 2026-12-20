@@ -62,13 +62,17 @@ export function adminStore(app: App): JobsStore {
     async notify(uid, input) {
       const n = v2.NotificationSchema.parse(input);
       v2.UidSchema.parse(uid);
+      // One batch: the ledger entry and the notification are written together or not at all; an
+      // existing ledger entry fails the whole batch with ALREADY_EXISTS.
+      const batch = fs.batch();
+      batch.create(fs.doc(`jobLedger/${uid}-${n.id}`), { uid, id: n.id, sentAt: n.createdAt });
+      batch.set(fs.doc(`users/${uid}/notifications/${n.id}`), n);
       try {
-        await fs.doc(`jobLedger/${uid}-${n.id}`).create({ uid, id: n.id, sentAt: n.createdAt });
+        await batch.commit();
       } catch (error) {
         if (alreadyExists(error)) return false;
         throw error;
       }
-      await fs.doc(`users/${uid}/notifications/${n.id}`).set(n);
       return true;
     },
     async dayMinutes(streamId, from, to) {

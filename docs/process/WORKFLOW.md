@@ -43,7 +43,7 @@ whenever the laboratory is reachable; what they find is fixed in a later release
 
 ### Branches, commits, versions
 
-- Branch names follow CASPIAN (ADR-010): the milestone branch
+- Branch names follow ADR-010: the milestone branch
   `<last release>/toward-<next release>` (e.g. `v6.0.0-alpha.0.4.3/toward-v6.0.0-beta.1`); a separate
   unit `<origin release>/<NNN>-<verb>-<page>[-<part>]`. A branch that no longer serves is merged, if
   its work is kept, and deleted.
@@ -116,7 +116,7 @@ whenever the laboratory is reachable; what they find is fixed in a later release
 
 ## 6. Principles
 
-Rescued from the earlier fleet doctrine and still in force:
+Rescued from the earlier process documents and still in force:
 
 - **The pull request is the deliverable**; a chat message is not.
 - **CI is the referee**; no "works on my machine".

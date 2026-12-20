@@ -39,7 +39,7 @@ Cleanup, the MuonHub name, documentation structure, decisions ADR-004…009, roa
   network map, the landing page with the live laboratory detector (built as M2, plan
   [`plans/M2-web-platform.md`](plans/M2-web-platform.md)).
 - The remaining public pages (science, about, join, data), polish of everything above on phone and
-  computer, accounts enabled in Firebase, CASPIAN versioning, tests that guard real behaviour only.
+  computer, accounts enabled in Firebase, versioning (ADR-010), tests that guard real behaviour only.
 
 Step plan: [`plans/v6.0.0-beta.1.md`](plans/v6.0.0-beta.1.md).
 

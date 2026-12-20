@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** implemented by `specs/0018-station-dashboard`
-- **Responsible:** Adjutant (spec) → Sonnet (implementation, after 0005 and FirebaseProvider merge)
+- **Responsible:** Agent (spec) → Sonnet (implementation, after 0005 and FirebaseProvider merge)
 - **Depends on:** 0003 (shared contracts), 0004 (DataProvider interface), 0005 (physics package),
   0007 (FirebaseProvider — the data is now reachable through a concrete provider)
 - **Phase:** F3 · **Epic:** EPIC-5 (Insights/ML) · **Source:** audit WP-09

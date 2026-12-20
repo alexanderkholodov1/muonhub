@@ -4,7 +4,7 @@
 > replaces this work — see [`specs/README.md`](../README.md) and [`docs/product/ROADMAP.md`](../../docs/product/ROADMAP.md).
 
 - **Status:** implemented (this PR)
-- **Responsible:** Adjutant (spec + implementation) — physics lane
+- **Responsible:** Agent (spec + implementation) — physics lane
 - **Depends on:** 0003 (shared contracts: `MinuteRecord`, `HardwareVersion`, `DEAD_TIME_TAU_S`);
   `docs/research/THEORETICAL-FOUNDATION.md` §4, §6, §8A, §10 (binding scientific basis)
 - **Phase:** F1 · **Epic:** EPIC-1 · **Backlog:** S04 (pre-renumbering)

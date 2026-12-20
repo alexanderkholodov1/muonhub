@@ -1,4 +1,4 @@
-# Shared settings of the M2 demo on Beacon (see docs/operations/DEMO.md).
+# Shared settings of the M2 demo on the demo machine (see docs/operations/DEMO.md).
 export DEMO_HOST="${DEMO_HOST:-100.120.140.56}"
 export EMULATOR_HOST="$DEMO_HOST"
 export DEMO_PROJECT="demo-muonhub"

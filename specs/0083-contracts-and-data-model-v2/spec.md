@@ -2,7 +2,7 @@
 
 - **Status:** done (2026-10-07, `6.0.0-alpha.1.3`)
 - **Milestone:** M1 — Core + Agent (version range `6.0.0-alpha.1.x`)
-- **Owner:** Adjutant (spec and implementation of `packages/shared`); data-layer implementation in
+- **Owner:** Agent (spec and implementation of `packages/shared`); data-layer implementation in
   spec 0084/step 6; reviewers: physicist (data semantics), security-reviewer (personal data, rules
   surface), code-reviewer.
 - **Depends on:** ADR-004 (terminology), ADR-005 (Firebase-only, free-tier budget), ADR-006 (data

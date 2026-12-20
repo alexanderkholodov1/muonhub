@@ -38,8 +38,8 @@ Everything runs on Linux, macOS and Windows; the emulators start and always stop
 CI on a push to a `v*/**` branch runs only the quick checks (build, gitleaks); the pull request to
 `main` runs `typecheck · lint · build · test`, the emulator tests, the web
 end-to-end tests and gitleaks. Run the checks of what you changed locally before each push, and
-every step before asking for the pull request. `main` is protected and only the maintainer merges. Versions and branches follow CASPIAN
-(ADR-010): no version is ever typed by hand.
+every step before asking for the pull request. `main` is protected and only the maintainer merges. Versions and branches follow
+ADR-010: no version is ever typed by hand.
 
 ## Monorepo map
 

@@ -1,6 +1,6 @@
 # Data-analysis article — outline
 
-> Status: outline (started 2026-12-19 from his list of 2026-12-09; caspian-kb `projects/muonhub/work/001`).
+> Status: outline (started 2026-12-19 from his list of 2026-12-09).
 > The analyses are pre-registered here, before the data they use are inspected, so that the article reports
 > what was planned and labels everything else as exploratory.
 
