@@ -4,6 +4,7 @@
  * one read-only route and nothing else; access is decided by the file permissions of the socket and
  * of `/run/muonhub` (0750, group muonhub).
  */
+import { hasPosixModes } from "../platform/paths.js";
 import { chmodSync, existsSync, statSync, unlinkSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { Reporter } from "../reporter.js";
@@ -19,7 +20,10 @@ export class ControlServer {
   start(): Promise<void> {
     return new Promise((resolve) => {
       try {
-        if (existsSync(this.o.path) && statSync(this.o.path).isSocket()) unlinkSync(this.o.path);
+        // A stale socket file (POSIX); a Windows pipe disappears with its process.
+        if (hasPosixModes() && existsSync(this.o.path) && statSync(this.o.path).isSocket()) {
+          unlinkSync(this.o.path);
+        }
       } catch (error) {
         this.fail(error);
       }
@@ -38,7 +42,7 @@ export class ControlServer {
       });
       server.listen(this.o.path, () => {
         try {
-          chmodSync(this.o.path, 0o660);
+          if (hasPosixModes()) chmodSync(this.o.path, 0o660);
         } catch (error) {
           this.fail(error);
         }

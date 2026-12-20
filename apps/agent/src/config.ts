@@ -5,6 +5,7 @@
  * Two layers: the administrator's file (`/etc/muonhub/agent.json`, read-only for the service) and
  * the stream binding written by the setup wizard into the state directory (`binding.json`).
  */
+import { defaultLayout } from "./platform/paths.js";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { v2 } from "@muonhub/shared";
@@ -56,8 +57,8 @@ export const DEFAULT_BRIDGE_ORIGINS: readonly string[] = [
 ];
 
 export const AgentConfigSchema = z.strictObject({
-  stateDir: z.string().min(1).default("/var/lib/muonhub"),
-  runtimeDir: z.string().min(1).default("/run/muonhub"),
+  stateDir: z.string().min(1).default(defaultLayout().stateDir),
+  runtimeDir: z.string().min(1).default(defaultLayout().runtimeDir),
   logLevel: z.enum(["debug", "info", "warn", "error"]).default("info"),
   /** Built-in device type id (`cosmicwatch-v2`, `cosmicwatch-v3x`, `munra`). */
   deviceType: z.string().min(1).default("munra"),
@@ -142,4 +143,5 @@ export const BindingSchema = z.strictObject({
 });
 export type Binding = z.infer<typeof BindingSchema>;
 
-export const DEFAULT_CONFIG_PATH = "/etc/muonhub/agent.json";
+/** `/etc/muonhub/agent.json` on Linux; per platform elsewhere (spec 0104 FR1). */
+export const DEFAULT_CONFIG_PATH = defaultLayout().configPath;

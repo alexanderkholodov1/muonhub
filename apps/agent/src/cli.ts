@@ -8,10 +8,10 @@
  *   outbox list|retry|export   inspect parked items
  *   sampled               run a sampled device (seismic sensor, spec 0097): local samples, features
  *   import <file>         import a historical detector file into a history stream (spec 0103)
+ *   ports                 list serial ports with their USB serial numbers (for `usb-serial:`)
  *   version
  */
 import { createWriteStream } from "node:fs";
-import { join } from "node:path";
 import { loadConfig, DEFAULT_CONFIG_PATH } from "./config.js";
 import { runCapture } from "./capture/capture.js";
 import { fetchControlStatus } from "./panel/control-client.js";
@@ -22,6 +22,7 @@ import { buildDaemon, AGENT_VERSION, loadBinding, stateFile } from "./runtime.js
 import { BundleError, exportBundle, importBundle } from "./bundle/bundle.js";
 import { openLocalStore } from "./store/sqlite.js";
 import { runSampledCommand } from "./sampled/cli.js";
+import { socketAddress } from "./platform/paths.js";
 import { IMPORT_USAGE, parseImportArgs, runImport } from "./import/cli.js";
 import { ImportError } from "./import/formats.js";
 
@@ -120,7 +121,10 @@ async function main(argv: string[]): Promise<number> {
     case "status": {
       // Over the Unix control socket: no TCP, no token.
       const config = await loadConfig(configPath(args));
-      out(await fetchControlStatus(join(config.runtimeDir, "control.sock")));
+      const control = socketAddress(config.runtimeDir, "control");
+      out(
+        control === null ? "no control socket on this platform" : await fetchControlStatus(control),
+      );
       return 0;
     }
     case "outbox": {
@@ -199,6 +203,18 @@ async function main(argv: string[]): Promise<number> {
         store.close();
       }
     }
+    case "ports": {
+      // Spec 0104 FR4: the serial number to configure as `usb-serial:<number>`.
+      const { SerialPort } = await import("serialport");
+      const ports = await SerialPort.list();
+      if (ports.length === 0) out("no serial ports found");
+      for (const p of ports) {
+        out(
+          `${p.path}\tserial number: ${p.serialNumber ?? "-"}\t${p.manufacturer ?? ""}`.trimEnd(),
+        );
+      }
+      return 0;
+    }
     case "import": {
       let parsed;
       try {
@@ -212,7 +228,7 @@ async function main(argv: string[]): Promise<number> {
     }
     default:
       out(
-        "usage: muonhub-agent <run|capture|panel-url|status|outbox|bundle|import|version> [--config path]",
+        "usage: muonhub-agent <run|capture|panel-url|status|outbox|bundle|import|ports|version> [--config path]",
       );
       return cmd === undefined || cmd === "help" ? 0 : 2;
   }

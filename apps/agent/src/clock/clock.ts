@@ -5,6 +5,7 @@
  * `timeProvenance.source: "none"` — never silently labelled `ntp`.
  */
 import { execFile } from "node:child_process";
+import { parseW32tmStatus } from "../platform/clock.js";
 import type { v2 } from "@muonhub/shared";
 
 export interface ClockReading {
@@ -51,7 +52,20 @@ export function parseChronyTracking(
   };
 }
 
-export function createSystemClockProbe(): ClockProbe {
+export function createSystemClockProbe(platform: string = process.platform): ClockProbe {
+  if (platform === "win32") {
+    return {
+      async read() {
+        const out = await run("w32tm", ["/query", "/status"]);
+        const parsed = out === null ? null : parseW32tmStatus(out);
+        return { known: parsed !== null, synchronized: parsed?.synchronized ?? false, offsetMs: 0 };
+      },
+    };
+  }
+  if (platform === "darwin") {
+    // No read-only probe of macOS's time service: minutes say `none` unless an RTC is declared.
+    return { read: () => Promise.resolve({ known: false, synchronized: false, offsetMs: 0 }) };
+  }
   return {
     async read() {
       const td = await run("timedatectl", ["show", "-p", "NTPSynchronized", "--value"]);
@@ -142,9 +156,7 @@ export class ClockGate {
     return {
       source,
       offsetMs: synced ? r.offsetMs : 0,
-      ...(synced && r.driftPpm !== undefined
-        ? { driftPpm: this.reading.driftPpm }
-        : {}),
+      ...(synced && r.driftPpm !== undefined ? { driftPpm: this.reading.driftPpm } : {}),
       measuredAt: this.measuredAt,
     };
   }

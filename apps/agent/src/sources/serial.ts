@@ -1,12 +1,28 @@
 /**
- * `SerialLineSource` (spec 0087 FR2, FR4). Opens a port by its stable `/dev/serial/by-id/...` path
- * with `serialport`; unplugging ends the iteration (the supervisor reports the loss and retries).
+ * `SerialLineSource` (spec 0087 FR2, FR4). Opens a port by its stable `/dev/serial/by-id/...` path,
+ * or (spec 0104 FR4, Windows and macOS) by `usb-serial:<USB serial number>`, with `serialport`; unplugging ends the iteration (the supervisor reports the loss and retries).
  * Backpressure: the port is paused while the consumer is behind, so nothing is dropped.
  */
 import { SerialPort } from "serialport";
 import type { AgentChunk, AgentLineSource, SourceFactory } from "./types.js";
 
 const HIGH_WATER = 2000;
+export const USB_SERIAL_PREFIX = "usb-serial:";
+
+/** The port to open: a path as given, or the port whose USB serial number matches. */
+export async function resolvePortPath(
+  path: string,
+  list: () => Promise<readonly { path: string; serialNumber?: string | undefined }[]> = () =>
+    SerialPort.list(),
+): Promise<string> {
+  if (!path.startsWith(USB_SERIAL_PREFIX)) return path;
+  const wanted = path.slice(USB_SERIAL_PREFIX.length);
+  const ports = await list();
+  const found = ports.filter((p) => p.serialNumber === wanted);
+  if (found.length === 0) throw new Error(`no USB serial device with serial number ${wanted}`);
+  // Prefer the call-out device on macOS (`cu.*` never waits for a carrier, `tty.*` may).
+  return (found.find((p) => p.path.startsWith("/dev/cu.")) ?? found[0]!).path;
+}
 const LOW_WATER = 200;
 
 export interface SerialSourceOptions {
@@ -19,7 +35,7 @@ export function createSerialFactory(options: SerialSourceOptions): SourceFactory
     description: options.path,
     baud: options.baud,
     reconnect: true,
-    open: () => openSerial(options),
+    open: async () => openSerial({ ...options, path: await resolvePortPath(options.path) }),
   };
 }
 

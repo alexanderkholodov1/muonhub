@@ -50,6 +50,32 @@ start; unknown keys are rejected). The device type is one of the built-in ones (
 `cosmicwatch-v3x`, `cosmicwatch-v2`). Baud rate comes from the device type (9600) unless `source.baud`
 is set.
 
+## Install on Windows or macOS (spec 0104)
+
+The same bundle (`agent-bundle.tar.gz`, built as above on any machine) runs on Windows x64 and on
+macOS (Apple silicon or Intel). Find the detector's USB serial number with `muonhub-agent ports`
+(or, before installing, from the device manager / System Information) and configure the device as
+`usb-serial:<number>`: the agent then finds it whatever `COM` number or `/dev/cu.*` name it gets.
+
+| | Windows x64 | macOS |
+|---|---|---|
+| Installer | `deploy\windows\install.ps1` (administrator PowerShell) | `sudo deploy/macos/install.sh` |
+| Run once, unsigned | `powershell -ExecutionPolicy Bypass -File .\install.ps1 -Bundle .\agent-bundle.tar.gz -Serial usb-serial:<n>` | `sudo ./install.sh --bundle agent-bundle.tar.gz --serial usb-serial:<n>` |
+| Try first | `-DryRun` (changes nothing) | `--dry-run` |
+| Configuration | `%ProgramData%\MuonHub\agent.json` | `/Library/Application Support/MuonHub/agent.json` |
+| State (tokens, SQLite, raw files) | `%ProgramData%\MuonHub\state` (SYSTEM, Administrators; LOCAL SERVICE modifies) | `…/MuonHub/state` (0700, `_muonhub`) |
+| Service | scheduled task "MuonHub agent", at startup, as LOCAL SERVICE, restarted every minute | launchd daemon `muonhub.agent`, as `_muonhub`, `KeepAlive` |
+| Status | `muonhub-agent status` in an administrator terminal (control named pipe) | `sudo muonhub-agent status` |
+| Logs | Task Scheduler history; `state\raw\*.log` | `/Library/Logs/MuonHub/agent.log` |
+| Clock | `w32tm` (synchronized or not; no offset claimed) | not readable: minutes say `none` unless `clock.rtc` is set |
+
+The Node.js runtime is checked against nodejs.org's `SHASUMS256.txt` (and its GPG signature on
+macOS when `gpg` is installed). The scripts are not signed (no paid certificates): Windows may show
+SmartScreen; `-ExecutionPolicy Bypass` applies to that one run only. Differences from Linux: on
+Windows there is no live raw socket (a named pipe would be readable by every local user); the raw
+files are written as usual. The macOS installer has not yet run on a Mac: its first laboratory
+installation is its check.
+
 ## First-time setup (sign in, station, device, stream)
 
 ```bash

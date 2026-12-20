@@ -3,6 +3,7 @@
  * isolated from acquisition: each one logs and counts its own failures and retries; none of them can
  * stop recording.
  */
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Agent } from "./agent.js";
 import { V5Bridge } from "./bridge-v5/bridge.js";
@@ -11,6 +12,7 @@ import { RawMirror } from "./mirror/mirror.js";
 import { ControlServer } from "./panel/control.js";
 import { PanelServer } from "./panel/server.js";
 import type { SetupApi } from "./panel/setup.js";
+import { createsRuntimeDir, socketAddress } from "./platform/paths.js";
 
 export interface DaemonOptions {
   agent: Agent;
@@ -40,7 +42,7 @@ export class Daemon {
       ? new RawMirror({
           logDir: o.mirrorLogDir === undefined ? join(config.stateDir, "raw") : o.mirrorLogDir,
           socketPath:
-            o.mirrorSocket === undefined ? join(config.runtimeDir, "raw.sock") : o.mirrorSocket,
+            o.mirrorSocket === undefined ? socketAddress(config.runtimeDir, "raw") : o.mirrorSocket,
           reporter: agent.reporter,
         })
       : null;
@@ -79,7 +81,11 @@ export class Daemon {
         })
       : null;
     const controlPath =
-      o.controlSocket === undefined ? join(config.runtimeDir, "control.sock") : o.controlSocket;
+      o.controlSocket === undefined ? socketAddress(config.runtimeDir, "control") : o.controlSocket;
+    // systemd creates it on Linux; on macOS the agent does (Windows pipes need no directory).
+    if (createsRuntimeDir() && o.controlSocket === undefined) {
+      mkdirSync(config.runtimeDir, { recursive: true, mode: 0o750 });
+    }
     this.control =
       controlPath === null
         ? null

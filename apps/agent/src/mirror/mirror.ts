@@ -5,6 +5,7 @@
  * incoming data; each client has a bounded buffer (64 KB) and a slow reader is DROPPED (counted), so
  * acquisition never stalls. Mirror failures are logged and counted, never fatal.
  */
+import { hasPosixModes } from "../platform/paths.js";
 import { createServer, type Server, type Socket } from "node:net";
 import {
   chmodSync,
@@ -81,7 +82,7 @@ export class RawMirror {
       });
       server.listen(path, () => {
         try {
-          chmodSync(path, 0o660);
+          if (hasPosixModes()) chmodSync(path, 0o660);
         } catch (error) {
           this.socketFailure(error);
         }
