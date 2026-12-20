@@ -35,6 +35,7 @@ import { buildMinutePage, planMinuteRange } from "./pagination.js";
 import { buildPublicStation, isPublic, newTransferId } from "./public-station.js";
 import { describeFailure, parseEntries, type ListResult, type Page } from "./quarantine.js";
 import { memoryScience } from "./memory-science.js";
+import { memoryCatalogue } from "./catalogue.js";
 
 type Listener = () => void;
 
@@ -681,7 +682,11 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       const readable = (type: v2.DeviceType): boolean =>
         type.status === "builtin" ||
         type.status === "verified" ||
-        (user !== null && type.authorUid === user.uid);
+        (user !== null &&
+          (type.status === "community" ||
+            type.status === "review" ||
+            type.authorUid === user.uid ||
+            store.docs.has(`admins/${user.uid}`)));
       return { ...all, items: all.items.filter(readable) };
     },
     async addCalibration(input) {
@@ -955,6 +960,17 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       listDocs,
       hasDoc: (path) => store.docs.has(path),
       deleteDoc: (path) => void store.docs.delete(path),
+    }),
+
+    ...memoryCatalogue({
+      validate,
+      requireUid,
+      now,
+      getDocOrNull,
+      createDoc,
+      updateDocFields,
+      listDocs,
+      hasDoc: (path) => store.docs.has(path),
     }),
 
     async close() {

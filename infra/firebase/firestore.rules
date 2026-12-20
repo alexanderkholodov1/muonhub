@@ -438,16 +438,26 @@ service cloud.firestore {
 
     // ── Device types (FR10) ──────────────────────────────────────────────────────────────────
 
+    // Catalogue (spec 0098 FR5): published types to anyone; Community and Under review to any
+    // signed-in user; drafts to their author and admins.
     function deviceTypeReadable(d) {
       return d.status in ['builtin', 'verified']
-        || (signedIn() && (d.get('authorUid', null) == me() || isAdmin()));
+        || (signedIn() && (d.status in ['community', 'review']
+          || d.get('authorUid', null) == me() || isAdmin()));
     }
 
     function validDeviceType(d, typeId) {
       return d.keys().hasAll(['schemaVersion', 'id', 'version', 'name', 'status', 'channels', 'transport',
           'parser', 'timeSource', 'counterSemantics', 'deadTimeSemantics', 'defaults', 'createdAt'])
         && d.keys().hasOnly(['schemaVersion', 'id', 'version', 'name', 'status', 'authorUid', 'channels',
-          'transport', 'parser', 'timeSource', 'counterSemantics', 'deadTimeSemantics', 'defaults', 'createdAt'])
+          'transport', 'parser', 'timeSource', 'counterSemantics', 'deadTimeSemantics', 'defaults',
+          'sampling', 'labels', 'forkedFrom', 'createdAt'])
+        && (!('sampling' in d) || d.sampling is map)
+        && (!('labels' in d) || (d.labels is list && d.labels.size() <= 2
+          && d.labels.toSet().hasOnly(['needsReview', 'deprecated'])))
+        && (!('forkedFrom' in d) || (d.forkedFrom is map
+          && d.forkedFrom.keys().hasAll(['id', 'version']) && d.forkedFrom.keys().hasOnly(['id', 'version'])
+          && isId(d.forkedFrom.id) && d.forkedFrom.version is int && d.forkedFrom.version > 0))
         && d.schemaVersion == 2
         && d.id == typeId && isId(typeId)
         && d.version is int && d.version > 0
@@ -492,7 +502,17 @@ service cloud.firestore {
     // Authors edit their own drafts; only admins set builtin/community/review/verified.
     function deviceTypeWriteAllowed(d) {
       return isAdmin()
-        || (signedIn() && d.status == 'draft' && d.get('authorUid', null) == me());
+        || (signedIn() && d.status == 'draft' && d.get('authorUid', null) == me()
+          && !('labels' in d));
+    }
+
+    // The author's own status moves (spec 0098 FR5): publish to Community, ask for review,
+    // withdraw to Draft. Only the status changes; verification and labels stay with admins.
+    function authorStatusMove(before, after) {
+      return signedIn() && before.get('authorUid', null) == me()
+        && after.diff(before).affectedKeys().hasOnly(['status'])
+        && [before.status, after.status] in [['draft', 'community'], ['community', 'review'],
+          ['community', 'draft'], ['review', 'draft']];
     }
 
     match /deviceTypes/{typeId} {
@@ -501,7 +521,9 @@ service cloud.firestore {
         && deviceTypeWriteAllowed(request.resource.data);
       allow update: if validDeviceType(request.resource.data, typeId)
         && unchanged(['schemaVersion', 'id', 'createdAt', 'authorUid'])
-        && (isAdmin() || (resource.data.status == 'draft' && deviceTypeWriteAllowed(request.resource.data)));
+        && (isAdmin()
+          || (resource.data.status == 'draft' && deviceTypeWriteAllowed(request.resource.data))
+          || authorStatusMove(resource.data, request.resource.data));
       allow delete: if isAdmin()
         || (signedIn() && resource.data.status == 'draft' && resource.data.get('authorUid', null) == me());
 
@@ -512,6 +534,32 @@ service cloud.firestore {
           && string(request.resource.data.version) == version
           && deviceTypeWriteAllowed(request.resource.data);
         allow update, delete: if false;
+      }
+
+      // Feedback threads (spec 0098 FR7): signed-in readers of the type comment or report; the
+      // text is never edited; the type's author or an admin marks a message resolved.
+      match /feedback/{feedbackId} {
+        function parentType() {
+          return get(/databases/$(database)/documents/deviceTypes/$(typeId)).data;
+        }
+        allow get, list: if signedIn() && deviceTypeReadable(parentType());
+        allow create: if signedIn() && deviceTypeReadable(parentType())
+          && request.resource.data.keys().hasAll(['schemaVersion', 'id', 'typeId', 'authorUid', 'kind',
+            'body', 'resolved', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['schemaVersion', 'id', 'typeId', 'authorUid', 'kind',
+            'body', 'resolved', 'createdAt'])
+          && request.resource.data.schemaVersion == 2
+          && request.resource.data.id == feedbackId && isId(feedbackId)
+          && request.resource.data.typeId == typeId
+          && request.resource.data.authorUid == me()
+          && request.resource.data.kind in ['comment', 'report']
+          && str(request.resource.data.body, 1, 2000)
+          && request.resource.data.resolved == false
+          && recentMs(request.resource.data.createdAt);
+        allow update: if signedIn() && (isAdmin() || parentType().get('authorUid', null) == me())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved'])
+          && request.resource.data.resolved == true;
+        allow delete: if isAdmin();
       }
     }
 

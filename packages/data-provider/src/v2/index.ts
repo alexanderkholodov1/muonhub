@@ -49,3 +49,5 @@ export { SAMPLED_MINUTES_PATH, SEISMIC_EVENTS_PATH, createSampledApi } from "./s
 export type { SampledApi, SampledIo } from "./sampled.js";
 export type { FaultKind, MemoryFault, MemoryProviderOptions } from "./memory-provider.js";
 export type { ScienceApi } from "./science-api.js";
+export { memoryCatalogue, firebaseCatalogue, newCatalogueId } from "./catalogue.js";
+export type { CatalogueApi } from "./catalogue.js";

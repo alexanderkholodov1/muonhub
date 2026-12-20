@@ -126,9 +126,12 @@ import {
   type Page,
 } from "./quarantine.js";
 import { firebaseScience } from "./firebase-science.js";
+import { firebaseCatalogue } from "./catalogue.js";
 
 /** Device type statuses anyone may read (firestore.rules, deviceTypeReadable). */
 const PUBLISHED_DEVICE_TYPE_STATUSES: v2.DeviceTypeStatus[] = ["builtin", "verified"];
+/** Readable by any signed-in user besides the published ones (spec 0098 FR5). */
+const SHARED_STATUSES: v2.DeviceTypeStatus[] = ["community", "review"];
 
 export interface HostPort {
   host: string;
@@ -1011,6 +1014,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         ];
         const uid = auth.currentUser?.uid;
         if (uid !== undefined) {
+          snaps.push(await serverDocs(fsQuery(types, where("status", "in", SHARED_STATUSES))));
           snaps.push(await serverDocs(fsQuery(types, where("authorUid", "==", uid))));
         }
         const byId = new Map<string, unknown>();
@@ -1422,6 +1426,16 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       createStrict,
       listParsed,
       serverDoc,
+    }),
+
+    ...firebaseCatalogue({
+      fs,
+      guard,
+      parse: parseOrInvalid,
+      requireUid,
+      now,
+      createStrict,
+      listParsed,
     }),
 
     close: () =>

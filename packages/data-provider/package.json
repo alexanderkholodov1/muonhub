@@ -28,6 +28,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@muonhub/byod": "workspace:*",
     "@muonhub/shared": "workspace:*",
     "firebase": "catalog:"
   }

@@ -17,6 +17,7 @@ import type { ListResult, Page } from "./quarantine.js";
 import type { MinuteRangeQuery } from "./pagination.js";
 import type { ScienceApi } from "./science-api.js";
 import type { SampledApi } from "./sampled.js";
+import type { CatalogueApi } from "./catalogue.js";
 
 export type Unsubscribe = () => void;
 
@@ -182,8 +183,9 @@ export interface DevicesApi {
   publishDeviceType(deviceType: v2.DeviceType): Promise<void>;
   getDeviceType(id: string, version?: number): Promise<v2.DeviceType | null>;
   /**
-   * Published device types (`builtin`, `verified`), plus the signed-in user's own types in any
-   * status — exactly what the rules let a non-admin read.
+   * Published device types (`builtin`, `verified`); for a signed-in user also the shared ones
+   * (`community`, `review`) and their own in any status — exactly what the rules let a non-admin
+   * read (spec 0098 FR5).
    */
   listDeviceTypes(): Promise<ListResult<v2.DeviceType>>;
 
@@ -342,7 +344,8 @@ export interface DataProviderV2
     MuographyApi,
     LiveApi,
     StatusApi,
-    ScienceApi {
+    ScienceApi,
+    CatalogueApi {
   /** Releases connections. */
   close(): Promise<void>;
 }

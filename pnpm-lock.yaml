@@ -262,6 +262,9 @@ importers:
 
   packages/data-provider:
     dependencies:
+      '@muonhub/byod':
+        specifier: workspace:*
+        version: link:../byod
       '@muonhub/shared':
         specifier: workspace:*
         version: link:../shared
