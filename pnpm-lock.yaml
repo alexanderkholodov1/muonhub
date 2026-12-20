@@ -137,6 +137,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@muonhub/byod':
+        specifier: workspace:*
+        version: link:../../packages/byod
       '@muonhub/data-provider':
         specifier: workspace:*
         version: link:../../packages/data-provider

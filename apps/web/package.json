@@ -18,6 +18,7 @@
     "node": ">=24"
   },
   "dependencies": {
+    "@muonhub/byod": "workspace:*",
     "@muonhub/data-provider": "workspace:*",
     "@muonhub/muography": "workspace:*",
     "@muonhub/physics": "workspace:*",
