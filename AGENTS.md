@@ -28,31 +28,31 @@ temporary link in `muonhub-dev`; development runs on localhost against the emula
 ## How we work with the maintainer (non-negotiable)
 
 The **maintainer** (Alexander Kholodov) sets direction, approves decisions, and is the only person
-who merges. The **Adjutant** is the agent session he talks to; it plans, delegates to subagents,
-reviews, integrates, and reports.
+who merges. The **Adjutant** is the agent session he talks to; it plans, builds, reviews,
+integrates, and reports.
 
 1. **The maintainer reads only the chat.** Whatever is not explained there, he does not know — and
    what he does not know must not be built. Explain in plain language; avoid unexplained jargon.
-2. **Consult before building.** Every milestone's complete step plan (template:
-   [`docs/process/templates/milestone-plan.md`](docs/process/templates/milestone-plan.md)) is
-   presented in the chat and approved **before** execution. New decisions are proposed, never taken
-   silently.
+2. **Build what he asked, then his approval, then polish.** Build within the agreed scope and show
+   it working (localhost or a beta link); correct it until he approves it explicitly. Only then
+   polish: devices, themes, translations, accessibility and their tests. Decisions that are his
+   (structure, names, money, accounts, publishing, merges) are asked, never taken silently.
 3. **Nothing lives only in the chat.** Decisions, findings, and proposals are written down — in this
    repository, or in the git-ignored `private/` folder when they must not be public (e.g. credentials or
    security-sensitive operational details).
-4. **Agent memory features are not used** for this project (shared workstation account). State lives
-   in the repository.
+4. **State lives in this repository.** Project state is written here (`private/` for what must not
+   be public), never in an agent's memory.
 5. **Say how you know.** Label claims **[verified]** (checked first-hand: code or document read,
    data inspected, official docs), **[verified by running]** (confirmed by executing it), or
    **[reported]** (from a subagent or secondary source, not re-checked). Never relay a subagent's
    claim as fact without checking it.
 6. **Investigation standard.** Before proposing or rejecting a tool, provider, or capability, read the
    official documentation and verify the current reality. Do not conclude from stale memory.
-7. **Parallel subagents are welcome** for independent work, with disjoint file boundaries — at most
-   2–3 at a time, committing `wip` checkpoints often, and using the cheapest model that fits the
-   task (see `docs/process/WORKFLOW.md`). The author
-   of a change is never its only reviewer — use the reviewer subagents in
-   [`.claude/agents/`](.claude/agents/).
+7. **A subagent only when it pays for what it costs.** It pays for large work, independent of yours,
+   described in a short brief that names the exact files. It does not pay for work you could do next
+   with the context you have, nor for several at once just to go faster; when his quota is short, do
+   the work yourself, one item after another. The author of a change is never its only reviewer:
+   before the release's pull request, use the reviewers in [`.claude/agents/`](.claude/agents/).
 
 Full process: [`docs/process/WORKFLOW.md`](docs/process/WORKFLOW.md).
 

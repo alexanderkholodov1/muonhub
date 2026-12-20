@@ -105,15 +105,12 @@ whenever the laboratory is reachable; what they find is fixed in a later release
   | `docs-auditor` | documentation drift and missing doc updates |
   | `physicist` | **mandatory** for physics code, scientific wording, and data-processing semantics; veto over incorrect scientific claims |
 
-- **Parallel subagents are welcome** — research, reviews, and disjoint lanes of work run
-  concurrently, **at most 2–3 at a time** (session limits stop every running agent at once). Lanes
-  are kept disjoint (separate folders or packages) so they never edit the same files.
-- **Checkpoints.** A subagent that writes code commits work in progress every few files and pushes
-  it (`wip(...)` commits with `[skip ci]` in the subject), so an interrupted session loses nothing and
-  the next agent resumes from the branch.
-- **Model by complexity.** Choose the model per task to save quota: **Haiku** for mechanical work
-  (formatting, renames, simple docs, searches); **Sonnet** for implementation that follows a clear,
-  approved spec; **Opus** for design, physics, security, and critical reviews.
+- **A subagent only when it pays for what it costs.** It pays for large work, independent of yours,
+  described in a short brief that names the exact files. It does not pay for work you could do next
+  with the context you have, nor for several at once just to go faster; when his quota is short, do
+  the work yourself, one item after another. The author of a change is never its only reviewer:
+  before the release's pull request, use the reviewers in [`.claude/agents/`](../../.claude/agents/).
+- Work is committed and pushed in small working commits, so an interrupted session loses nothing.
 - **Docs are part of done.** A change that alters behaviour, structure, or policy updates its
   documentation in the same pull request and adds what a user notices to its change note,
   `changes/<branch short name>.md`. `AGENTS.md` holds the documentation matrix (which

@@ -7,11 +7,8 @@ in full first.** If this file and `AGENTS.md` ever disagree, `AGENTS.md` wins.
 
 1. Read `AGENTS.md`, then [`docs/STATUS.md`](docs/STATUS.md) (active milestone, open questions) and
    the latest session record in [`docs/audit/`](docs/audit/).
-2. When the maintainer says **"empieza" / "start"**: identify the next step of the active milestone in
-   `docs/STATUS.md` and [`docs/product/ROADMAP.md`](docs/product/ROADMAP.md). If the milestone has no
-   approved step plan yet, write one with
-   [`docs/process/templates/milestone-plan.md`](docs/process/templates/milestone-plan.md) and present
-   it in the chat for approval **before** executing anything.
+2. When the maintainer says **"empieza" / "start"**: identify the next item of the active milestone in
+   `docs/STATUS.md` and [`docs/product/ROADMAP.md`](docs/product/ROADMAP.md) and build it.
 3. Do not use Claude memory features for this project; persist state in the repository (or in the
    git-ignored `private/` folder for sensitive notes).
 4. **Never add AI attribution to a commit or a pull request** — no `Co-Authored-By:` trailer naming
