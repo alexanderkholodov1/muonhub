@@ -1,6 +1,6 @@
 # 0100 — External data and offline collection
 
-- **Status:** in-progress (external data and offline collection built; references next)
+- **Status:** in-progress (built; physicist review pending)
 - **Release:** `v6.0.0` (branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`)
 - **Owner:** Adjutant (writes, implements); physicist, security and code reviewers before the PR
 - **Depends on:** spec 0095 (comparison physics: alignment, correlation with n_eff, lagged
@@ -40,7 +40,8 @@ It is not: a store of external data in MuonHub's database, a forecast, or a clai
   p-value only when n_eff allows it, and the strongest lag within ±8 intervals with a warning that
   the best of many lags looks stronger than it is; the citations of the sources used. The page says
   that the muon rate is not pressure-corrected and that a correlation is exploratory.
-- **FR6 — Open data references (B-M4-08).** Pending.
+- **FR6 — Open data references (B-M4-08).** `docs/science/OPEN-DATA.md`: what each project publishes,
+  its access, terms, the citation it asks for, browser access, and which suit a high-cutoff station.
 - **FR7 — Offline collection (B-M4-09).** Time quality: a clock disciplined by a GPS/PPS reference
   is labelled `gps`; an unsynchronized clock on a station that declares an RTC (`clock.rtc`) is
   labelled `rtc`, with no offset claimed; otherwise `ntp` or `none` as before. Sealed bundles:
@@ -62,5 +63,5 @@ It is not: a store of external data in MuonHub's database, a forecast, or a clai
 - [x] CA4: agent tests: export, sealed sums, clock log; import once, re-import adds nothing;
       another stream's bundle refused; altered, missing or extra files refused; GPS/PPS → `gps`,
       declared RTC → `rtc` without an offset.
-- [ ] CA6: FR6 (open data references) written.
+- [x] CA6: FR6 written from the projects' own pages (2026-12-19), every fact linked.
 - [ ] CA5: physicist review of FR4 and FR5 wording.
