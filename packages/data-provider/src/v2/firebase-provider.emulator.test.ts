@@ -507,3 +507,68 @@ describeEmu("data layer v2 against the emulators", () => {
     ).rejects.toMatchObject({ code: "permission-denied" });
   });
 });
+
+describeEmu("device-type catalogue through the provider (spec 0098)", () => {
+  const typeOf = (id: string, authorUid: string): v2.DeviceType =>
+    v2.DeviceTypeSchema.parse({
+      ...v2.MUNRA,
+      id,
+      version: 1,
+      status: "draft",
+      authorUid,
+      createdAt: Date.now() - 1000,
+    });
+
+  it("moves, labels, lists and keeps feedback as each identity may", async () => {
+    const author = await newActor();
+    const other = await newActor();
+    const admin = await newActor();
+    await seedFirestore(`admins/${admin.uid}`, {
+      uid: admin.uid,
+      addedBy: admin.uid,
+      addedAt: Date.now() - 1000,
+    });
+    const id = `cat${Date.now().toString(36)}`;
+    await author.provider.publishDeviceType(typeOf(id, author.uid));
+
+    expect(await author.provider.amIAdmin()).toBe(false);
+    expect(await admin.provider.amIAdmin()).toBe(true);
+    expect((await other.provider.listDeviceTypes()).items.some((t) => t.id === id)).toBe(false);
+
+    await author.provider.setDeviceTypeStatus(id, "community"); // with its audit entry, one batch
+    const authorList = (await author.provider.listDeviceTypes()).items.filter((t) => t.id === id);
+    expect(authorList).toHaveLength(1); // matched by both queries, listed once
+    expect((await other.provider.listDeviceTypes()).items.some((t) => t.id === id)).toBe(true);
+    await expect(author.provider.setDeviceTypeStatus(id, "verified")).rejects.toMatchObject({
+      code: "permission-denied",
+    });
+    await expect(author.provider.setDeviceTypeLabels(id, ["deprecated"])).rejects.toMatchObject({
+      code: "permission-denied",
+    });
+
+    const fid = v2.DeviceTypeFeedbackSchema.shape.id.parse(`fb${Date.now().toString(36)}`);
+    await other.provider.addDeviceTypeFeedback({
+      schemaVersion: 2,
+      id: fid,
+      typeId: id,
+      authorUid: other.uid,
+      kind: "report",
+      body: "Pressure is in hPa, not Pa.",
+      resolved: false,
+      createdAt: Date.now(),
+    });
+    await expect(other.provider.resolveDeviceTypeFeedback(id, fid)).rejects.toMatchObject({
+      code: "permission-denied",
+    });
+    await author.provider.resolveDeviceTypeFeedback(id, fid);
+    const thread = (await admin.provider.listDeviceTypeFeedback(id)).items;
+    expect(thread.map((f) => [f.id, f.resolved])).toEqual([[fid, true]]);
+
+    await admin.provider.setDeviceTypeLabels(id, ["needsReview"]);
+    await admin.provider.setDeviceTypeStatus(id, "verified");
+    expect(await other.provider.getDeviceType(id)).toMatchObject({
+      status: "verified",
+      labels: ["needsReview"],
+    });
+  });
+});

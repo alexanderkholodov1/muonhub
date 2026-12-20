@@ -502,8 +502,7 @@ service cloud.firestore {
     // Authors edit their own drafts; only admins set builtin/community/review/verified.
     function deviceTypeWriteAllowed(d) {
       return isAdmin()
-        || (signedIn() && d.status == 'draft' && d.get('authorUid', null) == me()
-          && !('labels' in d));
+        || (signedIn() && d.status == 'draft' && d.get('authorUid', null) == me());
     }
 
     // The author's own status moves (spec 0098 FR5): publish to Community, ask for review,
@@ -517,15 +516,20 @@ service cloud.firestore {
 
     match /deviceTypes/{typeId} {
       allow get, list: if deviceTypeReadable(resource.data);
+      // Labels are an admin's judgement (spec 0098 FR6): an author never sets, changes or removes
+      // them, neither by rewriting a withdrawn draft nor by deleting it and creating it again.
       allow create: if validDeviceType(request.resource.data, typeId)
-        && deviceTypeWriteAllowed(request.resource.data);
+        && deviceTypeWriteAllowed(request.resource.data)
+        && (isAdmin() || !('labels' in request.resource.data));
       allow update: if validDeviceType(request.resource.data, typeId)
         && unchanged(['schemaVersion', 'id', 'createdAt', 'authorUid'])
         && (isAdmin()
-          || (resource.data.status == 'draft' && deviceTypeWriteAllowed(request.resource.data))
+          || (resource.data.status == 'draft' && deviceTypeWriteAllowed(request.resource.data)
+            && request.resource.data.get('labels', []) == resource.data.get('labels', []))
           || authorStatusMove(resource.data, request.resource.data));
       allow delete: if isAdmin()
-        || (signedIn() && resource.data.status == 'draft' && resource.data.get('authorUid', null) == me());
+        || (signedIn() && resource.data.status == 'draft' && resource.data.get('authorUid', null) == me()
+          && resource.data.get('labels', []).size() == 0);
 
       // Published versions: create-only snapshots.
       match /versions/{version} {

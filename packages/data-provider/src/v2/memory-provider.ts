@@ -685,8 +685,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
         (user !== null &&
           (type.status === "community" ||
             type.status === "review" ||
-            type.authorUid === user.uid ||
-            store.docs.has(`admins/${user.uid}`)));
+            type.authorUid === user.uid));
       return { ...all, items: all.items.filter(readable) };
     },
     async addCalibration(input) {

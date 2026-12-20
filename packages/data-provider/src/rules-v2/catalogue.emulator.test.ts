@@ -218,3 +218,27 @@ describeEmu("catalogue: feedback", () => {
     await assertSucceeds(deleteDoc(fb("admin", "inReview", "fbSeed")));
   });
 });
+
+describeEmu("catalogue: an author cannot remove an admin's labels", () => {
+  // One document for seeding and rewriting: the fixture stamps createdAt from the clock.
+  const base = deviceType("labelled", "community", UID.stranger);
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "deviceTypes/labelled"), {
+        ...base,
+        labels: ["needsReview"],
+      });
+    });
+  });
+
+  it("withdrawing to draft keeps the labels; rewriting or deleting the draft cannot drop them", async () => {
+    await assertSucceeds(updateDoc(ref("stranger", "labelled"), { status: "draft" }));
+    const clean = { ...base, status: "draft" };
+    await assertFails(setDoc(ref("stranger", "labelled"), clean));
+    await assertSucceeds(
+      setDoc(ref("stranger", "labelled"), { ...clean, name: "Fixed", labels: ["needsReview"] }),
+    );
+    await assertFails(deleteDoc(ref("stranger", "labelled")));
+    await assertSucceeds(deleteDoc(ref("admin", "labelled")));
+  });
+});
