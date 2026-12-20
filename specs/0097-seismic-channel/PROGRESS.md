@@ -27,44 +27,23 @@ Branch `v6.0.0-alpha.0.4.3/097-add-seismic`, worktree `Fauns/muonhub-v6-seismic`
   above 5 × the median band RMS, tilt above 5 × the MAD of horizontal means. Absolute thresholds
   mean nothing until a station's sensor gain is known.
 
-## Half-done: web (drafts, not compiled)
+## Web (done 2026-12-20, milestone branch)
 
-`drafts/` holds web files kept out of `apps/web` so the build stays green. Move each back (drop
-`.draft`) and finish:
-
-- `series.ts.draft` → `apps/web/src/features/seismic/series.ts`: pure helpers (feature series with
-  null for absent values, coverage, `isSampledDeviceType`). Complete; needs a unit test.
-- `useRange.ts.draft` → `apps/web/src/features/seismic/useRange.ts`: reads every page of a ranged
-  query through `useResource`. Complete.
-- `SampledDashboard.tsx.draft` → `apps/web/src/features/seismic/SampledDashboard.tsx`: charts per
-  channel and feature, coverage, event catalogue table, link to `/app/seismic?seismic=<id>`. Needs
-  every `seismic.*` key it uses added to `apps/web/src/i18n/en.ts`.
-
-Not written yet (designed): `apps/web/src/features/seismic/SeismicComparison.tsx` and
-`apps/web/src/app/app/seismic/page.tsx` (query params `particle`, `seismic`; copy the structure of
-`app/app/stream/page.tsx`). The comparison freezes `EXPLORATORY_TEMPLATE_V1` with
-`instantiateProtocol` + `freezePreRegistration` on load and shows the instance hash, the template
-hash and the canonical protocol. It loads particle minutes (`readMinutes`) and sampled minutes,
-draws aligned charts (particle `n`, channel-0 `bandRms`) and counts
-`flagSystematics(…, relativeThresholds(seismic))` by reason. A button runs
-`runExploratoryCorrelation` inside a `setTimeout` so the busy state shows. The result shows the best
-trial, family p, α, "below α = an exploratory signal to investigate, not a discovery", a plain-SVG
-histogram of `nullDistribution` with the observed |r| marked, and the limitations. The honesty notice
-is always shown (i18n key `seismic.notice` must equal `HONESTY_NOTICE`; test it). Without ids: a
-picker listing the station's other streams (`getStream` → `listStreams`).
-
-Remaining web steps: add `"@muonhub/seismic": "workspace:*"` to `apps/web/package.json` and run
-`pnpm install --offline`; in `StreamDashboard.tsx`, after `meta` loads, render `SampledDashboard`
-when `isSampledDeviceType(device?.deviceType.id)` (small hunk; hooks stay above the return); a link
-to `/app/seismic` in the account menu of `components/SiteHeader.tsx` beside "My stations"; a
-component test (mock `TimeChart` as `StreamDashboard.test.tsx` does); the CA12 check
-`grep -rni predict apps/web/src packages/seismic/src` (only negations allowed).
+- `apps/web/src/features/seismic/`: `series.ts` (feature series with gaps, coverage, sampled-type
+  check), `useRange.ts`, `SampledDashboard.tsx` (shown by `StreamDashboard` for a sampled device
+  type), `SeismicComparison.tsx` (`/app/seismic?particle=&seismic=`: aligned charts, flag counts with
+  `relativeThresholds`, the protocol frozen before data is read, the run with its null histogram and
+  limitations; the honesty notice always shown).
+- Strings in `apps/web/src/i18n/en-seismic.ts`; `seismic.notice` is `HONESTY_NOTICE` itself.
+- `seismic.test.tsx`: helpers, flag counts, the notice word for word, no prediction claim in any
+  `seismic.*` string (only negations), the dashboard with data and empty.
+- Link "Seismic channel" in the account menu. Never opened in a browser yet; polish waits for his
+  approval.
 
 ## Remaining from the brief
 
-- Web (above).
 - Docs: a seismic note in `docs/science/THEORETICAL-FOUNDATION.md`, architecture,
-  `docs/product/parallel/seismic-channel.md`, a change note in `changes/`.
+  `docs/product/parallel/seismic-channel.md` (the change note `changes/097-add-seismic.md` is written).
 - Physicist review.
 - Coordinator: run the emulator tests `rules-v2/rtdb-sampled.emulator.test.ts` and the new case in
   `firebase-provider.emulator.test.ts` (`pnpm --filter @muonhub/data-provider test:emulator`).

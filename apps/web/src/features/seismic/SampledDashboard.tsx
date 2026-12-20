@@ -146,7 +146,9 @@ export function SampledDashboard(props: {
                     x={s.x}
                     y={s.y}
                     label={t(FEATURE_LABEL[feature])}
-                    unit={feature === "triggers" ? t("seismic.unit.onsets") : t("seismic.unit.counts")}
+                    unit={
+                      feature === "triggers" ? t("seismic.unit.onsets") : t("seismic.unit.counts")
+                    }
                   />
                 </section>
               );
@@ -183,7 +185,7 @@ export function SampledDashboard(props: {
                     <td>{formatTime(e.onsetTs)}</td>
                     <td>{e.channel}</td>
                     <td>
-                      {(e.durationMs / 1000).toFixed(1)} s
+                      {t("seismic.catalogue.seconds", { value: (e.durationMs / 1000).toFixed(1) })}
                       {e.truncated ? ` ${t("seismic.catalogue.truncated")}` : ""}
                     </td>
                     <td>{e.peak.toFixed(1)}</td>

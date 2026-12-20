@@ -37,7 +37,12 @@ function fakeProvider(options: {
         ? Promise.reject(new dp.DataProviderError("permission-denied"))
         : Promise.resolve(options.stream === "missing" ? null : stream),
     getStation: () => Promise.resolve({ id: "station1", name: "Test station" }),
-    getDevice: () => Promise.resolve({ id: "device1", label: "Test detector" }),
+    getDevice: () =>
+      Promise.resolve({
+        id: "device1",
+        label: "Test detector",
+        deviceType: { id: "munra", version: 1 },
+      }),
     listSessions: () =>
       Promise.resolve({
         items: [

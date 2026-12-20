@@ -105,6 +105,9 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
                 <Link className="block underline" href="/app/coincidences">
                   {t("nav.coincidences")}
                 </Link>
+                <Link className="block underline" href="/app/seismic">
+                  {t("nav.seismic")}
+                </Link>
                 <Button
                   size="lg"
                   variant="secondary"

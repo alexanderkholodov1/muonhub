@@ -1,0 +1,84 @@
+/**
+ * English UI strings of the seismic channel (spec 0097), spread into the main catalogue (`en.ts`)
+ * so the keys stay one type. Spanish comes with the translations, after approval.
+ */
+import { HONESTY_NOTICE } from "@muonhub/seismic";
+
+export const enSeismic = {
+  "nav.seismic": "Seismic channel",
+  // Must equal the package's notice word for word (checked by a test).
+  "seismic.notice": HONESTY_NOTICE,
+  "seismic.dashboard.intro":
+    "Per-minute features of the seismic sensor, computed on the station. Raw samples stay on the station; only these features and the event catalogue reach MuonHub.",
+  "seismic.dashboard.compare": "Compare with the particle rate",
+  "seismic.feature": "Feature",
+  "seismic.feature.bandRms": "Band-limited RMS",
+  "seismic.feature.rms": "RMS",
+  "seismic.feature.peak": "Peak",
+  "seismic.feature.mean": "Mean",
+  "seismic.feature.triggers": "Event onsets",
+  "seismic.coverage": "Complete minutes",
+  "seismic.minutes": "Minutes stored",
+  "seismic.events": "Events",
+  "seismic.noData": "No seismic minutes in this range.",
+  "seismic.channel": "Channel {channel}",
+  "seismic.unit.onsets": "onsets",
+  "seismic.unit.counts": "counts",
+  "seismic.absentNote":
+    "Gaps are minutes that were not stored, or values that are absent (the first 40 s of a session, while the filter settles). They are never drawn as zero.",
+  "seismic.catalogue": "Event catalogue",
+  "seismic.catalogue.note":
+    "Onsets found by an STA/LTA trigger on the station. An onset is a change in ground motion at the sensor; it can be a footstep, a door, traffic or an earthquake.",
+  "seismic.catalogue.empty": "No events in this range.",
+  "seismic.catalogue.onset": "Onset",
+  "seismic.catalogue.channel": "Channel",
+  "seismic.catalogue.duration": "Duration",
+  "seismic.catalogue.peak": "Peak (counts)",
+  "seismic.catalogue.ratio": "Max STA/LTA",
+  "seismic.catalogue.seconds": "{value} s",
+  "seismic.catalogue.truncated": "(cut at the end of the record)",
+  "seismic.compare.title": "Seismic channel and particle rate",
+  "seismic.compare.lead":
+    "Puts a seismic sensor's features beside a particle stream of the same station, flags minutes the seismic channel marks as suspect, and runs the pre-registered exploratory test.",
+  "seismic.compare.particle": "Particle stream",
+  "seismic.compare.seismic": "Seismic stream",
+  "seismic.compare.choose": "Choose…",
+  "seismic.compare.noSeismic":
+    "None of your stations has a seismic sensor yet. A seismic sensor is added like any other device, with a seismic device type.",
+  "seismic.compare.range": "Range",
+  "seismic.compare.days": "{days} days",
+  "seismic.compare.load": "Load",
+  "seismic.compare.particleRate": "Particle rate",
+  "seismic.compare.particleUnit": "events/min",
+  "seismic.compare.bandRms": "Band-limited RMS, channel 0",
+  "seismic.compare.flags": "Minutes flagged by the seismic channel",
+  "seismic.compare.flags.note":
+    "Thresholds come from this seismic stream's own series (five times its median). A flagged minute is a reason to check the particle rate there, not to discard it.",
+  "seismic.compare.reasonCount": "{reason}: {count}",
+  "seismic.compare.reason.vibration": "Vibration",
+  "seismic.compare.reason.event": "Event onset",
+  "seismic.compare.reason.tilt": "Tilt",
+  "seismic.compare.reason.no-seismic-data": "No seismic data",
+  "seismic.compare.reason.warmup": "Filter warm-up",
+  "seismic.protocol": "Pre-registration",
+  "seismic.protocol.note":
+    "The protocol was frozen with this span and these streams before any result was computed. Its hash identifies exactly what was tested; any change makes a new trial.",
+  "seismic.protocol.hash": "Protocol hash",
+  "seismic.protocol.template": "Template hash",
+  "seismic.protocol.family": "Trials in the family",
+  "seismic.protocol.show": "Show the protocol",
+  "seismic.run": "Run the exploratory test",
+  "seismic.running": "Running {surrogates} surrogates…",
+  "seismic.result": "Result",
+  "seismic.result.best": "Strongest trial",
+  "seismic.result.bestValue": "{observable}, lag {lag} h: r = {r} ({pairs} pairs)",
+  "seismic.result.none": "No trial had enough pairs to compute.",
+  "seismic.result.p": "Family-wise p-value",
+  "seismic.result.alpha": "Pre-registered α",
+  "seismic.result.below":
+    "Below α: an exploratory signal to investigate (instrumental causes first), not a discovery.",
+  "seismic.result.above": "Not below α: no association beyond the null in this family.",
+  "seismic.result.null": "Null distribution of the family maximum |r|",
+  "seismic.result.nullNote": "Bars: surrogate maxima. Line: the observed |r|.",
+  "seismic.result.limitations": "Limitations",
+} as const;

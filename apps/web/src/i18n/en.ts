@@ -3,6 +3,7 @@
  * translations (es, pt-BR) are added in M7 with the same keys.
  */
 import { enScience } from "./en-science";
+import { enSeismic } from "./en-seismic";
 
 export const en = {
   "app.name": "MuonHub",
@@ -554,6 +555,7 @@ export const en = {
   "data.download.p1":
     "Public downloads are not available yet. In this beta, owners see their streams in the dashboard; export and public downloads come in a later version.",
   ...enScience,
+  ...enSeismic,
 } as const;
 
 export type MessageKey = keyof typeof en;

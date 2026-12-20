@@ -24,6 +24,8 @@ import {
 import { TimeChart } from "./TimeChart";
 import { useStreamMinutes } from "./useStreamMinutes";
 import { StreamScienceSection } from "@/features/science/StreamScience";
+import { SampledDashboard } from "@/features/seismic/SampledDashboard";
+import { isSampledDeviceType } from "@/features/seismic/series";
 
 const RANGES: ReadonlyArray<{ hours: number; label: MessageKey }> = [
   { hours: 1, label: "dashboard.range.1h" },
@@ -121,6 +123,16 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
   }
 
   const { station, device, sessions } = meta.data;
+  // A sampled stream (the seismic sensor) has features and an event catalogue, not event minutes.
+  if (isSampledDeviceType(device?.deviceType.id)) {
+    return (
+      <SampledDashboard
+        streamId={streamId}
+        title={device?.label ?? t("dashboard.title")}
+        station={station === null ? null : { id: station.id, name: station.name }}
+      />
+    );
+  }
   const stats = rangeStats(data.minutes, data.fromTs, data.toTs);
   const chart = toChartData(data.minutes);
   const fresh = freshness(stats.lastTs, Date.now());

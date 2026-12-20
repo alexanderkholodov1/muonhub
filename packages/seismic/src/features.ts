@@ -17,9 +17,9 @@ export interface ChannelMinuteFeatures {
   readonly min: number;
   readonly max: number;
   /** Absent (never 0) when the minute overlaps warm-up. */
-  readonly bandRms?: number;
+  readonly bandRms?: number | undefined;
   /** Absent (never 0) when the minute overlaps warm-up. */
-  readonly triggers?: number;
+  readonly triggers?: number | undefined;
   readonly warmup: boolean;
 }
 

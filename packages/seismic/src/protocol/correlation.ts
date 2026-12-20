@@ -41,9 +41,9 @@ export const HONESTY_NOTICE =
 export interface ParticleMinuteLike {
   readonly ts: number;
   readonly n: number;
-  readonly liveMs?: number;
-  readonly pressureHpa?: number;
-  readonly temperatureC?: number;
+  readonly liveMs?: number | undefined;
+  readonly pressureHpa?: number | undefined;
+  readonly temperatureC?: number | undefined;
 }
 
 export interface ReferencePoint {

@@ -44,7 +44,7 @@ export {
   timeUncertaintyMs,
 } from "./alignment.js";
 export type { AlignedRow, SessionAnchor, TimeProvenanceLike } from "./alignment.js";
-export { flagSystematics } from "./systematics.js";
+export { flagSystematics, relativeThresholds } from "./systematics.js";
 export type {
   SeismicMinuteLike,
   SystematicsFlag,
