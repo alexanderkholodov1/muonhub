@@ -51,8 +51,8 @@ export const enAdmin = {
   "admin.resource.hostingStorageBytes": "Hosting — stored",
   "admin.resource.hostingTransferBytesDay": "Hosting — transferred today",
   "admin.resource.authMonthlyActiveUsers": "Authentication — monthly active users",
-  "admin.unit.bytes": "bytes",
-  "admin.unit.count": "count",
+  "admin.unit.bytes": "(bytes)",
+  "admin.unit.count": "(count)",
 
   "admin.admins.title": "Admins",
   "admin.admins.username": "Username of the new admin",
@@ -74,8 +74,7 @@ export const enAdmin = {
 
   "admin.review.title": "Review queue",
   "admin.review.empty": "No device type waits for review.",
-  "admin.review.inReview": "Under review",
-  "admin.review.reports": "{n} open reports",
+  "admin.review.meta": "Under review · {n} open reports",
 
   "admin.ann.title": "Announcements",
   "admin.ann.text": "Text (shown to every visitor of the app)",
@@ -87,7 +86,7 @@ export const enAdmin = {
   "admin.ann.create": "Publish",
   "admin.ann.end": "End now",
   "admin.ann.none": "No open announcements.",
-  "admin.ann.window": "{from} → {to}",
+  "admin.ann.meta": "{level} · {from} → {to}",
   "admin.ann.badWindow": "The end must be after the start.",
 
   "account.delete.title": "Delete the account",

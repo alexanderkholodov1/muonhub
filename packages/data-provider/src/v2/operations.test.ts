@@ -101,6 +101,15 @@ describe("operations (memory provider)", () => {
     expect(user.currentUser()?.uid).toBe(u.uid);
   });
 
+  it("refuses to delete an admin's account until another admin removes the role", async () => {
+    const { user, admin, u, x } = await setup();
+    await expect(admin.deleteMyAccount()).rejects.toMatchObject({ code: "conflict" });
+    await admin.addAdmin(u.uid);
+    await user.removeAdmin(x.uid);
+    await admin.deleteMyAccount();
+    expect(admin.currentUser()).toBeNull();
+  });
+
   it("deletes the account: memberships, profile, username and sign-in", async () => {
     const { store, user, admin, u, x } = await setup();
     await user.createUserProfile({

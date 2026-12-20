@@ -212,7 +212,7 @@ export function UsageSection(): ReactNode {
               <span>
                 {resourceLabel(id)}{" "}
                 <span className="text-secondary">
-                  ({t(limitOf(id).unit === "bytes" ? "admin.unit.bytes" : "admin.unit.count")})
+                  {t(limitOf(id).unit === "bytes" ? "admin.unit.bytes" : "admin.unit.count")}
                 </span>
               </span>
               <input

@@ -4,6 +4,8 @@
  * detector and turned into minutes by the agent's own framer, parser and aggregator, so the
  * dashboard shows what the agent would upload. Synthetic data, emulators only.
  *
+ * The Demo account is also made an admin (spec 0099), so the admin area can be reviewed locally.
+ *
  * Runs only when MUONHUB_DEMO_SEED=1 and the emulators are up; never in CI.
  * The dead time is 36 ms per event, the mean measured on the laboratory detector (2026-12-07).
  */
@@ -61,6 +63,26 @@ describe.skipIf(!enabled)("demo seed", () => {
         createdAt: Date.now(),
       });
     }
+    // The Demo account is an admin, so the admin area (spec 0099) can be reviewed locally. The rules
+    // let only an admin make one; the emulator's `Bearer owner` access writes the first, as the
+    // Firebase console would in a real project.
+    const adminWrite = await fetch(
+      `http://${firestoreHost ?? ""}/v1/projects/${PROJECT}/databases/(default)/documents/admins/${uid}`,
+      {
+        method: "PATCH",
+        headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fields: {
+            uid: { stringValue: uid },
+            addedBy: { stringValue: uid },
+            addedAt: { integerValue: String(Date.now()) },
+          },
+        }),
+      },
+    );
+    expect(adminWrite.ok).toBe(true);
+    expect(await provider.amIAdmin()).toBe(true);
+
     if ((await provider.listMyStations()).items.length > 0) return; // already seeded
 
     const now = Date.now();

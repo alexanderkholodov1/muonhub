@@ -13,4 +13,4 @@ What a user gets. Folded into the milestone's change note when the coordinator m
   header; an admin can end it early.
 - Account deletion (`/app/account`): after typing their username, a user removes their profile,
   username and sign-in and leaves the stations shared with them. It is refused while they own a
-  station, so no station's data is deleted this way.
+  station, so no station's data is deleted this way, and while they are an admin.

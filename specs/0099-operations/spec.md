@@ -60,11 +60,12 @@ It is not: "view as user" (deferred, needs a security design), Remote Config fla
   each type's page (where the spec 0098 actions already live).
 - **FR9 — Announcements.** `announcements/{id}`: text ≤ 500 characters, level `info` | `warning`,
   `startsAt`, `endsAt`, `createdBy`, `createdAt`. Admins create and end them (end = set `endsAt` to
-  now; never edit the text); any visitor reads them; the web shows the current ones as a banner in
-  the app.
+  now; never edit the text); signed-in users read them (they carry the creator's uid, so they are
+  not public data, ADR-009); the web shows the current ones as a banner in the app.
 - **FR10 — Account deletion (OPS-15).** The user deletes their account from `/app/account`:
-  - refused while they own a station or have a pending ownership transfer: they transfer or delete
-    each station first (Proposed: no cascade deletes another person's view of shared data, and raw
+  - refused while they own a station (a transfer moves ownership at once, so a recipient owns the
+    station too): they transfer or delete each station first; and refused while they are an admin:
+    another admin removes the role first, so MuonHub always keeps one admin (Proposed: no cascade deletes another person's view of shared data, and raw
     data is never deleted as a side effect, ADR-006);
   - they leave every station they are a member of, then their user document, username claim and
     public profile are deleted in one batch, then the Authentication account (a recent sign-in is
@@ -107,13 +108,18 @@ stations.
 - [x] CA1: `@muonhub/operations` tests: runway of a growing, flat and shrinking store; one reading;
       monthly projection; thresholds at exactly 70 % and 90 %; admission at each status.
 - [x] CA2: emulator rules tests: anonymous and plain users cannot read or write readings; an admin
-      can create but not update or delete one; anyone reads announcements, only an admin creates
+      can create but not update or delete one; signed-in users (not anonymous ones) read announcements, only an admin creates
       or ends one, and the text cannot change; adding or removing an admin with its audit entry.
-- [x] CA3: provider tests (memory): account deletion is refused while the user owns a station; it
+- [x] CA3: provider tests (memory): account deletion is refused while the user owns a station or is
+      an admin; it
       removes memberships, user, username and public profile otherwise.
 - [x] CA4: web tests: a non-admin sees "not allowed"; the usage section shows status and runway
       from readings; an admin adds a reading.
-- [x] CA5: typecheck · lint · build · test green, and the emulator suites (each suite green alone; under the full parallel run on Node 22 two older timing-bound tests, seismic and agent, exceed their limits — pending test audit).
+- [x] CA5: typecheck · lint · build green; every package's tests green with
+      `pnpm turbo run test --continue --concurrency=2` (web 130/130 after the fix); the data-provider
+      emulator suite 449/449; the Demo seed makes the Demo account an admin. With full parallelism on
+      Node 22 two older timing-bound tests (seismic protocol, agent sampled ingest) exceed their 5 s
+      limits; alone or at concurrency 2 they pass (for the pending test audit).
 
 ## Validation in practice
 

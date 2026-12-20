@@ -58,7 +58,8 @@ export interface OperationsApi {
   listOpenAnnouncements(): Promise<ListResult<v2.Announcement>>;
 
   /**
-   * Deletes the signed-in user's account (FR10). Refused with `conflict` while they own a station;
+   * Deletes the signed-in user's account (FR10). Refused with `conflict` while they own a station
+   * or are an admin (another admin removes the role first, which keeps one admin);
    * with `unauthenticated` when the sign-in is not recent (sign in again, then retry). Leaves every
    * shared station, deletes the user document, username claim and public profile in one batch, then
    * the sign-in account.
@@ -94,10 +95,16 @@ const auditLimit = (q?: AuditQuery): number =>
 
 /** The account-removal steps both providers share. */
 async function deleteAccountSteps(
+  isAdmin: () => Promise<boolean>,
   stations: Pick<StationsApi, "listMyStations" | "listSharedWithMe" | "leaveStation">,
   removeProfile: () => Promise<void>,
   removeSignIn: () => Promise<void>,
 ): Promise<void> {
+  if (await isAdmin()) {
+    throw new DataProviderError("conflict", {
+      message: "Ask another admin to remove your admin role before deleting your account.",
+    });
+  }
   const owned = await stations.listMyStations();
   if (owned.items.length > 0 || owned.quarantine.count > 0) {
     throw new DataProviderError("conflict", {
@@ -214,6 +221,7 @@ export function memoryOperations(h: MemoryOperationsHelpers): OperationsApi {
     async deleteMyAccount() {
       const uid = h.requireUid();
       await deleteAccountSteps(
+        async () => h.hasDoc(`admins/${uid}`),
         h.stations(),
         async () => {
           const user = h.getDocOrNull(`users/${uid}`, v2.UserSchema);
@@ -349,6 +357,7 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
           });
         }
         await deleteAccountSteps(
+          async () => (await h.serverDoc(doc(fs, "admins", uid))).exists(),
           h.stations(),
           async () => {
             const userSnap = await h.serverDoc(doc(fs, "users", uid));

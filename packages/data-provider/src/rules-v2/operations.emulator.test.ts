@@ -108,10 +108,14 @@ describeEmu("usage readings", () => {
 });
 
 describeEmu("announcements", () => {
-  it("anyone reads them, in bounded lists", async () => {
-    await assertSucceeds(getDoc(at("anon", "announcements/seedNotice")));
-    await assertSucceeds(getDocs(query(collection(fsAs(env, "anon"), "announcements"), limit(20))));
-    await assertFails(getDocs(collection(fsAs(env, "anon"), "announcements")));
+  it("signed-in users read them, in bounded lists; anonymous visitors do not", async () => {
+    await assertFails(getDoc(at("anon", "announcements/seedNotice")));
+    await assertFails(getDocs(query(collection(fsAs(env, "anon"), "announcements"), limit(20))));
+    await assertSucceeds(getDoc(at("viewer", "announcements/seedNotice")));
+    await assertSucceeds(
+      getDocs(query(collection(fsAs(env, "viewer"), "announcements"), limit(20))),
+    );
+    await assertFails(getDocs(collection(fsAs(env, "viewer"), "announcements")));
   });
   it("only an admin creates one, as themselves", async () => {
     await assertFails(setDoc(at("owner", "announcements/n1"), notice("n1", UID.owner)));

@@ -1047,11 +1047,12 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Announcements are public notices. The text never changes; an admin ends one by moving
-    // `endsAt` earlier (never later, never before it starts). Lists are bounded.
+    // Announcements are notices to signed-in users (they carry the creator's uid, so they are not
+    // public data, ADR-009). The text never changes; an admin ends one by moving `endsAt` earlier
+    // (never later, never before it starts). Lists are bounded.
     match /announcements/{announcementId} {
-      allow get: if true;
-      allow list: if request.query.limit <= 20;
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 20;
       allow create: if isAdmin()
         && request.resource.data.keys().hasAll(['schemaVersion', 'id', 'text', 'level', 'startsAt', 'endsAt', 'createdBy', 'createdAt'])
         && request.resource.data.keys().hasOnly(['schemaVersion', 'id', 'text', 'level', 'startsAt', 'endsAt', 'createdBy', 'createdAt'])

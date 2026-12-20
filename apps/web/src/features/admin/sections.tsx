@@ -261,9 +261,7 @@ export function ReviewQueue(): ReactNode {
                 >
                   {type.name}
                 </Link>{" "}
-                <span className="text-secondary">
-                  {t("admin.review.inReview")} · {t("admin.review.reports", { n: reports })}
-                </span>
+                <span className="text-secondary">{t("admin.review.meta", { n: reports })}</span>
               </li>
             ))}
           </ul>
@@ -329,8 +327,11 @@ export function AnnouncementsSection(): ReactNode {
               <li key={a.id} className="flex flex-wrap items-center gap-3">
                 <span>{a.text}</span>
                 <span className="text-secondary">
-                  {t(a.level === "warning" ? "admin.ann.warning" : "admin.ann.info")} ·{" "}
-                  {t("admin.ann.window", { from: when(a.startsAt), to: when(a.endsAt) })}
+                  {t("admin.ann.meta", {
+                    level: t(a.level === "warning" ? "admin.ann.warning" : "admin.ann.info"),
+                    from: when(a.startsAt),
+                    to: when(a.endsAt),
+                  })}
                 </span>
                 <Button
                   variant="secondary"

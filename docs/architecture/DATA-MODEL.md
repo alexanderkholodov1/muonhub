@@ -43,7 +43,7 @@
 | Raw line | `RawLineSchema` | agent-local only |
 | Access mirror | `StationAccessSchema`, `StreamStationSchema` | RTDB authorization mirror (spec 0084) |
 | Admin, audit | `AdminEntrySchema`, `AuditEntrySchema` | audit append-only, defined action types; per-action `details` checked against the target's state (spec 0084 FR14; otherwise self-asserted) |
-| Operations | `UsageReadingSchema`, `AnnouncementSchema` | readings create-only (admins), figures from the console or Cloud Monitoring; announcements public, text immutable, only ended earlier (spec 0099) |
+| Operations | `UsageReadingSchema`, `AnnouncementSchema` | readings create-only (admins), figures from the console or Cloud Monitoring; announcements readable by signed-in users, text immutable, only ended earlier (spec 0099) |
 
 ## 3. Paths
 
@@ -67,7 +67,7 @@
 | `admins/{uid}` | Admin entry |
 | `audit/{id}` | Audit entry |
 | `usageReadings/{id}` | Usage reading (quota monitor; admins only) |
-| `announcements/{id}` | Announcement (readable by anyone; lists ≤ 20) |
+| `announcements/{id}` | Announcement (signed-in users read; lists ≤ 20) |
 
 ### Realtime Database (flat)
 
