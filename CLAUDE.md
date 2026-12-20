@@ -39,7 +39,7 @@ Everything runs on Linux, macOS and Windows; the emulators start and always stop
 `infra/firebase/with-emulators.mjs`.
 
 CI on a push to a `v*/**` branch runs only the quick checks (build, gitleaks); the pull request to
-`main` runs `typecheck · lint · format:check · build · test`, the emulator tests, the web
+`main` runs `typecheck · lint · build · test`, the emulator tests, the web
 end-to-end tests and gitleaks. Run the checks of what you changed locally before each push, and
 every step before asking for the pull request. `main` is protected and only the maintainer merges. Versions and branches follow CASPIAN
 (ADR-010): no version is ever typed by hand.

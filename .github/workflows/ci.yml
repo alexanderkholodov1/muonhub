@@ -2,7 +2,8 @@ name: CI
 
 # CASPIAN checks (system/versioning.md, his rule of 2026-12-19): checks guard public production, not the work
 # in progress. The pull request to main runs everything; a push to a working branch runs only the quick part
-# that protects others (it builds, nothing leaks). Every step is run locally before asking for the PR.
+# that protects others (it builds, nothing leaks). Nothing that only measures style runs here (Prettier stays a
+# local tool). Every step is run locally before asking for the PR.
 
 on:
   pull_request:
@@ -46,10 +47,6 @@ jobs:
       - name: Lint
         if: github.event_name != 'push'
         run: pnpm lint
-
-      - name: Format check
-        if: github.event_name != 'push'
-        run: pnpm format:check
 
       - name: Build
         run: pnpm build

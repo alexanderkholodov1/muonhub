@@ -65,7 +65,7 @@ he approves the functionality.
 
 | Gate | State |
 |---|---|
-| CI on GitHub (typecheck · lint · format · build · test, data-provider and agent emulator tests, web end-to-end, gitleaks) | ✅ green on the milestone branch **[verified]** |
+| CI on GitHub (typecheck · lint · build · test, data-provider and agent emulator tests, web end-to-end, gitleaks) | ✅ green on the milestone branch **[verified]** |
 | The same steps locally, on Windows | ✅ **[verified by running]** |
 
 ## Open questions for the maintainer
