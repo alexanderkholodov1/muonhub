@@ -15,7 +15,7 @@ import { createWriteStream } from "node:fs";
 import { loadConfig, DEFAULT_CONFIG_PATH } from "./config.js";
 import { runCapture } from "./capture/capture.js";
 import { fetchControlStatus } from "./panel/control-client.js";
-import { verifyPanelListener } from "./panel/listener-check.js";
+import { verifyPanelListenerOn } from "./panel/listener-check.js";
 import { readPanelToken } from "./panel/token.js";
 import { createShutdown } from "./shutdown.js";
 import { buildDaemon, AGENT_VERSION, loadBinding, stateFile } from "./runtime.js";
@@ -105,7 +105,7 @@ async function main(argv: string[]): Promise<number> {
       // Without socket activation, make sure the process on the port is the service before
       // revealing the token. (Under muonhub-agent-panel.socket systemd itself holds the port.)
       if (!args.includes("--skip-listener-check")) {
-        const check = verifyPanelListener(config.panel.port);
+        const check = verifyPanelListenerOn(process.platform, config.panel.port);
         if (!check.ok) {
           process.stderr.write(
             `refusing to print the panel token: ${check.reason}\n(for a development run use --skip-listener-check)\n`,

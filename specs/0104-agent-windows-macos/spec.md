@@ -46,6 +46,10 @@ every platform.
 - **FR6 — macOS installer** (`apps/agent/deploy/macos/install.sh`, `sudo`): Node.js 24
   (`darwin-arm64` or `darwin-x64`) verified the same way; a hidden role account `_muonhub`; the
   directories as 0750/0700 owned by it; a `launchd` daemon with `KeepAlive`. `--dry-run` as above.
+- **FR8 — `panel-url` off Linux.** Before printing the panel token it checks that the process
+  listening on the panel port runs as the service: on Windows its owner SID is LOCAL SERVICE
+  (`Get-NetTCPConnection` and the process owner, by SID so any language works); on macOS its uid is
+  `_muonhub` (`lsof`). Checked on Windows: a daemon run by another account is refused, naming it.
 - **FR7 — Unsigned scripts.** Code-signing costs money (B-P-03, nothing paid): the guide says how
   to run an unsigned script once (`powershell -ExecutionPolicy Bypass -File …`) and how to allow the
   Node runtime past Gatekeeper.

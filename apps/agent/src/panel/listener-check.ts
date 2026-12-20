@@ -6,6 +6,7 @@
  * accepted holder is pid 1, which keeps the socket under `muonhub-agent-panel.socket`).
  * Needs root to see other users' descriptors, which `panel-url` already requires.
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, readlinkSync } from "node:fs";
 
 export interface ListenerCheck {
@@ -87,4 +88,69 @@ export function verifyPanelListener(
         ok: false,
         reason: `no '${user}' process holds port ${String(port)} (is the service running? could another user hold it?)`,
       };
+}
+
+// ── Windows and macOS (spec 0104) ─────────────────────────────────────────────────────────────
+
+/** LOCAL SERVICE, the account the Windows scheduled task runs the agent as. */
+export const WINDOWS_SERVICE_SID = "S-1-5-19";
+export const MACOS_SERVICE_USER = "_muonhub";
+
+/** Every holder must be the service: `holders` are the owners (SID or uid) of the listening sockets. */
+export function judgeHolders(
+  holders: readonly string[],
+  service: string,
+  port: number,
+): ListenerCheck {
+  if (holders.length === 0) {
+    return { ok: false, reason: `nothing listens on 127.0.0.1:${String(port)}` };
+  }
+  const foreign = holders.find((h) => h !== service);
+  return foreign === undefined
+    ? { ok: true, reason: "" }
+    : { ok: false, reason: `port ${String(port)} is held by ${foreign}, not the agent's service` };
+}
+
+/** `lsof -F u` output → the uid of each listing process (`u<uid>` lines). */
+export function parseLsofUids(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .filter((l) => /^u\d+$/.test(l))
+    .map((l) => l.slice(1));
+}
+
+/** One owner SID per line, as the PowerShell query prints them. */
+export function parseSids(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => /^S-1-[0-9-]+$/.test(l));
+}
+
+/** Owners of the processes listening on 127.0.0.1:port; needs an administrator / root. */
+export function verifyPanelListenerOn(
+  platform: string,
+  port: number,
+  run: (cmd: string, args: string[]) => string = (cmd, args) =>
+    execFileSync(cmd, args, { encoding: "utf8", timeout: 15_000 }),
+): ListenerCheck {
+  if (platform === "win32") {
+    const script =
+      `Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort ${String(port)} ` +
+      `-ErrorAction SilentlyContinue | ForEach-Object { (Get-CimInstance Win32_Process ` +
+      `-Filter "ProcessId=$($_.OwningProcess)" | Invoke-CimMethod -MethodName GetOwnerSid).Sid }`;
+    const out = run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]);
+    return judgeHolders(parseSids(out), WINDOWS_SERVICE_SID, port);
+  }
+  if (platform === "darwin") {
+    const uid = run("id", ["-u", MACOS_SERVICE_USER]).trim();
+    let out: string;
+    try {
+      out = run("lsof", ["-nP", `-iTCP@127.0.0.1:${String(port)}`, "-sTCP:LISTEN", "-F", "u"]);
+    } catch {
+      out = ""; // lsof exits 1 when nothing matches
+    }
+    return judgeHolders(parseLsofUids(out), uid, port);
+  }
+  return verifyPanelListener(port);
 }

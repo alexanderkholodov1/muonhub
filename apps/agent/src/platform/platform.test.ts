@@ -64,3 +64,22 @@ describe("usb-serial: device paths (FR4)", () => {
     await expect(resolvePortPath("usb-serial:NONE", ports)).rejects.toThrow(/NONE/);
   });
 });
+
+describe("panel-url listener check off Linux", () => {
+  it("accepts only the service as holder of the panel port", async () => {
+    const { judgeHolders, parseLsofUids, parseSids, verifyPanelListenerOn } =
+      await import("../panel/listener-check.js");
+    expect(parseSids("S-1-5-19\r\n\r\nS-1-5-21-1-2-3-1001\n")).toEqual([
+      "S-1-5-19",
+      "S-1-5-21-1-2-3-1001",
+    ]);
+    expect(parseLsofUids("p412\nu299\nf7\n")).toEqual(["299"]);
+    expect(judgeHolders(["S-1-5-19"], "S-1-5-19", 8787).ok).toBe(true);
+    expect(judgeHolders(["S-1-5-19", "S-1-5-21-9"], "S-1-5-19", 8787).reason).toMatch(/S-1-5-21-9/);
+    expect(judgeHolders([], "S-1-5-19", 8787).reason).toMatch(/nothing listens/);
+    const mac = verifyPanelListenerOn("darwin", 8787, (cmd) =>
+      cmd === "id" ? "299\n" : "p1\nu299\n",
+    );
+    expect(mac.ok).toBe(true);
+  });
+});
