@@ -17,3 +17,4 @@ export * from "./science.js";
 export * from "./muography.js";
 export * from "./sampled.js";
 export * from "./device-types/seismometer.js";
+export * from "./operations.js";

@@ -18,6 +18,7 @@ import type { MinuteRangeQuery } from "./pagination.js";
 import type { ScienceApi } from "./science-api.js";
 import type { SampledApi } from "./sampled.js";
 import type { CatalogueApi } from "./catalogue.js";
+import type { OperationsApi } from "./operations.js";
 
 export type Unsubscribe = () => void;
 
@@ -345,7 +346,8 @@ export interface DataProviderV2
     LiveApi,
     StatusApi,
     ScienceApi,
-    CatalogueApi {
+    CatalogueApi,
+    OperationsApi {
   /** Releases connections. */
   close(): Promise<void>;
 }

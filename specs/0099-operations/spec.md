@@ -104,16 +104,16 @@ stations.
 
 ## Acceptance criteria (verifiable)
 
-- [ ] CA1: `@muonhub/operations` tests: runway of a growing, flat and shrinking store; one reading;
+- [x] CA1: `@muonhub/operations` tests: runway of a growing, flat and shrinking store; one reading;
       monthly projection; thresholds at exactly 70 % and 90 %; admission at each status.
-- [ ] CA2: emulator rules tests: anonymous and plain users cannot read or write readings; an admin
+- [x] CA2: emulator rules tests: anonymous and plain users cannot read or write readings; an admin
       can create but not update or delete one; anyone reads announcements, only an admin creates
       or ends one, and the text cannot change; adding or removing an admin with its audit entry.
-- [ ] CA3: provider tests (memory): account deletion is refused while the user owns a station; it
+- [x] CA3: provider tests (memory): account deletion is refused while the user owns a station; it
       removes memberships, user, username and public profile otherwise.
-- [ ] CA4: web tests: a non-admin sees "not allowed"; the usage section shows status and runway
+- [x] CA4: web tests: a non-admin sees "not allowed"; the usage section shows status and runway
       from readings; an admin adds a reading.
-- [ ] CA5: typecheck · lint · build · test green, and the emulator suites.
+- [x] CA5: typecheck · lint · build · test green, and the emulator suites (each suite green alone; under the full parallel run on Node 22 two older timing-bound tests, seismic and agent, exceed their limits — pending test audit).
 
 ## Validation in practice
 

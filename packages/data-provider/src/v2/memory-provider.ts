@@ -36,6 +36,7 @@ import { buildPublicStation, isPublic, newTransferId } from "./public-station.js
 import { describeFailure, parseEntries, type ListResult, type Page } from "./quarantine.js";
 import { memoryScience } from "./memory-science.js";
 import { memoryCatalogue } from "./catalogue.js";
+import { memoryOperations } from "./operations.js";
 
 type Listener = () => void;
 
@@ -683,9 +684,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
         type.status === "builtin" ||
         type.status === "verified" ||
         (user !== null &&
-          (type.status === "community" ||
-            type.status === "review" ||
-            type.authorUid === user.uid));
+          (type.status === "community" || type.status === "review" || type.authorUid === user.uid));
       return { ...all, items: all.items.filter(readable) };
     },
     async addCalibration(input) {
@@ -970,6 +969,26 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       updateDocFields,
       listDocs,
       hasDoc: (path) => store.docs.has(path),
+    }),
+
+    ...memoryOperations({
+      validate,
+      requireUid,
+      now,
+      getDocOrNull,
+      createDoc,
+      updateDocFields,
+      listDocs,
+      hasDoc: (path) => store.docs.has(path),
+      deleteDoc: (path) => void store.docs.delete(path),
+      stations: () => provider,
+      removeSignIn: (uid) => {
+        for (const [email, account] of store.accounts) {
+          if (account.uid === uid) store.accounts.delete(email);
+        }
+        refreshToken = null;
+        setUser(null);
+      },
     }),
 
     async close() {

@@ -51,3 +51,12 @@ export type { FaultKind, MemoryFault, MemoryProviderOptions } from "./memory-pro
 export type { ScienceApi } from "./science-api.js";
 export { memoryCatalogue, firebaseCatalogue, newCatalogueId } from "./catalogue.js";
 export type { CatalogueApi } from "./catalogue.js";
+export {
+  memoryOperations,
+  firebaseOperations,
+  newOperationsId,
+  AUDIT_PAGE_MAX,
+  ANNOUNCEMENTS_MAX,
+  RECENT_SIGN_IN_MS,
+} from "./operations.js";
+export type { OperationsApi, AuditQuery } from "./operations.js";

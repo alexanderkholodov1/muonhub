@@ -1010,6 +1010,68 @@ service cloud.firestore {
           && (isAdmin() || getAfter(/databases/$(database)/documents/deviceTypes/$(t)).data.get('authorUid', null) == me()));
     }
 
+    // ── Operations: usage readings and announcements (spec 0099) ─────────────────────────────
+
+    function figure(m, k) {
+      return !(k in m) || ((m[k] is int || m[k] is float) && m[k] >= 0 && m[k] <= 1000000000000000);
+    }
+
+    function validFigures(v) {
+      return v is map && v.size() >= 1
+        && v.keys().hasOnly(['rtdbStorageBytes', 'rtdbDownloadBytesMonth', 'rtdbConnectionsPeak',
+          'firestoreStorageBytes', 'firestoreReadsDay', 'firestoreWritesDay', 'firestoreDeletesDay',
+          'firestoreEgressBytesMonth', 'hostingStorageBytes', 'hostingTransferBytesDay',
+          'authMonthlyActiveUsers'])
+        && figure(v, 'rtdbStorageBytes') && figure(v, 'rtdbDownloadBytesMonth')
+        && figure(v, 'rtdbConnectionsPeak') && figure(v, 'firestoreStorageBytes')
+        && figure(v, 'firestoreReadsDay') && figure(v, 'firestoreWritesDay')
+        && figure(v, 'firestoreDeletesDay') && figure(v, 'firestoreEgressBytesMonth')
+        && figure(v, 'hostingStorageBytes') && figure(v, 'hostingTransferBytesDay')
+        && figure(v, 'authMonthlyActiveUsers');
+    }
+
+    // Readings are measurements: admins add them, nobody edits or removes one (a wrong reading is
+    // superseded by a newer one).
+    match /usageReadings/{readingId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll(['schemaVersion', 'id', 'takenAt', 'source', 'recordedBy', 'values'])
+        && request.resource.data.keys().hasOnly(['schemaVersion', 'id', 'takenAt', 'source', 'recordedBy', 'values', 'note'])
+        && request.resource.data.schemaVersion == 2
+        && request.resource.data.id == readingId && isId(readingId)
+        && pastMs(request.resource.data.takenAt)
+        && request.resource.data.source in ['console', 'monitoring']
+        && request.resource.data.recordedBy == me()
+        && validFigures(request.resource.data.values)
+        && (!('note' in request.resource.data) || str(request.resource.data.note, 0, 200));
+      allow update, delete: if false;
+    }
+
+    // Announcements are public notices. The text never changes; an admin ends one by moving
+    // `endsAt` earlier (never later, never before it starts). Lists are bounded.
+    match /announcements/{announcementId} {
+      allow get: if true;
+      allow list: if request.query.limit <= 20;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll(['schemaVersion', 'id', 'text', 'level', 'startsAt', 'endsAt', 'createdBy', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['schemaVersion', 'id', 'text', 'level', 'startsAt', 'endsAt', 'createdBy', 'createdAt'])
+        && request.resource.data.schemaVersion == 2
+        && request.resource.data.id == announcementId && isId(announcementId)
+        && str(request.resource.data.text, 1, 500)
+        && request.resource.data.level in ['info', 'warning']
+        && request.resource.data.startsAt is int && request.resource.data.startsAt >= 0
+        && request.resource.data.endsAt is int
+        && request.resource.data.endsAt > request.resource.data.startsAt
+        && request.resource.data.createdBy == me()
+        && recentMs(request.resource.data.createdAt);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endsAt'])
+        && request.resource.data.endsAt is int
+        && request.resource.data.endsAt < resource.data.endsAt
+        && request.resource.data.endsAt > resource.data.startsAt;
+      allow delete: if false;
+    }
+
     match /audit/{auditId} {
       allow get, list: if isAdmin();
       allow create: if signedIn()

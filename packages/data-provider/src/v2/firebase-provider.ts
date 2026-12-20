@@ -127,6 +127,7 @@ import {
 } from "./quarantine.js";
 import { firebaseScience } from "./firebase-science.js";
 import { firebaseCatalogue } from "./catalogue.js";
+import { firebaseOperations } from "./operations.js";
 
 /** Device type statuses anyone may read (firestore.rules, deviceTypeReadable). */
 const PUBLISHED_DEVICE_TYPE_STATUSES: v2.DeviceTypeStatus[] = ["builtin", "verified"];
@@ -1436,6 +1437,20 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       now,
       createStrict,
       listParsed,
+    }),
+
+    ...firebaseOperations({
+      fs,
+      auth,
+      guard,
+      parse: parseOrInvalid,
+      requireUid,
+      now,
+      createStrict,
+      listParsed,
+      serverDoc,
+      serverDocs,
+      stations: () => provider,
     }),
 
     close: () =>
