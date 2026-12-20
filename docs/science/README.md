@@ -5,6 +5,7 @@ The scientific basis of MuonHub and the references that scientific code must fol
 | Document | What it is |
 |---|---|
 | [`THEORETICAL-FOUNDATION.md`](THEORETICAL-FOUNDATION.md) | **The official scientific basis of the project.** What a single-SiPM detector can and cannot measure, the corrections (dead time, barometric, thermal), the amplitude spectrum, coincidence, Forbush decreases, statistics, and defensible AI/ML. Every physics claim in code, UI, and documentation must be consistent with it. |
+| [`MUOGRAPHY.md`](MUOGRAPHY.md) | How muograph hits become transmission and opacity, what is assumed until the real instrument is identified, and the software-only validation. |
 | [`SERIAL-FORMATS.md`](SERIAL-FORMATS.md) | Canonical reference for the detector serial formats inherited from v5 (CosmicWatch/MuNRa, JSON, key-value, CSV), with the open unit/column ambiguities and the 2026-10 audit status note. |
 | [`RESEARCH-NOTES-2026-10.md`](RESEARCH-NOTES-2026-10.md) | Sourced research notes (not decisions): open cosmic-ray data, simulation tooling, muography feasibility, seismic ↔ cosmic-ray correlation, offline precise timestamping. |
 

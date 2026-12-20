@@ -163,7 +163,12 @@ with log scale and the MPV marked. It is the closest to honest "energy physics".
 
 → **MuonHub implication:** a coincidence assembly (two or more stacked devices) enables reporting
 "muons" rigorously and with directionality. The v6 domain model represents it as an Assembly
-(ADR-004); the data model is specified in milestone M1.
+(ADR-004); the data model is specified in milestone M1. Implemented in `packages/physics`
+(spec 0095): accidentals in their exact Poisson form N₁(1 − e^(−2τc·R₂)) (≈ 2·τc·R₁·R₂·T for small
+rates) and the net count N_net = (N_obs − A) / (1 − A/N_ref), which corrects for reference events
+that already hold a true partner (`coincidence.ts`); the étendue and expected rates of a stacked
+pair from the assembly's geometry (`geometry.ts`). A muograph is the many-strip case of the same
+idea: [`MUOGRAPHY.md`](MUOGRAPHY.md).
 
 ---
 
@@ -243,6 +248,10 @@ muon↔neutron correlation views.
 
 → **MuonHub implication:** charts/alerts use long rolling windows; AI respects these
 limits (no "anomalies" over one minute). Reinforces C1/C3 of `docs/archive/planning/06-AI-DESIGN.md`.
+Correlations between autocorrelated series (two streams, or a stream and the seismic channel) use
+an effective sample size (Bretherton et al. 1999, `compare.ts`) or surrogates that keep the
+autocorrelation (phase randomization, circular block bootstrap; `surrogates.ts`), never the naive
+N.
 
 ---
 
@@ -290,3 +299,18 @@ agent adapts them to es/en/pt-BR for the educational texts.
 - NMDB (Neutron Monitor Database); NOAA SWPC; NASA DONKI.
 
 > Verify and complete citations (DOI/links) when preparing the scientific article (launch milestone M7).
+
+---
+
+## 14. Muography and the seismic channel (new instruments)
+
+- **Muography** (spec 0096): transmission of muons through a target against the open sky, and the
+  opacity it implies. Basis, assumptions and validation status: [`MUOGRAPHY.md`](MUOGRAPHY.md).
+  Results so far are software-only self-consistency; physical validation is outstanding.
+- **Seismic channel** (spec 0097): a seismometer beside a particle detector is first a
+  **systematics channel**: vibration, tilt and shared power or temperature can move a particle rate,
+  and the seismic features flag those minutes. Any association with the particle rate is tested only
+  through a pre-registered, hashed protocol whose null keeps the autocorrelation of both series and
+  covers every searched lag, observable and window. A result below α is an exploratory signal to
+  investigate (instrumental causes first), **never a replication of published claims and never an
+  earthquake forecast**; every view shows this notice.
