@@ -62,7 +62,9 @@ describeEmu("history streams — Realtime Database mirror", () => {
     // Still nothing before its own `since`.
     const before = YEAR_2021 - 60_000;
     await assertFails(
-      dbAs(env, "agent").ref(`minutes/${NEW_STREAM_1}/${minuteKey(before)}`).set(minute(before)),
+      dbAs(env, "agent")
+        .ref(`minutes/${NEW_STREAM_1}/${minuteKey(before)}`)
+        .set(minute(before)),
     );
   });
   it("a live stream (no flag) keeps the 7-day bound", async () => {
