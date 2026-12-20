@@ -106,6 +106,24 @@ v5 bridge), restarts.
 | Machine rebooted, clock not yet synchronized | Minutes are **held** until `timedatectl` reports `NTPSynchronized=yes` (up to 10 min); after that they are produced with `timeProvenance.source: "none"`, never labelled `ntp`. | Check NTP (`timedatectl`, `chronyc tracking`). |
 | Process killed or power cut | On start the open session is closed (`powerLoss` if the last raw line predates the boot, otherwise `unknown`), the minute that was only in memory is counted as discarded, and the hour summary is rebuilt from the minutes stored locally. Raw lines remain. | None. |
 
+## A station without a network (spec 0100)
+
+Recording needs no network: minutes wait in the local outbox. For a station that never connects:
+
+- **Clock.** With a GPS receiver and its PPS line disciplining chrony (reference `PPS`, `GPS`,
+  `NMEA`, `GPSD` or `SHM0/1` in `chronyc tracking`), minutes carry `timeProvenance.source: "gps"`.
+  With only a battery-backed real-time clock, set `clock: { rtc: true }` in the configuration:
+  minutes then say `rtc` (time kept since the RTC was last set; no offset is claimed) instead of
+  `none`. An RTC is the minimum; GPS PPS is recommended.
+- **Carry the data.** On the station: `sudo -u muonhub muonhub-agent bundle export /media/usb/bundle-1`
+  writes everything waiting for upload into a new folder sealed by `SHA256SUMS` (check it anywhere
+  with `sha256sum -c SHA256SUMS`), with each session's time provenance and the clock log.
+- **Upload it.** On a connected machine whose agent is bound to **the same stream**:
+  `muonhub-agent bundle import /media/usb/bundle-1`. The bundle is refused if a file changed, a
+  file is missing or added, or it holds another stream's data. Items already queued are skipped,
+  and minutes are write-once on the server, so importing twice, or a station that later connects
+  and uploads by itself, never duplicates data. Minutes keep their true timestamps.
+
 ## Revoke a machine
 
 1. Remove the agent account's membership of the station (or disable the account, or change its

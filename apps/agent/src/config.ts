@@ -84,6 +84,8 @@ export const AgentConfigSchema = z.strictObject({
     })
     .prefault({}),
   mirror: z.strictObject({ enabled: z.boolean().default(true) }).prefault({}),
+  /** `rtc: true` on a station with a battery-backed real-time clock and no network (spec 0100). */
+  clock: z.strictObject({ rtc: z.boolean().default(false) }).prefault({}),
   disk: z
     .strictObject({
       lowBytes: z.number().int().positive().default(2_000_000_000),

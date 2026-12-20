@@ -135,6 +135,7 @@ export async function buildDaemon(
     silenceWindowMs: config.silenceWindowSec * 1000,
     disk: config.disk,
     holdForClock: !synthetic,
+    rtcClock: config.clock.rtc,
     synthetic,
     bootTimeMs: Date.now() - uptime() * 1000,
   });

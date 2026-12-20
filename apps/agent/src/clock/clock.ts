@@ -12,9 +12,14 @@ export interface ClockReading {
   /** Offset of the system clock from its reference, ms (0 when unknown). */
   offsetMs: number;
   driftPpm?: number;
+  /** chrony's reference (an NTP server, or a local reference clock such as "PPS" or "GPS"). */
+  reference?: string;
   /** False when no tool could be queried at all. */
   known: boolean;
 }
+
+/** chrony reference names of a GPS receiver or its pulse-per-second line (spec 0100 FR7). */
+const GPS_REFERENCES = new Set(["PPS", "GPS", "NMEA", "GPSD", "SHM0", "SHM1"]);
 
 export interface ClockProbe {
   read(): Promise<ClockReading>;
@@ -28,13 +33,22 @@ function run(cmd: string, args: string[], timeoutMs = 5000): Promise<string | nu
   });
 }
 
-/** Parses `chronyc -c tracking` (CSV): field 4 = system time offset (s), field 7 = frequency (ppm). */
-export function parseChronyTracking(csv: string): { offsetMs: number; driftPpm: number } | null {
+/**
+ * Parses `chronyc -c tracking` (CSV): field 1 = reference name, field 4 = system time offset (s),
+ * field 7 = frequency (ppm).
+ */
+export function parseChronyTracking(
+  csv: string,
+): { offsetMs: number; driftPpm: number; reference: string } | null {
   const f = csv.trim().split(",");
   const off = Number(f[4]);
   const ppm = Number(f[7]);
   if (f.length < 8 || !Number.isFinite(off)) return null;
-  return { offsetMs: off * 1000, driftPpm: Number.isFinite(ppm) ? ppm : 0 };
+  return {
+    offsetMs: off * 1000,
+    driftPpm: Number.isFinite(ppm) ? ppm : 0,
+    reference: (f[1] ?? "").trim(),
+  };
 }
 
 export function createSystemClockProbe(): ClockProbe {
@@ -47,7 +61,7 @@ export function createSystemClockProbe(): ClockProbe {
         known: td !== null || parsed !== null,
         synchronized: td?.trim() === "yes",
         offsetMs: parsed?.offsetMs ?? 0,
-        ...(parsed === null ? {} : { driftPpm: parsed.driftPpm }),
+        ...(parsed === null ? {} : { driftPpm: parsed.driftPpm, reference: parsed.reference }),
       };
     },
   };
@@ -65,8 +79,9 @@ export class ClockGate {
 
   constructor(
     private readonly now: () => number,
-    options: { hold: boolean; holdMs?: number } = { hold: true },
+    options: { hold: boolean; holdMs?: number; rtc?: boolean } = { hold: true },
   ) {
+    this.rtc = options.rtc ?? false;
     this.started = now();
     this.measuredAt = this.started;
     this.holdingNow = options.hold;
@@ -74,6 +89,8 @@ export class ClockGate {
   }
 
   private readonly holdMs: number;
+  /** The operator declared a battery-backed real-time clock (an offline station). */
+  private readonly rtc: boolean;
 
   /** True while minutes must be held back (boot, clock not yet synchronized). */
   get holding(): boolean {
@@ -107,12 +124,25 @@ export class ClockGate {
     for (const fn of this.releasedListeners) fn(how);
   }
 
+  /**
+   * Synchronized to a GPS or PPS reference → `gps`; to anything else → `ntp`; not synchronized on a
+   * machine with a declared RTC → `rtc` (time kept by the RTC since its last setting, offset
+   * unknown); otherwise `none`. Offset and drift are reported only for a synchronized clock.
+   */
   provenance(): v2.TimeProvenance {
-    const source = this.reading.synchronized ? "ntp" : "none";
+    const r = this.reading;
+    const source: v2.TimeProvenance["source"] = r.synchronized
+      ? GPS_REFERENCES.has((r.reference ?? "").toUpperCase())
+        ? "gps"
+        : "ntp"
+      : this.rtc
+        ? "rtc"
+        : "none";
+    const synced = source === "ntp" || source === "gps";
     return {
       source,
-      offsetMs: source === "ntp" ? this.reading.offsetMs : 0,
-      ...(source === "ntp" && this.reading.driftPpm !== undefined
+      offsetMs: synced ? r.offsetMs : 0,
+      ...(synced && r.driftPpm !== undefined
         ? { driftPpm: this.reading.driftPpm }
         : {}),
       measuredAt: this.measuredAt,

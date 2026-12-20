@@ -55,6 +55,8 @@ export interface AgentDeps {
   };
   publishPublic?: boolean;
   clockHoldMs?: number;
+  /** A battery-backed real-time clock is fitted (config `clock.rtc`). */
+  rtcClock?: boolean;
 }
 
 export class Agent {
@@ -97,6 +99,7 @@ export class Agent {
     this.gate = new ClockGate(this.now, {
       hold: d.holdForClock,
       ...(d.clockHoldMs === undefined ? {} : { holdMs: d.clockHoldMs }),
+      ...(d.rtcClock === true ? { rtc: true } : {}),
     });
     this.parser = createParser(d.deviceType);
     this.framer = new LineFramer({ recordMarker: d.deviceType.parser.recordMarker });

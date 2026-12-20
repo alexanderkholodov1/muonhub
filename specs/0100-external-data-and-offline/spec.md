@@ -1,6 +1,6 @@
 # 0100 — External data and offline collection
 
-- **Status:** in-progress (external data built; offline collection next)
+- **Status:** in-progress (external data and offline collection built; references next)
 - **Release:** `v6.0.0` (branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`)
 - **Owner:** Adjutant (writes, implements); physicist, security and code reviewers before the PR
 - **Depends on:** spec 0095 (comparison physics: alignment, correlation with n_eff, lagged
@@ -41,8 +41,13 @@ It is not: a store of external data in MuonHub's database, a forecast, or a clai
   the best of many lags looks stronger than it is; the citations of the sources used. The page says
   that the muon rate is not pressure-corrected and that a correlation is exploratory.
 - **FR6 — Open data references (B-M4-08).** Pending.
-- **FR7 — Offline collection (B-M4-09).** Pending: RTC/GPS time quality, sealed session bundles
-  (data, manifest, checksums, clock log), upload later without duplicates.
+- **FR7 — Offline collection (B-M4-09).** Time quality: a clock disciplined by a GPS/PPS reference
+  is labelled `gps`; an unsynchronized clock on a station that declares an RTC (`clock.rtc`) is
+  labelled `rtc`, with no offset claimed; otherwise `ntp` or `none` as before. Sealed bundles:
+  `muonhub-agent bundle export <folder>` writes the pending upload items, sessions and clock log
+  with `SHA256SUMS`; `bundle import <folder>` checks the sums and the file set, refuses items of a
+  stream other than the importing agent's (the uploader sends every item to its own stream), and
+  enqueues them; already-queued items and write-once minutes make re-imports harmless.
 
 ## Acceptance criteria
 
@@ -54,5 +59,8 @@ It is not: a store of external data in MuonHub's database, a forecast, or a clai
 - [x] CA3: web tests: each source's file recognised (saved HTML pages included); a stream that
       follows Oulu correlates with r > 0.99 and, being slow, gets no p-value; a refused fetch is
       explained.
-- [ ] CA4: FR6 and FR7 built and tested.
+- [x] CA4: agent tests: export, sealed sums, clock log; import once, re-import adds nothing;
+      another stream's bundle refused; altered, missing or extra files refused; GPS/PPS → `gps`,
+      declared RTC → `rtc` without an offset.
+- [ ] CA6: FR6 (open data references) written.
 - [ ] CA5: physicist review of FR4 and FR5 wording.

@@ -17,7 +17,8 @@ import { fetchControlStatus } from "./panel/control-client.js";
 import { verifyPanelListener } from "./panel/listener-check.js";
 import { readPanelToken } from "./panel/token.js";
 import { createShutdown } from "./shutdown.js";
-import { buildDaemon, AGENT_VERSION, stateFile } from "./runtime.js";
+import { buildDaemon, AGENT_VERSION, loadBinding, stateFile } from "./runtime.js";
+import { BundleError, exportBundle, importBundle } from "./bundle/bundle.js";
 import { openLocalStore } from "./store/sqlite.js";
 import { runSampledCommand } from "./sampled/cli.js";
 
@@ -156,8 +157,49 @@ async function main(argv: string[]): Promise<number> {
       store.close();
       return 0;
     }
+    case "bundle": {
+      // Offline stations (spec 0100 FR7): `bundle export <folder>` on the station, `bundle import
+      // <folder>` on an agent bound to the same stream that has a network.
+      const [sub, dir] = args;
+      if ((sub !== "export" && sub !== "import") || dir === undefined || dir.startsWith("--")) {
+        out("usage: muonhub-agent bundle <export|import> <folder> [--config path]");
+        return 2;
+      }
+      const config = await loadConfig(configPath(args));
+      const store = await openLocalStore({
+        path: stateFile(config, "agent.db"),
+        driver: config.storage.driver,
+      });
+      try {
+        if (sub === "export") {
+          const m = exportBundle(store, dir, { agentVersion: AGENT_VERSION, now: Date.now() });
+          out(`bundle written to ${dir}: ${JSON.stringify(m.items)}`);
+        } else {
+          const streamId = loadBinding(config)?.streamId;
+          if (streamId === undefined) {
+            out("this agent is not bound to a stream; bind it to the bundle's stream first");
+            return 2;
+          }
+          const r = importBundle(store, dir, { streamId, now: Date.now() });
+          out(
+            `${String(r.added)} items queued for upload, ${String(r.alreadyThere)} already there`,
+          );
+        }
+        return 0;
+      } catch (e) {
+        if (e instanceof BundleError) {
+          out(`bundle refused: ${e.message}`);
+          return 1;
+        }
+        throw e;
+      } finally {
+        store.close();
+      }
+    }
     default:
-      out("usage: muonhub-agent <run|capture|panel-url|status|outbox|version> [--config path]");
+      out(
+        "usage: muonhub-agent <run|capture|panel-url|status|outbox|bundle|version> [--config path]",
+      );
       return cmd === undefined || cmd === "help" ? 0 : 2;
   }
 }
