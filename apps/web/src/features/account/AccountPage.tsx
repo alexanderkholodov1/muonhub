@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Account settings (v5 parity, "User Settings"): the display name shown to fellow members. The
+ * Account settings (v5 parity, "User Settings"): the display name shown to fellow members, and
+ * account deletion (spec 0099 FR10). The
  * email is the sign-in identity and is not changed here; the language is switched in the header.
  */
 import React, { useState, type FormEvent, type ReactNode } from "react";
@@ -13,6 +14,7 @@ import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
+import { DeleteAccount } from "./DeleteAccount";
 
 export function AccountPage(): ReactNode {
   const provider = useDataProvider();
@@ -79,6 +81,9 @@ export function AccountPage(): ReactNode {
           </Button>
           {message !== null && <p role={message.ok ? "status" : "alert"}>{message.text}</p>}
         </form>
+      )}
+      {profile.status === "ready" && profile.data !== null && (
+        <DeleteAccount username={profile.data.username} email={user?.email ?? null} />
       )}
     </div>
   );

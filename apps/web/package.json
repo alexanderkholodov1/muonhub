@@ -21,6 +21,7 @@
     "@muonhub/byod": "workspace:*",
     "@muonhub/data-provider": "workspace:*",
     "@muonhub/external-data": "workspace:*",
+    "@muonhub/operations": "workspace:*",
     "@muonhub/muography": "workspace:*",
     "@muonhub/physics": "workspace:*",
     "@muonhub/seismic": "workspace:*",

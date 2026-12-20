@@ -7,6 +7,8 @@ import { LogOut } from "lucide-react";
 import { Button } from "@muonhub/ui";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
+import { useResource } from "@/lib/data/useResource";
+import { AnnouncementBanner } from "@/features/admin/AnnouncementBanner";
 import { errorMessage } from "@/lib/errors";
 import { usePathname } from "next/navigation";
 import { t } from "@/i18n/t";
@@ -23,6 +25,10 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
   const [error, setError] = useState<string | null>(null);
   const { locale, setLocale } = useLocale();
   const pathname = usePathname();
+  // Whether to show the admin link; the admin page and the rules check again on their own.
+  const admin = useResource(provider !== null && user !== null ? `admin:${user.uid}` : null, () =>
+    provider === null ? Promise.resolve(false) : provider.amIAdmin(),
+  );
   const links = [
     { href: "/", label: t("nav.home"), current: pathname === "/" },
     { href: "/#live-data", label: t("nav.live"), current: false },
@@ -117,6 +123,11 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
                 <Link className="block underline" href="/app/external">
                   {t("nav.external")}
                 </Link>
+                {admin.status === "ready" && admin.data && (
+                  <Link className="block underline" href="/app/admin">
+                    {t("nav.admin")}
+                  </Link>
+                )}
                 <Button
                   size="lg"
                   variant="secondary"
@@ -132,6 +143,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
           )}
         </nav>
       </div>
+      {user !== null && <AnnouncementBanner uid={user.uid} />}
       {(error ?? authError) && (
         <p className="mx-auto max-w-6xl px-6 pb-4" role="alert">
           {error ?? authError}

@@ -149,6 +149,9 @@ importers:
       '@muonhub/muography':
         specifier: workspace:*
         version: link:../../packages/muography
+      '@muonhub/operations':
+        specifier: workspace:*
+        version: link:../../packages/operations
       '@muonhub/physics':
         specifier: workspace:*
         version: link:../../packages/physics

@@ -7,6 +7,7 @@ import { enSeismic } from "./en-seismic";
 import { enMuography } from "./en-muography";
 import { enCatalogue } from "./en-catalogue";
 import { enExternal } from "./en-external";
+import { enAdmin } from "./en-admin";
 
 export const en = {
   "app.name": "MuonHub",
@@ -562,6 +563,7 @@ export const en = {
   ...enMuography,
   ...enCatalogue,
   ...enExternal,
+  ...enAdmin,
 } as const;
 
 export type MessageKey = keyof typeof en;
