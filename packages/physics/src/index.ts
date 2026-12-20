@@ -164,3 +164,4 @@ export type {
   SurrogateTestResult,
   Uniform,
 } from "./surrogates.js";
+export { median } from "./math.js";

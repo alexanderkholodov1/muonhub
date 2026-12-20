@@ -1,0 +1,31 @@
+{
+  "name": "@muonhub/external-data",
+  "private": true,
+  "description": "External space-weather and cosmic-ray data (NOAA SWPC, NASA DONKI, GFZ Kp, Kyoto Dst, NMDB): source catalogue, validating parsers, browser fetch for CORS-open sources, and a deterministic Forbush-decrease detector (spec 0100)",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run --coverage",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@muonhub/physics": "workspace:*",
+    "zod": "catalog:"
+  }
+}
