@@ -126,10 +126,11 @@ Recording needs no network: minutes wait in the local outbox. For a station that
 
 ## Import a historical file (spec 0103)
 
-On a bound, signed-in agent: `muonhub-agent import <file> --dry-run` first, then without
+On a bound, signed-in agent, as the agent's user (its state directory is private) and with a file
+that user can read: `sudo -u muonhub muonhub-agent import <file> --dry-run` first, then without
 `--dry-run`. The file goes through the agent's own parser and minute aggregation into a **history
-stream** of the agent's station (created on the first upload; a live stream's past is never
-written). Formats, detected from the first lines (`--format` overrides):
+stream** of the agent's station (created on the first upload; the agent never writes a live
+stream's past). Formats, detected from the first lines (`--format` overrides):
 
 | Format | Lines | Time of each line |
 |---|---|---|
@@ -142,7 +143,9 @@ A file can be gzip-compressed; a ZIP must be extracted first. The import is refu
 Firestore writes (split the file). `--stream <id>` adds a file to an existing history stream of the
 station, only where that stream holds no minutes yet. Each file is staged in
 `<stateDir>/imports/<hash>/`; the same command resumes an interrupted upload or does nothing once
-done. v5 JSON session and profile files are converted by the migration tool, not here.
+done, and a file already imported from another machine is found on the server and not uploaded
+again. If the server refuses items the command lists them and exits 1. With `--stream`, a file older
+than that stream's first minute is refused item by item: import it into a new history stream. v5 JSON session and profile files are converted by the migration tool, not here.
 
 ## Revoke a machine
 

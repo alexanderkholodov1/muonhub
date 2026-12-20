@@ -206,11 +206,22 @@ describe("upload (CA3)", () => {
     const file = join(stateDir, "lab.log");
     writeFileSync(file, files.mirror());
     const out: string[] = [];
-    const run = () =>
-      runImport(
-        { file, dryRun: false },
-        { config, print: (l) => out.push(l), provider, auth, sleep: () => Promise.resolve() },
+    /** `elsewhere`: another machine (an empty state directory) importing the gzip copy. */
+    const run = (elsewhere = false) => {
+      const dir = elsewhere ? tempDir() : stateDir;
+      const target = elsewhere ? join(dir, "lab.log.gz") : file;
+      if (elsewhere) writeFileSync(target, gzipSync(files.mirror()));
+      return runImport(
+        { file: target, dryRun: false },
+        {
+          config: { ...config, stateDir: dir },
+          print: (l) => out.push(l),
+          provider,
+          auth,
+          sleep: () => Promise.resolve(),
+        },
       );
+    };
     return { memory, provider, run, out };
   }
 
@@ -226,6 +237,10 @@ describe("upload (CA3)", () => {
     const rtdbSize = w.memory.rtdb.size;
     expect(await w.run()).toBe(0);
     expect(w.out.at(-1)).toMatch(/already imported/);
+    // Another machine, the same content compressed: found on the server, nothing new.
+    expect(await w.run(true)).toBe(0);
+    expect(w.out.at(-1)).toMatch(/already imported into history stream/);
     expect(w.memory.rtdb.size).toBe(rtdbSize);
+    expect([...w.memory.docs.keys()].filter((k) => /^streams\/[^/]+$/.test(k))).toHaveLength(1);
   });
 });

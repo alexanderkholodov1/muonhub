@@ -24,7 +24,17 @@ import {
   parseZonedInstant,
   type ImportFormat,
 } from "./formats.js";
-import { describeStage, hashFile, refusal, stageFile, type StageReport } from "./importer.js";
+import {
+  describeStage,
+  hashFile,
+  importSessionIds,
+  refusal,
+  stageFile,
+  type StageReport,
+} from "./importer.js";
+
+/** Internal: the file is already on the server (the staging is discarded, exit 0). */
+const ALREADY = -1;
 
 export const IMPORT_USAGE =
   "usage: muonhub-agent import <file> [--format agent-mirror|v5-bridge|detector-log] [--utc-offset ±HH:MM] [--start ISO-with-zone] [--stream history-stream-id] [--dry-run] [--config path]";
@@ -71,7 +81,13 @@ export function parseImportArgs(args: readonly string[]): ImportArgs {
   };
 }
 
-const META = { state: "import.state", stream: "import.stream", report: "import.report" } as const;
+const META = {
+  state: "import.state",
+  stream: "import.stream",
+  /** "1": the import creates its history stream (no --stream). */
+  created: "import.created",
+  report: "import.report",
+} as const;
 
 export interface ImportDeps {
   config: AgentConfig;
@@ -126,6 +142,7 @@ export async function runImport(args: ImportArgs, d: ImportDeps): Promise<number
     const streamId = staged ?? args.stream ?? dp.newStreamId();
     if (state === null) {
       store.setMeta(META.stream, streamId);
+      if (staged === null && args.stream === undefined) store.setMeta(META.created, "1");
       try {
         report = await stageFile({
           file: args.file,
@@ -163,7 +180,12 @@ export async function runImport(args: ImportArgs, d: ImportDeps): Promise<number
       discard();
       return 0;
     }
-    return await upload(store, streamId, report, binding, d, now);
+    const code = await upload(store, streamId, sha, report, binding, d, now);
+    if (code === ALREADY) {
+      discard();
+      return 0;
+    }
+    return code;
   } catch (e) {
     if (e instanceof ImportError) {
       print(`import refused: ${e.message}`);
@@ -178,6 +200,7 @@ export async function runImport(args: ImportArgs, d: ImportDeps): Promise<number
 async function upload(
   store: LocalStore,
   streamId: string,
+  sha: string,
   report: StageReport,
   binding: { stationId: string; deviceId: string },
   d: ImportDeps,
@@ -210,28 +233,49 @@ async function upload(
     return 1;
   }
   if (store.getMeta("import.streamReady") === null) {
-    const existing = await provider.getStream(streamId);
-    if (existing === null) {
+    // A stream this import creates (never read first: the rules deny reading a missing stream).
+    if (store.getMeta(META.created) === "1") {
+      // The same file imported before, from any machine: its first session id is derived from the
+      // file, so a history stream of the station holding it already has this file's data.
+      const firstSession = importSessionIds(sha)();
+      const streams = await provider.listStreams(binding.stationId);
+      for (const s of streams.items) {
+        if (s.origin !== "import" || s.id === streamId) continue;
+        if ((await provider.getSession(s.id, firstSession)) !== null) {
+          print(`this file was already imported into history stream ${s.id}: nothing uploaded`);
+          return ALREADY;
+        }
+      }
       const station = await provider.getStation(binding.stationId);
       if (station === null) {
         print("the agent's station cannot be read: check its binding");
         return 1;
       }
-      await provider.createStream(
-        v2.StreamSchema.parse({
-          schemaVersion: 2,
-          id: streamId,
-          ownerUid: station.ownerUid,
-          stationId: binding.stationId,
-          deviceId: binding.deviceId,
-          status: "stopped",
-          createdAt: now(),
-          origin: "import",
-        }),
-        { since: first },
-      );
+      try {
+        await provider.createStream(
+          v2.StreamSchema.parse({
+            schemaVersion: 2,
+            id: streamId,
+            ownerUid: station.ownerUid,
+            stationId: binding.stationId,
+            deviceId: binding.deviceId,
+            status: "stopped",
+            createdAt: now(),
+            origin: "import",
+          }),
+          { since: first },
+        );
+      } catch (e) {
+        // Created by an earlier run that stopped before recording it.
+        if (!(e instanceof dp.DataProviderError && e.code === "already-exists")) throw e;
+      }
       print(`history stream ${streamId} created on station ${binding.stationId}`);
     } else {
+      const existing = await provider.getStream(streamId);
+      if (existing === null) {
+        print(`stream ${streamId} does not exist`);
+        return 2;
+      }
       if (existing.origin !== "import" || existing.stationId !== binding.stationId) {
         print(`stream ${streamId} is not a history stream of this agent's station`);
         return 2;
@@ -279,13 +323,16 @@ async function upload(
     }
     await sleep(1000);
   }
-  const parked = uploader.depth().parked;
+  const parked = store.parkedItems(1000);
+  if (parked.length > 0) {
+    // Not done: the server refused these items (rules, or data already there, never overwritten).
+    print(`${String(parked.length)} items were refused by the server; the import is not complete:`);
+    for (const i of parked.slice(0, 10)) {
+      print(`  ${i.kind} ${new Date(i.ts).toISOString()} ${i.lastError ?? ""}`);
+    }
+    return 1;
+  }
   store.setMeta(META.state, "done");
-  print(
-    `done: ${String(report.minutes)} minutes in history stream ${streamId}` +
-      (parked > 0
-        ? `; ${String(parked)} items were not written because the server already holds other data at those times (never overwritten); they stay in ${stateFile(config, "imports")}`
-        : ""),
-  );
+  print(`done: ${String(report.minutes)} minutes in history stream ${streamId}`);
   return 0;
 }

@@ -70,10 +70,10 @@ export interface StageReport {
   firestoreWrites: number;
 }
 
-/** SHA-256 of the file's bytes (as stored, compressed or not). */
+/** SHA-256 of the file's content (decompressed), so a file and its gzip copy are the same file. */
 export async function hashFile(path: string): Promise<string> {
   const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+  for await (const chunk of openText(path)) hash.update(chunk as Buffer);
   return hash.digest("hex");
 }
 

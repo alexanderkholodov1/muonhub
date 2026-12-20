@@ -54,9 +54,12 @@ temperature and pressure, partial minutes kept); their mapping lives once, in th
   device, a stream with `origin: "import"` whose `since` is the file's first complete minute
   (`streamStation.history: true`); later imports may name an existing history stream
   (`--stream <id>`). Live streams keep the 7-day `since` rule unchanged.
-- **FR5 — Idempotent upload.** Each file gets its own local store (`<stateDir>/imports/<sha12>/`),
-  keyed by the file's SHA-256, with session ids derived from it, so running the same import again
-  resumes or adds nothing. The normal uploader sends the items to the history stream; minutes are
+- **FR5 — Idempotent upload.** Each file gets its own local store (`<stateDir>/imports/<sha16>/`),
+  keyed by the SHA-256 of its decompressed content, with session ids derived from it, so running
+  the same import again resumes or adds nothing. Before creating a history stream the agent looks
+  for the file's first session in the station's history streams, so the same file (or its gzip
+  copy) imported from another machine adds nothing either. An upload with items the server refused
+  is reported as incomplete (exit 1), never as done. The normal uploader sends the items to the history stream; minutes are
   write-once on the server, so a minute that already exists is kept and counted, never overwritten
   (ADR-006; v5's "keep uploaded data" is not offered).
 - **FR6 — Provenance.** Imported sessions carry `timeProvenance.source: "none"` and an optional
@@ -72,6 +75,12 @@ temperature and pressure, partial minutes kept); their mapping lives once, in th
 - **Security (ADR-009):** the history flag is create-once; `since` of a history stream is bounded
   (≥ 2010-01-01, ≤ now + 2 min); the Firestore stream's `origin` is immutable; negative emulator
   tests: a live stream cannot take an old `since`, nor gain the flag later.
+- **Known limit (for the security review):** the RTDB flag `history: true` (which admits old
+  minutes) and the Firestore label `origin: "import"` (which users see) live in two databases whose
+  rules cannot read each other. The agent always writes both, but an owner's or editor's own client
+  could register a mirror with the flag for a stream whose document has no `origin`, and backfill a
+  stream that looks live. Only members with write rights can do it, on their own station; closing
+  it needs a server-side check (not available on the free plan) or a periodic audit of the two.
 
 ## Data integrity (ADR-006)
 
@@ -97,10 +106,12 @@ the server is replaced. Times are never fabricated (FR1).
 - [x] CA2: known answer: simulator lines rendered as an agent-mirror file give the same minutes as
       the live pipeline over the same lines.
 - [x] CA3: importing the same file twice adds nothing; a minute already on the server is kept.
-- [x] CA4: emulator rules tests for history streams (FR4 and the security requirements).
+- [x] CA4: emulator rules tests for history streams (FR4 and the security requirements), and an
+      end-to-end import by an editor-account agent under the real rules (2024 minutes, sessions
+      with their origin and end, day summary, nothing refused).
 - [x] CA5: typecheck · lint · build · test green (`pnpm turbo run test --continue
       --concurrency=2`; agent 127 + 14 skipped), data-provider emulator suite 456/456, agent emulator
-      suite green (2, the Demo seed and the rehearsal skipped without their variables).
+      suite 3 passed (2, the Demo seed and the rehearsal skipped without their variables).
 
 ## Validation in practice
 
