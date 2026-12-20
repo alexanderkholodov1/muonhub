@@ -26,6 +26,7 @@ import { DataProviderError } from "./errors.js";
 import { randomId } from "./public-station.js";
 import { parseEntries, type ListResult, type Page } from "./quarantine.js";
 import type { StationsApi } from "./interface.js";
+import { clearNotifications } from "./notifications.js";
 
 export interface AuditQuery {
   /** At most 50 (default 50). */
@@ -224,6 +225,9 @@ export function memoryOperations(h: MemoryOperationsHelpers): OperationsApi {
         async () => h.hasDoc(`admins/${uid}`),
         h.stations(),
         async () => {
+          for (const n of h.listDocs(`users/${uid}/notifications`, v2.NotificationSchema).items) {
+            h.deleteDoc(`users/${uid}/notifications/${n.id}`);
+          }
           const user = h.getDocOrNull(`users/${uid}`, v2.UserSchema);
           if (user !== null) h.deleteDoc(`usernames/${user.username}`);
           h.deleteDoc(`publicProfiles/${uid}`);
@@ -360,6 +364,7 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
           async () => (await h.serverDoc(doc(fs, "admins", uid))).exists(),
           h.stations(),
           async () => {
+            await clearNotifications(fs, uid);
             const userSnap = await h.serverDoc(doc(fs, "users", uid));
             const batch = writeBatch(fs);
             if (userSnap.exists()) {

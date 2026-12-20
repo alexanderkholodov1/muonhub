@@ -14,6 +14,18 @@ export const es: Partial<Record<MessageKey, string>> = {
     "Solo con los emuladores locales: entra en una cuenta de prueba, sin correo real.",
   "nav.myStations": "Mis estaciones",
   "nav.account": "Cuenta",
+  "nav.notifications": "Notificaciones",
+  "nav.notificationsUnread": "Notificaciones ({count} sin leer)",
+  "notifications.title": "Notificaciones",
+  "notifications.empty": "No hay notificaciones.",
+  "notifications.unread": "Nueva",
+  "notifications.silence":
+    "Un flujo de tu estación dejó de enviar minutos; el último es de {since}.",
+  "notifications.openStream": "Abrir el flujo",
+  "notifications.integrity":
+    "La verificación de integridad del {day} encontró {count} discrepancia(s); mira el registro del job.",
+  "notifications.markRead": "Marcar como leída",
+  "notifications.delete": "Eliminar",
   "nav.skipToContent": "Saltar al contenido",
   "nav.home": "Inicio",
   "nav.live": "Datos en vivo",

@@ -53,9 +53,10 @@ log: [`product/plans/v6.0.0.md`](product/plans/v6.0.0.md). Session record:
    GPS/RTC time provenance (spec 0100); historical import `muonhub-agent import <file>` into
    history streams (spec 0103). App Check and Remote Config flags (spec 0099 Part 2; the admin
    area's Feature flags section). The agent on Windows and macOS with installers (spec 0104;
-   macOS is checked at the laboratory). Docs: `science/MUOGRAPHY.md`, `science/OPEN-DATA.md`.
-2. **Next, group E:** B-M4-04 jobs (manual start only; the usage job
-   writes the same readings the admin types now), B-M4-05 vault tooling, B-M4-10/11 proofs of
+   macOS is checked at the laboratory). Manual jobs (silence alerts, usage readings, integrity
+   checks) and the notification centre `/app/notifications` (spec 0105; the jobs' identity waits for
+   his console steps, `operations/JOBS.md`). Docs: `science/MUOGRAPHY.md`, `science/OPEN-DATA.md`.
+2. **Next, group E:** B-M4-05 vault tooling, B-M4-10/11 proofs of
    concept. Proposed for him: D12 (account deletion refused while the user owns stations), D13
    (flags in Remote Config), D14 (imported history in its own history stream). Then G (proofs of concept), A (v5 parity),
    F (migration tooling, never executed).

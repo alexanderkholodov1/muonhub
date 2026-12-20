@@ -39,6 +39,7 @@ import { memoryScience } from "./memory-science.js";
 import { memoryCatalogue } from "./catalogue.js";
 import { memoryOperations } from "./operations.js";
 import { defaultFlags } from "./flags.js";
+import { memoryNotifications } from "./notifications.js";
 
 type Listener = () => void;
 
@@ -981,6 +982,14 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
         ? { flags: defaultFlags(), status: "defaults" as const }
         : { flags: { ...defaultFlags(), ...store.flags }, status: "remote" as const };
     },
+    ...memoryNotifications({
+      requireUid,
+      now,
+      listDocs,
+      getDocOrNull,
+      updateDocFields,
+      deleteDoc: (path) => void store.docs.delete(path),
+    }),
     ...memoryOperations({
       validate,
       requireUid,

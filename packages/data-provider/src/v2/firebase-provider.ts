@@ -130,6 +130,7 @@ import { firebaseScience } from "./firebase-science.js";
 import { firebaseCatalogue } from "./catalogue.js";
 import { firebaseOperations } from "./operations.js";
 import { firebaseFlags } from "./flags.js";
+import { firebaseNotifications } from "./notifications.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 
 /** Device type statuses anyone may read (firestore.rules, deviceTypeReadable). */
@@ -1462,6 +1463,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
     }),
 
     ...firebaseFlags(app, browser && config.emulators === undefined),
+    ...firebaseNotifications({ fs, guard, requireUid, now, listParsed }),
     ...firebaseOperations({
       fs,
       auth,

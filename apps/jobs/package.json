@@ -1,0 +1,33 @@
+{
+  "name": "@muonhub/jobs",
+  "private": true,
+  "description": "MuonHub manual jobs (spec 0105): silence alerts, usage readings, integrity checks; run from GitHub Actions or against the emulators",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "muonhub-jobs": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "test:emulator": "node ../../infra/firebase/with-emulators.mjs vitest run --config vitest.emulator.config.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@muonhub/shared": "workspace:*",
+    "firebase-admin": "^14.7.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@muonhub/data-provider": "workspace:*",
+    "@types/node": "catalog:",
+    "firebase-tools": "^15.20.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

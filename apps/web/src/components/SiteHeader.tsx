@@ -29,6 +29,15 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
   const admin = useResource(provider !== null && user !== null ? `admin:${user.uid}` : null, () =>
     provider === null ? Promise.resolve(false) : provider.amIAdmin(),
   );
+  // Unread notifications (spec 0105 FR2), counted from the newest 50.
+  const notes = useResource(
+    provider !== null && user !== null ? `notifications:${user.uid}` : null,
+    () => (provider === null ? Promise.resolve(null) : provider.listMyNotifications()),
+  );
+  const unread =
+    notes.status === "ready" && notes.data !== null
+      ? notes.data.items.filter((n) => n.readAt === undefined).length
+      : 0;
   const links = [
     { href: "/", label: t("nav.home"), current: pathname === "/" },
     { href: "/#live-data", label: t("nav.live"), current: false },
@@ -104,6 +113,11 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
                 <p className="break-words">{user.email}</p>
                 <Link className="block underline" href="/app">
                   {t("nav.myStations")}
+                </Link>
+                <Link className="block underline" href="/app/notifications">
+                  {unread > 0
+                    ? t("nav.notificationsUnread", { count: String(unread) })
+                    : t("nav.notifications")}
                 </Link>
                 <Link className="block underline" href="/app/compare">
                   {t("nav.compare")}

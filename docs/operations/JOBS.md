@@ -1,0 +1,45 @@
+# Jobs (spec 0105)
+
+Three jobs run outside Firebase, in GitHub Actions, with an identity that bypasses the security
+rules: **silence** (tells a station's owner that a live stream stopped producing minutes),
+**usage** (stores the Cloud Monitoring figures as a usage reading for the quota monitor) and
+**integrity** (compares yesterday's minutes with the day summaries; it only reports). They are
+started by hand, from **Actions → Jobs → Run workflow**; unticked `apply` is a dry run that only
+prints.
+
+## Setting up the identity (console, once — only after you review the page)
+
+No key is stored: GitHub proves who it is to Google Cloud (Workload Identity Federation).
+
+1. **Service account.** Google Cloud console → project `muonhub` → IAM → Service accounts →
+   *Create*: name `muonhub-jobs`. Roles: **Cloud Datastore User** (Firestore), **Firebase Realtime
+   Database Viewer**, **Monitoring Viewer**. (Confirm at the first run that RTDB reads succeed with
+   the viewer role.)
+2. **Workload Identity pool.** IAM → Workload Identity Federation → *Create pool* `github`, provider
+   *OpenID Connect* `github-actions`, issuer `https://token.actions.githubusercontent.com`,
+   attribute mapping `google.subject = assertion.sub`, `attribute.repository = assertion.repository`,
+   and the **attribute condition** `assertion.repository == 'alexanderkholodov1/muonhub'` (no other
+   repository can use it).
+3. **Let the repository act as the account.** On the service account → *Principals with access* →
+   grant **Workload Identity User** to
+   `principalSet://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/github/attribute.repository/alexanderkholodov1/muonhub`.
+4. **Repository variables** (GitHub → Settings → Secrets and variables → Actions → *Variables*, not
+   secrets): `GCP_WORKLOAD_IDENTITY_PROVIDER` =
+   `projects/<number>/locations/global/workloadIdentityPools/github/providers/github-actions`,
+   `GCP_SERVICE_ACCOUNT` = `muonhub-jobs@muonhub.iam.gserviceaccount.com`, `MUONHUB_PROJECT_ID` =
+   `muonhub`, `MUONHUB_DATABASE_URL` = the Realtime Database URL the web uses.
+
+Until these exist, a run stops at its first step and names what is missing.
+
+## Running
+
+- **silence:** a live stream (not a history stream, not stopped) whose newest complete minute is
+  older than 15 minutes. Each silence is told once: the jobs keep a ledger (`jobLedger`, closed to
+  every client), so neither a rerun nor a deleted notification repeats it.
+- **usage:** Realtime Database storage, download (month) and connections (peak), Firestore reads,
+  writes and deletes (since midnight Pacific time). Firestore storage and egress, Hosting and
+  Auth's monthly active users have no metric: keep typing them in the admin area.
+- **integrity:** for yesterday (UTC), every stream's minutes against its day summary, and every
+  history mirror whose stream is not labelled imported; with `apply`, one notification per admin.
+
+Locally, against the emulators: `pnpm --filter @muonhub/jobs test:emulator`.

@@ -49,7 +49,8 @@ describe("CA8: provider boundary and no admin keys", () => {
           .split(",")
           .map((n) => n.trim())
           .filter(Boolean);
-        expect(names, f).toEqual(["execFile"]);
+        // execFile and execFileSync run the program directly, never through a shell.
+        for (const n of names) expect(["execFile", "execFileSync"], f).toContain(n);
       }
       expect(text, f).not.toMatch(/shell\s*:\s*true/);
     }
