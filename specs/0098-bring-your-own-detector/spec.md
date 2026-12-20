@@ -82,16 +82,16 @@ stream's past. Proposed mappings are marked `unverified` until a person confirms
 
 ## Acceptance criteria (verifiable)
 
-- [ ] CA1: the agent's tests pass unchanged after the parser moves (`pnpm --filter @muonhub/agent test`).
-- [ ] CA2: `@muonhub/byod` tests: detection of each separator, JSON and key-value; header names;
+- [x] CA1: the agent's tests pass unchanged after the parser moves (`pnpm --filter @muonhub/agent test`).
+- [x] CA2: `@muonhub/byod` tests: detection of each separator, JSON and key-value; header names;
       monotonic and constant columns; the MuNRa and CosmicWatch built-in samples produce a draft that
       parses ≥ 99 % of their data lines.
-- [ ] CA3: emulator rules tests: anonymous reads only builtin/verified; another user reads community
+- [x] CA3: emulator rules tests: anonymous reads only builtin/verified; another user reads community
       and review but not draft; an author cannot set verified or labels; an admin can; feedback
       create/resolve/edit permissions; a sampled type can be published.
-- [ ] CA4: web tests: the terminal turns a pasted sample into a valid draft; the catalogue shows
+- [x] CA4: web tests: the terminal turns a pasted sample into a valid draft; the catalogue shows
       status, labels and open reports.
-- [ ] CA5: typecheck · lint · build · test green, and the emulator suites.
+- [x] CA5: typecheck · lint · build · test green, and the emulator suites.
 
 ## Validation in practice
 
