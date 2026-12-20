@@ -660,7 +660,8 @@ service cloud.firestore {
 
     function validStream(d, streamId) {
       return d.keys().hasAll(['schemaVersion', 'id', 'ownerUid', 'stationId', 'deviceId', 'status', 'createdAt'])
-        && d.keys().hasOnly(['schemaVersion', 'id', 'ownerUid', 'stationId', 'deviceId', 'status', 'createdAt'])
+        && d.keys().hasOnly(['schemaVersion', 'id', 'ownerUid', 'stationId', 'deviceId', 'status', 'createdAt', 'origin'])
+        && (!('origin' in d) || d.origin == 'import')
         && d.schemaVersion == 2
         && d.id == streamId && isStreamId(streamId)
         && isUid(d.ownerUid)
@@ -681,11 +682,23 @@ service cloud.firestore {
         && device.ownerUid == owner;
     }
 
+    // Spec 0103 FR6: where an imported session came from (never the file name).
+    function validImportOrigin(o) {
+      return o is map
+        && o.keys().hasAll(['format', 'fileSha256', 'anchor'])
+        && o.keys().hasOnly(['format', 'fileSha256', 'anchor'])
+        && o.format in ['agent-mirror', 'v5-bridge', 'detector-log']
+        && o.fileSha256 is string && o.fileSha256.matches('^[0-9a-f]{64}$')
+        && o.anchor in ['line', 'header', 'given'];
+    }
+
     function validSession(d, streamId, sessionId) {
       return d.keys().hasAll(['schemaVersion', 'id', 'streamId', 'startedAt', 'agentVersion',
           'deviceTypeVersion', 'timeProvenance', 'counters'])
         && d.keys().hasOnly(['schemaVersion', 'id', 'streamId', 'startedAt', 'endedAt', 'endReason',
-          'agentVersion', 'deviceTypeVersion', 'calibrationVersion', 'timeProvenance', 'counters'])
+          'agentVersion', 'deviceTypeVersion', 'calibrationVersion', 'timeProvenance', 'counters',
+          'importOrigin'])
+        && (!('importOrigin' in d) || validImportOrigin(d.importOrigin))
         && d.schemaVersion == 2
         && d.id == sessionId && isId(sessionId)
         && d.streamId == streamId

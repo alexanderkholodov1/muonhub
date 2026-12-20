@@ -38,7 +38,7 @@ decides.
 | No auto-reconnect (§7.17) | Reconnect with backoff, silence watchdog | **v6 only** |
 | Session created at start; a crashed tab leaves `recording` forever (data §0.4) | Sessions end on reset, loss, clock step; crash recovery closes them | **v6 only** |
 | Standalone terminal page with the raw lines (`terminal.html`) | Agent local panel on `127.0.0.1` and raw mirror; no web terminal | **different** — raw lines stay on the agent machine (bandwidth quota). |
-| File import: raw log, JSON session, profile JSON, duplicate detection (§5, data §4.5–4.6) | — | **missing.** **Decision:** proposed for the lab beta through the agent (`muonhub-agent import <file>`), which reuses the same parser and aggregator. |
+| File import: raw log, JSON session, profile JSON, duplicate detection (§5, data §4.5–4.6) | `muonhub-agent import <file>` (spec 0103) | **built, raw logs.** Through the agent's own parser, classifier and aggregator, into a history stream (D14). Differences from v5, each on purpose: times are never invented (no 24 h rescaling, no "today" or file-name anchor: a zone-less file needs `--utc-offset`, a bare log needs its header or `--start`); the v5 bridge's time prefix is stripped (v5 shifted the columns by two); partial first and last minutes are discarded; existing data is never overwritten (v5's "keep uploaded" is not offered). JSON session and profile files are per-minute v5 data: the migration tool converts them (F, spec 0101). |
 
 ## 2. Data, accounts and sharing
 

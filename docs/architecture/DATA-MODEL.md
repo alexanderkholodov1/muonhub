@@ -34,8 +34,8 @@
 | Device | `DeviceSchema` | physical unit; carries `stationId`, geometry, saturation with unit |
 | Assembly | `AssemblySchema` | positions/tilt of a station's devices (edited in M3) |
 | Calibration | `CalibrationSchema` | versioned, append-only; each parameter has origin, uncertainty, lock |
-| Stream | `StreamSchema` | random id (no uid; stream ids are publicly visible) |
-| Session | `SessionSchema` | end reasons incl. `storageError`, `clockStep`; time provenance; counters |
+| Stream | `StreamSchema` | random id (no uid; stream ids are publicly visible); `origin: "import"` marks a history stream filled from files (spec 0103) |
+| Session | `SessionSchema` | end reasons incl. `storageError`, `clockStep`; time provenance; counters; `importOrigin` (format, file SHA-256, time anchor) for imported sessions |
 | Minute record | `MinuteRecordSchema` | complete minutes only (§4) |
 | Day summary | `DaySummarySchema` | one document per stream-day; hours present only with data |
 | Live event / status | `LiveEventSchema`, `StreamStatusSchema`, `StreamStatusPublicSchema` | |
@@ -78,7 +78,7 @@
 | `status/{streamId}` | Stream status |
 | `statusPublic/{streamId}` | Public status (`lastSeenAt`, `agentOnline`) |
 | `stationAccess/{stationId}` | Access mirror; `pendingOwner` cleared only by the recipient's claim, which also drops `editors`/`viewers` |
-| `streamStation/{streamId}` | `{stationId, since}`, create-once; minutes with `ts < since` are rejected |
+| `streamStation/{streamId}` | `{stationId, since, history?}`, create-once; minutes with `ts < since` are rejected; `since` within 7 days of now, or from 2010 on for a history stream (`history: true`, spec 0103) |
 
 Deleting a station: the mirror stays (its id must not be re-claimable), so the data layer first
 removes the mirror's `editors`/`viewers` and sets `public: false`, then deletes the Firestore

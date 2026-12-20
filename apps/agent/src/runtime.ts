@@ -55,6 +55,32 @@ export function loadBinding(config: AgentConfig): Binding | null {
   return BindingSchema.parse(JSON.parse(readFileSync(path, "utf8")));
 }
 
+/** The Firebase provider of the agent's configuration (session restore on), or null. */
+export function firebaseProvider(config: AgentConfig): dp.DataProviderV2 | null {
+  const fb = config.firebase;
+  return fb === undefined
+    ? null
+    : dp.createFirebaseProviderV2({
+        apiKey: fb.apiKey,
+        projectId: fb.projectId,
+        databaseURL: fb.databaseURL,
+        sessionRestore: true,
+        ...(fb.authDomain === undefined ? {} : { authDomain: fb.authDomain }),
+        ...(fb.appId === undefined ? {} : { appId: fb.appId }),
+        ...(fb.emulators === undefined
+          ? {}
+          : {
+              emulators: {
+                ...(fb.emulators.auth === undefined ? {} : { auth: fb.emulators.auth }),
+                ...(fb.emulators.firestore === undefined
+                  ? {}
+                  : { firestore: fb.emulators.firestore }),
+                ...(fb.emulators.database === undefined ? {} : { database: fb.emulators.database }),
+              },
+            }),
+      });
+}
+
 export async function buildDaemon(
   configPath: string,
   hooks: { onRestartRequested?: () => void } = {},
@@ -90,31 +116,7 @@ export async function buildDaemon(
         });
   const synthetic = config.source.kind === "virtual";
 
-  const fb = config.firebase;
-  const provider =
-    fb === undefined
-      ? null
-      : dp.createFirebaseProviderV2({
-          apiKey: fb.apiKey,
-          projectId: fb.projectId,
-          databaseURL: fb.databaseURL,
-          sessionRestore: true,
-          ...(fb.authDomain === undefined ? {} : { authDomain: fb.authDomain }),
-          ...(fb.appId === undefined ? {} : { appId: fb.appId }),
-          ...(fb.emulators === undefined
-            ? {}
-            : {
-                emulators: {
-                  ...(fb.emulators.auth === undefined ? {} : { auth: fb.emulators.auth }),
-                  ...(fb.emulators.firestore === undefined
-                    ? {}
-                    : { firestore: fb.emulators.firestore }),
-                  ...(fb.emulators.database === undefined
-                    ? {}
-                    : { database: fb.emulators.database }),
-                },
-              }),
-        });
+  const provider = firebaseProvider(config);
   // The Firebase provider (created with sessionRestore) exports and restores the refresh token.
   const refresh: RefreshTokenSupport | null = provider;
   const credentials = createFileCredentialStore(stateFile(config, "credentials"));

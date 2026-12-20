@@ -124,6 +124,26 @@ Recording needs no network: minutes wait in the local outbox. For a station that
   and minutes are write-once on the server, so importing twice, or a station that later connects
   and uploads by itself, never duplicates data. Minutes keep their true timestamps.
 
+## Import a historical file (spec 0103)
+
+On a bound, signed-in agent: `muonhub-agent import <file> --dry-run` first, then without
+`--dry-run`. The file goes through the agent's own parser and minute aggregation into a **history
+stream** of the agent's station (created on the first upload; a live stream's past is never
+written). Formats, detected from the first lines (`--format` overrides):
+
+| Format | Lines | Time of each line |
+|---|---|---|
+| `agent-mirror` | `<ISO UTC>\t<raw>` (`raw/*.log`) | its own |
+| `v5-bridge` | `YYYY-MM-DD HH:MM:SS.mmm\t<raw>` (v5 `serial_bridge.py`) | its own, in the lab's zone: `--utc-offset -05:00` |
+| `detector-log` | bare detector lines | `--- Log started … at <time> ---` (zone-less: `--utc-offset`) or `--start <ISO with zone>`, plus the device clock |
+
+A file can be gzip-compressed; a ZIP must be extracted first. The import is refused when under
+80 % of its lines parse with the station's device type, or when its upload would cost over 15 000
+Firestore writes (split the file). `--stream <id>` adds a file to an existing history stream of the
+station, only where that stream holds no minutes yet. Each file is staged in
+`<stateDir>/imports/<hash>/`; the same command resumes an interrupted upload or does nothing once
+done. v5 JSON session and profile files are converted by the migration tool, not here.
+
 ## Revoke a machine
 
 1. Remove the agent account's membership of the station (or disable the account, or change its

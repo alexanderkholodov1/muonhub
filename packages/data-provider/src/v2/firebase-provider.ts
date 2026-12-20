@@ -90,6 +90,7 @@ import type {
   Unsubscribe,
   WriteMinutesResult,
 } from "./interface.js";
+import { streamSince } from "./interface.js";
 import {
   LIVE_BATCH_SIZE,
   MAX_CLOCK_SKEW_MS,
@@ -1046,13 +1047,19 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       }),
 
     // Streams and sessions ------------------------------------------------------------------
-    createStream: (input) =>
+    createStream: (input, options) =>
       guard(async () => {
         const stream = parseOrInvalid(v2.StreamSchema, input, "stream");
+        const since = streamSince(stream, options);
         await createMirrorNode(
           `streamStation/${stream.id}`,
-          // `since` bounds the minutes the rules accept for this stream (never before creation).
-          { stationId: stream.stationId, since: stream.createdAt },
+          // `since` bounds the minutes the rules accept for this stream: its creation, or for a
+          // history stream (spec 0103) the earliest imported minute.
+          {
+            stationId: stream.stationId,
+            since,
+            ...(stream.origin === "import" ? { history: true } : {}),
+          },
           (existing) =>
             (existing as { stationId?: unknown } | null)?.stationId === stream.stationId,
         );

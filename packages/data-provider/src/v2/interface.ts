@@ -18,6 +18,7 @@ import type { MinuteRangeQuery } from "./pagination.js";
 import type { ScienceApi } from "./science-api.js";
 import type { SampledApi } from "./sampled.js";
 import type { CatalogueApi } from "./catalogue.js";
+import { DataProviderError } from "./errors.js";
 import type { OperationsApi } from "./operations.js";
 
 export type Unsubscribe = () => void;
@@ -206,9 +207,41 @@ export interface SessionEnd {
   counters?: v2.SessionCounters;
 }
 
+/** Options of {@link StreamsApi.createStream}. */
+export interface CreateStreamOptions {
+  /**
+   * History streams only (`origin: "import"`, spec 0103 FR4): the earliest minute the stream will
+   * accept, at or before its creation (default: its creation time).
+   */
+  since?: number;
+}
+
+/** The earliest `since` a history stream may declare (2010-01-01 UTC), as the rules enforce. */
+export const HISTORY_SINCE_MIN = Date.UTC(2010, 0, 1);
+
+/** Checks the `since` option against the stream; returns the `since` to store. */
+export function streamSince(stream: v2.Stream, options?: CreateStreamOptions): number {
+  if (options?.since === undefined) return stream.createdAt;
+  if (stream.origin !== "import") {
+    throw new DataProviderError("invalid-argument", {
+      message: "Only a history stream (origin import) may start before its creation.",
+    });
+  }
+  const since = options.since;
+  if (!Number.isInteger(since) || since < HISTORY_SINCE_MIN || since > stream.createdAt) {
+    throw new DataProviderError("invalid-argument", {
+      message: "A history stream's since must be between 2010-01-01 and its creation.",
+    });
+  }
+  return since;
+}
+
 export interface StreamsApi {
-  /** Mirror (`streamStation`) first, then the stream document. */
-  createStream(stream: v2.Stream): Promise<void>;
+  /**
+   * Mirror (`streamStation`) first, then the stream document. A history stream
+   * (`origin: "import"`) gets `history: true` in the mirror and may take an earlier `since`.
+   */
+  createStream(stream: v2.Stream, options?: CreateStreamOptions): Promise<void>;
   getStream(streamId: string): Promise<v2.Stream | null>;
   listStreams(stationId: string): Promise<ListResult<v2.Stream>>;
   setStreamStatus(streamId: string, status: v2.Stream["status"]): Promise<void>;

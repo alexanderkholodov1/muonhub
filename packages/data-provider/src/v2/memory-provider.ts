@@ -17,6 +17,7 @@ import type {
   SubscriptionHandlers,
   Unsubscribe,
 } from "./interface.js";
+import { streamSince } from "./interface.js";
 import {
   MAX_CLOCK_SKEW_MS,
   chunk,
@@ -703,8 +704,9 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       store.docs.set(`assemblies/${a.stationId}`, clone(a));
     },
 
-    async createStream(input) {
+    async createStream(input, options) {
       const s = validate(v2.StreamSchema, input, "stream");
+      streamSince(s, options);
       createDoc(`streams/${s.id}`, s);
     },
     async getStream(id) {

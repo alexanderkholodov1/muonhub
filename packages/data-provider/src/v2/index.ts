@@ -23,6 +23,8 @@ export type {
   Unsubscribe,
   WriteMinutesResult,
 } from "./interface.js";
+export { HISTORY_SINCE_MIN, streamSince } from "./interface.js";
+export type { CreateStreamOptions } from "./interface.js";
 export { DataProviderError, mapError, guard, withDeadline, DEFAULT_TIMEOUT_MS } from "./errors.js";
 export type { DataErrorCode, PartialProgress } from "./errors.js";
 export type { ListResult, Page, Quarantine, QuarantineEntry } from "./quarantine.js";

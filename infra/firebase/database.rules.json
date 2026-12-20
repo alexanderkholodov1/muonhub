@@ -47,7 +47,10 @@
           ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20,64}$/)"
         },
         "since": {
-          ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= now - 604800000 && newData.val() <= now + 120000"
+          ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() <= now + 120000 && (newData.parent().child('history').val() === true ? newData.val() >= 1262304000000 : newData.val() >= now - 604800000)"
+        },
+        "history": {
+          ".validate": "newData.val() === true"
         },
         "$other": {
           ".validate": false

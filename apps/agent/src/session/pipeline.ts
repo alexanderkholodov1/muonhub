@@ -43,6 +43,8 @@ export interface PipelineOptions {
   onSession?: (session: SessionRow | null) => void;
   /** Not bound to a stream yet: only the raw layer is written (local-first, spec 0087 FR18). */
   rawOnly?: boolean;
+  /** Historical import (spec 0103 FR6): where every session of this pipeline came from. */
+  importOrigin?: v2.ImportOrigin;
 }
 
 function zeroCounters(restarts: number): FullSessionCounters {
@@ -328,7 +330,7 @@ export class Pipeline {
         kind: "session-start",
         ts: row.startedAt,
         sessionId: row.id,
-        payload: JSON.stringify(sessionDocument(row)),
+        payload: JSON.stringify(sessionDocument(row, this.o.importOrigin)),
       });
     });
     this.rows.set(row.id, row);
@@ -535,7 +537,7 @@ export class Pipeline {
 }
 
 /** The cloud session document (spec 0083 FR8) for a freshly started session. */
-export function sessionDocument(row: SessionRow): v2.Session {
+export function sessionDocument(row: SessionRow, importOrigin?: v2.ImportOrigin): v2.Session {
   return v2.SessionSchema.parse({
     schemaVersion: 2,
     id: row.id,
@@ -546,6 +548,7 @@ export function sessionDocument(row: SessionRow): v2.Session {
     ...(row.calibrationVersion === null ? {} : { calibrationVersion: row.calibrationVersion }),
     timeProvenance: row.timeProvenance,
     counters: cloudCounters(row.counters),
+    ...(importOrigin === undefined ? {} : { importOrigin }),
   });
 }
 

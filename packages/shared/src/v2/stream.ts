@@ -25,6 +25,11 @@ export const StreamSchema = z.strictObject({
   deviceId: IdSchema,
   status: z.enum(["active", "stopped"]),
   createdAt: EpochMsSchema,
+  /**
+   * `import`: a history stream filled from files by the agent (spec 0103), whose minutes may
+   * predate its creation. Absent for live streams. Immutable.
+   */
+  origin: z.literal("import").optional(),
 });
 
 export const EndReasonSchema = z.enum([
@@ -43,6 +48,14 @@ export const TimeProvenanceSchema = z.strictObject({
   offsetMs: z.number(),
   driftPpm: z.number().optional(),
   measuredAt: EpochMsSchema,
+});
+
+/** Where an imported session came from (spec 0103 FR6); never the file name. */
+export const ImportOriginSchema = z.strictObject({
+  format: z.enum(["agent-mirror", "v5-bridge", "detector-log"]),
+  fileSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  /** `line`: each line carried its time; `header`/`given`: device time from an anchor. */
+  anchor: z.enum(["line", "header", "given"]),
 });
 
 export const SessionCountersSchema = z.strictObject({
@@ -66,6 +79,7 @@ export const SessionSchema = z
     calibrationVersion: z.number().int().positive().optional(),
     timeProvenance: TimeProvenanceSchema,
     counters: SessionCountersSchema,
+    importOrigin: ImportOriginSchema.optional(),
   })
   .refine((s) => (s.endedAt === undefined) === (s.endReason === undefined), {
     message: "endedAt and endReason are set together",
@@ -81,3 +95,4 @@ export type EndReason = z.infer<typeof EndReasonSchema>;
 export type TimeProvenance = z.infer<typeof TimeProvenanceSchema>;
 export type SessionCounters = z.infer<typeof SessionCountersSchema>;
 export type Session = z.infer<typeof SessionSchema>;
+export type ImportOrigin = z.infer<typeof ImportOriginSchema>;

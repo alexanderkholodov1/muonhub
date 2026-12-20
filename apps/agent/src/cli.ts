@@ -7,6 +7,7 @@
  *   status                print the status of the running daemon
  *   outbox list|retry|export   inspect parked items
  *   sampled               run a sampled device (seismic sensor, spec 0097): local samples, features
+ *   import <file>         import a historical detector file into a history stream (spec 0103)
  *   version
  */
 import { createWriteStream } from "node:fs";
@@ -21,6 +22,8 @@ import { buildDaemon, AGENT_VERSION, loadBinding, stateFile } from "./runtime.js
 import { BundleError, exportBundle, importBundle } from "./bundle/bundle.js";
 import { openLocalStore } from "./store/sqlite.js";
 import { runSampledCommand } from "./sampled/cli.js";
+import { IMPORT_USAGE, parseImportArgs, runImport } from "./import/cli.js";
+import { ImportError } from "./import/formats.js";
 
 function flag(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
@@ -196,9 +199,20 @@ async function main(argv: string[]): Promise<number> {
         store.close();
       }
     }
+    case "import": {
+      let parsed;
+      try {
+        parsed = parseImportArgs(args);
+      } catch (e) {
+        if (!(e instanceof ImportError)) throw e;
+        out(e.message === IMPORT_USAGE ? IMPORT_USAGE : `import refused: ${e.message}`);
+        return 2;
+      }
+      return runImport(parsed, { config: await loadConfig(configPath(args)), print: out });
+    }
     default:
       out(
-        "usage: muonhub-agent <run|capture|panel-url|status|outbox|bundle|version> [--config path]",
+        "usage: muonhub-agent <run|capture|panel-url|status|outbox|bundle|import|version> [--config path]",
       );
       return cmd === undefined || cmd === "help" ? 0 : 2;
   }

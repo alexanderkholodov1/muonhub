@@ -1,0 +1,291 @@
+/**
+ * `muonhub-agent import <file>` (spec 0103): stage a detector file locally, check it, create its
+ * history stream and upload it. Every step can be run again: the import's store lives in
+ * `<stateDir>/imports/<file sha>/` and remembers where it got to.
+ */
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { v2 as dp } from "@muonhub/data-provider";
+import { v2 } from "@muonhub/shared";
+import type { AgentConfig } from "../config.js";
+import { createLogger } from "../log.js";
+import { builtinDeviceType } from "../parsing/parser.js";
+import { Reporter } from "../reporter.js";
+import { AGENT_VERSION, firebaseProvider, loadBinding, stateFile } from "../runtime.js";
+import { openLocalStore } from "../store/sqlite.js";
+import type { LocalStore } from "../store/types.js";
+import { AuthManager } from "../sync/auth.js";
+import { createFileCredentialStore } from "../sync/credentials.js";
+import { Uploader } from "../sync/uploader.js";
+import {
+  IMPORT_FORMATS,
+  ImportError,
+  parseUtcOffset,
+  parseZonedInstant,
+  type ImportFormat,
+} from "./formats.js";
+import { describeStage, hashFile, refusal, stageFile, type StageReport } from "./importer.js";
+
+export const IMPORT_USAGE =
+  "usage: muonhub-agent import <file> [--format agent-mirror|v5-bridge|detector-log] [--utc-offset ±HH:MM] [--start ISO-with-zone] [--stream history-stream-id] [--dry-run] [--config path]";
+
+/** Without progress for this long the upload stops; running the command again resumes it. */
+const STALL_MS = 5 * 60_000;
+
+export interface ImportArgs {
+  file: string;
+  format?: ImportFormat;
+  utcOffsetMin?: number;
+  start?: number;
+  stream?: string;
+  dryRun: boolean;
+}
+
+export function parseImportArgs(args: readonly string[]): ImportArgs {
+  const valueOf = (name: string): string | undefined => {
+    const i = args.indexOf(name);
+    if (i < 0) return undefined;
+    const v = args[i + 1];
+    if (v === undefined || v.startsWith("--")) throw new ImportError(`${name} needs a value`);
+    return v;
+  };
+  const file = args[0];
+  if (file === undefined || file.startsWith("--")) throw new ImportError(IMPORT_USAGE);
+  const format = valueOf("--format");
+  if (format !== undefined && !(IMPORT_FORMATS as readonly string[]).includes(format)) {
+    throw new ImportError(`unknown --format ${format}`);
+  }
+  const offset = valueOf("--utc-offset");
+  const start = valueOf("--start");
+  const stream = valueOf("--stream");
+  if (stream !== undefined && !/^[A-Za-z0-9]{20,64}$/.test(stream)) {
+    throw new ImportError("--stream must be a stream id");
+  }
+  return {
+    file,
+    ...(format === undefined ? {} : { format: format as ImportFormat }),
+    ...(offset === undefined ? {} : { utcOffsetMin: parseUtcOffset(offset) }),
+    ...(start === undefined ? {} : { start: parseZonedInstant(start, "--start") }),
+    ...(stream === undefined ? {} : { stream }),
+    dryRun: args.includes("--dry-run"),
+  };
+}
+
+const META = { state: "import.state", stream: "import.stream", report: "import.report" } as const;
+
+export interface ImportDeps {
+  config: AgentConfig;
+  print: (line: string) => void;
+  /** Tests: a provider instead of the configured Firebase one, and a credential-free auth. */
+  provider?: dp.DataProviderV2 | null;
+  auth?: AuthManager;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/** Runs the command; returns the process exit code. */
+export async function runImport(args: ImportArgs, d: ImportDeps): Promise<number> {
+  const { config, print } = d;
+  const now = d.now ?? Date.now;
+  const binding = loadBinding(config);
+  if (binding === null) {
+    print("this agent is not bound to a station yet: bind it in its panel first");
+    return 2;
+  }
+  const deviceType = builtinDeviceType(binding.deviceTypeId ?? config.deviceType, [
+    ...v2.BUILTIN_DEVICE_TYPES,
+    v2.MUOGRAPH_ASSUMED,
+  ]);
+  const sha = await hashFile(args.file);
+  const dir = join(config.stateDir, "imports", sha.slice(0, 16));
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const reporter = new Reporter(createLogger({ level: config.logLevel }));
+  let store: LocalStore | null = await openLocalStore({
+    path: join(dir, "import.db"),
+    driver: config.storage.driver,
+  });
+  const discard = (): void => {
+    store?.close();
+    store = null;
+    rmSync(dir, { recursive: true, force: true });
+  };
+  try {
+    const state = store.getMeta(META.state);
+    const staged = store.getMeta(META.stream);
+    if (state === "done") {
+      print(`this file was already imported into history stream ${staged ?? "?"}: nothing to do`);
+      return 0;
+    }
+    if (staged !== null && args.stream !== undefined && args.stream !== staged) {
+      print(
+        `this file was staged for history stream ${staged}; run it without --stream, or not at all`,
+      );
+      return 2;
+    }
+    let report: StageReport;
+    const streamId = staged ?? args.stream ?? dp.newStreamId();
+    if (state === null) {
+      store.setMeta(META.stream, streamId);
+      try {
+        report = await stageFile({
+          file: args.file,
+          fileSha256: sha,
+          store,
+          reporter,
+          deviceType,
+          deviceId: binding.deviceId,
+          streamId,
+          agentVersion: AGENT_VERSION,
+          gapMs: config.silenceWindowSec * 1000,
+          ...(args.format === undefined ? {} : { format: args.format }),
+          ...(args.utcOffsetMin === undefined ? {} : { utcOffsetMin: args.utcOffsetMin }),
+          ...(args.start === undefined ? {} : { start: args.start }),
+        });
+      } catch (e) {
+        discard();
+        throw e;
+      }
+      store.setMeta(META.report, JSON.stringify(report));
+      store.setMeta(META.state, "staged");
+    } else {
+      report = JSON.parse(store.getMeta(META.report) ?? "null") as StageReport;
+      print("resuming an import staged earlier");
+    }
+    for (const line of describeStage(report)) print(line);
+    const refused = refusal(report);
+    if (refused !== null) {
+      print(`import refused: ${refused}`);
+      discard();
+      return 1;
+    }
+    if (args.dryRun) {
+      print("dry run: nothing uploaded");
+      discard();
+      return 0;
+    }
+    return await upload(store, streamId, report, binding, d, now);
+  } catch (e) {
+    if (e instanceof ImportError) {
+      print(`import refused: ${e.message}`);
+      return 1;
+    }
+    throw e;
+  } finally {
+    store?.close();
+  }
+}
+
+async function upload(
+  store: LocalStore,
+  streamId: string,
+  report: StageReport,
+  binding: { stationId: string; deviceId: string },
+  d: ImportDeps,
+  now: () => number,
+): Promise<number> {
+  const { config, print } = d;
+  const provider = d.provider !== undefined ? d.provider : firebaseProvider(config);
+  if (provider === null) {
+    print("no Firebase configuration: the import stays staged on this machine");
+    return 1;
+  }
+  const reporter = new Reporter(createLogger({ level: config.logLevel }));
+  const auth =
+    d.auth ??
+    new AuthManager(
+      provider,
+      provider,
+      createFileCredentialStore(stateFile(config, "credentials")),
+      reporter,
+    );
+  if (d.auth === undefined && (await auth.restore()) !== "restored") {
+    print("the agent is not signed in: sign it in from its panel, then run the same command again");
+    return 1;
+  }
+  const minutes = store.minutesInRange(streamId, 0, Number.MAX_SAFE_INTEGER);
+  const first = minutes[0]?.ts;
+  const last = minutes.at(-1)?.ts;
+  if (first === undefined || last === undefined) {
+    print("nothing to upload");
+    return 1;
+  }
+  if (store.getMeta("import.streamReady") === null) {
+    const existing = await provider.getStream(streamId);
+    if (existing === null) {
+      const station = await provider.getStation(binding.stationId);
+      if (station === null) {
+        print("the agent's station cannot be read: check its binding");
+        return 1;
+      }
+      await provider.createStream(
+        v2.StreamSchema.parse({
+          schemaVersion: 2,
+          id: streamId,
+          ownerUid: station.ownerUid,
+          stationId: binding.stationId,
+          deviceId: binding.deviceId,
+          status: "stopped",
+          createdAt: now(),
+          origin: "import",
+        }),
+        { since: first },
+      );
+      print(`history stream ${streamId} created on station ${binding.stationId}`);
+    } else {
+      if (existing.origin !== "import" || existing.stationId !== binding.stationId) {
+        print(`stream ${streamId} is not a history stream of this agent's station`);
+        return 2;
+      }
+      // Into an existing history stream only where it holds nothing yet: its hour summaries would
+      // otherwise be replaced by partial ones.
+      const overlap = await provider.readMinutes(streamId, {
+        fromTs: first,
+        toTs: last + 1,
+        limit: 1,
+      });
+      if (overlap.items.length > 0) {
+        print(
+          `stream ${streamId} already holds minutes between ${new Date(first).toISOString()} and ${new Date(last).toISOString()}: import refused`,
+        );
+        return 1;
+      }
+    }
+    store.setMeta("import.streamReady", "1");
+  }
+
+  const uploader = new Uploader({ store, provider, auth, reporter, streamId, now });
+  const sleep = d.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  const pendingOf = (): number =>
+    Object.values(uploader.depth().pending).reduce((a, b) => a + b, 0);
+  let last_ = pendingOf();
+  let progressAt = now();
+  print(`uploading ${String(last_)} items to history stream ${streamId}`);
+  for (;;) {
+    await uploader.flushOnce();
+    const pending = pendingOf();
+    if (pending === 0) break;
+    if (uploader.status.paused) {
+      print(`upload paused (${uploader.status.pausedReason ?? "?"}): run the same command again`);
+      return 1;
+    }
+    if (pending < last_) {
+      last_ = pending;
+      progressAt = now();
+    } else if (now() - progressAt > STALL_MS) {
+      print(
+        `no progress for 5 minutes (${String(pending)} items left): run the same command again`,
+      );
+      return 1;
+    }
+    await sleep(1000);
+  }
+  const parked = uploader.depth().parked;
+  store.setMeta(META.state, "done");
+  print(
+    `done: ${String(report.minutes)} minutes in history stream ${streamId}` +
+      (parked > 0
+        ? `; ${String(parked)} items were not written because the server already holds other data at those times (never overwritten); they stay in ${stateFile(config, "imports")}`
+        : ""),
+  );
+  return 0;
+}
