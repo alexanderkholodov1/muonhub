@@ -45,10 +45,13 @@ describe("multichannel hit lines", () => {
 
 describe("muography lane (spec 0096 FR15)", () => {
   it("virtual muograph lines → hourly documents whose tracks match the planted tracks", async () => {
+    // 20 minutes across 11:00 (with partial first and last minutes) split into two hour documents
+    // at a sixth of the cost of two full hours.
+    const start = Date.UTC(2026, 0, 1, 10, 50, 30);
     const sim = simulateMuograph({
       seed: 4,
-      startMs: START,
-      durationS: 2 * 3600,
+      startMs: start,
+      durationS: 20 * 60,
       keepTruthTracks: true,
     });
     const outbox = memoryOutbox();
@@ -59,10 +62,10 @@ describe("muography lane (spec 0096 FR15)", () => {
       synthetic: true,
       outbox,
       provider: null,
-      now: () => START + 3 * 3600_000,
+      now: () => start + 3 * 3600_000,
     });
-    p.line("# deviceTimeUs channel adc", START, "s1");
-    p.line("12 x", START, "s1");
+    p.line("# deviceTimeUs channel adc", start, "s1");
+    p.line("12 x", start, "s1");
     for (const l of sim.lines) p.line(l.text, l.hostMs, "s1");
     p.end();
     const hours = outbox.pending(10);
@@ -70,20 +73,20 @@ describe("muography lane (spec 0096 FR15)", () => {
       Date.UTC(2026, 0, 1, 10),
       Date.UTC(2026, 0, 1, 11),
     ]);
-    // First (10:00, partial) and last (12:00, partial) minutes discarded: no 12:00 document.
+    // First (10:50, partial) and last (11:10, partial) minutes discarded: 10:51–11:09 remain.
     const minutes = hours.reduce((s, h) => s + h.completeMinutes, 0);
-    expect(minutes).toBe(119);
+    expect(minutes).toBe(19);
     expect(hours[0]!.quality.malformedLines).toBe(1);
     expect(hours.every((h) => h.synthetic === true && h.liveSource === "nominal")).toBe(true);
-    const first = Math.floor(START / MIN) * MIN + MIN;
+    const first = Math.floor(start / MIN) * MIN + MIN;
     const last = first + minutes * MIN;
     const planted = sim.truth.tracks!.filter((t) => {
-      const e = START + t.tUs / 1000;
+      const e = start + t.tUs / 1000;
       return e >= first && e < last;
     }).length;
     const tracks = hours.reduce((s, h) => s + h.counts.reduce((a, b) => a + b, 0), 0);
     expect(Math.abs(tracks - planted)).toBeLessThanOrEqual(2);
-    expect(p.status()).toMatchObject({ completeMinutes: 119, pendingHours: 2 });
+    expect(p.status()).toMatchObject({ completeMinutes: 19, pendingHours: 2 });
   });
 
   it("a silence splits the minutes; a session change closes the hour", () => {
