@@ -1,7 +1,7 @@
 # MuonHub — Status
 
-_Last updated: 2026-12-18 · last release `v6.0.0-alpha.0.4.3` · next `v6.0.0-beta.1` · branch
-`v6.0.0-alpha.0.4.3/toward-v6.0.0-beta.1`_
+_Last updated: 2026-12-20 · last release `v6.0.0-alpha.0.4.3` · next `v6.0.0-beta.1` · work branch
+`v6.0.0-alpha.0.4.3/toward-v6.0.0` (everything agreed for `v6.0.0`)_
 
 Versions, branches and releases follow CASPIAN (ADR-010); the plan is
 [`product/ROADMAP.md`](product/ROADMAP.md). Production is v5 on `munhub-lab.web.app`, untouched.
@@ -37,7 +37,31 @@ the network map, the landing page with the live laboratory detector; end-to-end 
 suites. Details: [`product/plans/M1-core-agent.md`](product/plans/M1-core-agent.md),
 [`product/plans/M2-web-platform.md`](product/plans/M2-web-platform.md).
 
-## Resume here (2026-12-18)
+## Resume here (2026-12-20)
+
+On branch `v6.0.0-alpha.0.4.3/toward-v6.0.0` (worktree `muonhub-v6`), his order: finish everything
+agreed for `v6.0.0`, no production, no pull request; priority E, G, A, F. Ledger and its execution
+log: [`product/plans/v6.0.0.md`](product/plans/v6.0.0.md). Session record:
+[`audit/2026-12-20-SESSION-RECORD.md`](audit/2026-12-20-SESSION-RECORD.md).
+
+1. **Built, waiting for his review on localhost** (`pnpm --filter @muonhub/web dev:local`): science
+   (`/app/compare`, `/app/coincidences`, `/app/device`), muography (`/app/muography`), seismic
+   channel (`/app/seismic`), device-type catalogue and terminal (`/app/device-types`, spec 0098),
+   space weather and neutron monitors (`/app/external`, spec 0100). Agent: offline bundles and
+   GPS/RTC time provenance (spec 0100). Docs: `science/MUOGRAPHY.md`, `science/OPEN-DATA.md`.
+2. **Next, group E:** B-M4-06 quota monitor, B-M4-12 admin area, B-M4-13 historical import,
+   OPS-15 account deletion, OPS-14, B-M4-03 installers, B-M4-04 jobs (manual start only),
+   B-M4-05 vault tooling, B-M4-10/11 proofs of concept. Then G (proofs of concept), A (v5 parity),
+   F (migration tooling, never executed).
+3. **Deep audit of the tests** (his words, 2026-12-20: "queda pendiente hacer auditoria profunda de
+   las pruebas porque seguramente no todas son necesarias"): keep only the tests that guard real
+   behaviour, remove the rest. Known case: `StreamDashboard.test.tsx` fakes a partial provider (the
+   page's science panels log "is not a function"); giving it empty lists made the run hang. Not
+   touched further, by his word ("deja a un lado las pruebas").
+4. **Before any release PR:** physicist, security and code reviews; Spanish and polish only after
+   his approval of each screen.
+
+## Earlier (2026-12-18)
 
 His order of 2026-12-18: build everything now; design, English, compatibility and CI polish come after
 he approves the functionality.
