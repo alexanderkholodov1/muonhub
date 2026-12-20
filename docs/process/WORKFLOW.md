@@ -20,10 +20,8 @@
 v6 advances release by release: `v6.0.0-beta.1`, `v6.0.0-beta.2`, … then `v6.0.0`, when v6 replaces
 v5 in production (ADR-010). The work toward each release is a milestone.
 
-1. **Plan.** Before any execution, the agent presents the milestone's **complete step plan** in the
-   chat ([`templates/milestone-plan.md`](templates/milestone-plan.md)): every step, what changes,
-   how it is executed, how it is reviewed, and what needs approval.
-2. **Approve.** The maintainer approves or adjusts it. Nothing is executed before that.
+1. **Build what he asked.** Work within the agreed scope (the milestone's plan in `docs/product/plans/`); decisions that are his are asked, never taken silently.
+2. **Show it and correct it** until he approves it explicitly; polish (devices, themes, translations, accessibility and their tests) only after that.
 3. **Execute on localhost.** Work happens on the milestone branch with small commits, against the
    Firebase emulators and the virtual detector, on any operating system. On GitHub a push runs only
    the quick checks (build, secret scan); the pull request to `main` runs every check. Before every
