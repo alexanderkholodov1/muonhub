@@ -20,6 +20,8 @@ export const DeviceTypeStatusSchema = z.enum([
   "verified",
 ]);
 
+export const DeviceTypeLabelSchema = z.enum(["needsReview", "deprecated"]);
+
 /** Canonical quantities a device field can map to. */
 export const CanonicalQuantitySchema = z.enum([
   "eventId",
@@ -121,6 +123,25 @@ export const DeviceTypeSchema = z.strictObject({
   }),
   /** Present only for sampled device types (spec 0097): lines are frames of samples, not events. */
   sampling: SamplingSchema.optional(),
+  /** Catalogue labels, set by admins only (spec 0098 FR6). */
+  labels: z.array(DeviceTypeLabelSchema).max(2).optional(),
+  /** The type this one was copied from (spec 0098 FR8). */
+  forkedFrom: z.strictObject({ id: IdSchema, version: z.number().int().positive() }).optional(),
+  createdAt: EpochMsSchema,
+});
+
+/**
+ * `deviceTypes/{typeId}/feedback/{id}` — a comment or a report on a device type (spec 0098 FR7).
+ * The text is never edited; only `resolved` changes, by the type's author or an admin.
+ */
+export const DeviceTypeFeedbackSchema = z.strictObject({
+  schemaVersion: SchemaVersionSchema,
+  id: IdSchema,
+  typeId: IdSchema,
+  authorUid: UidSchema,
+  kind: z.enum(["comment", "report"]),
+  body: z.string().trim().min(1).max(2000),
+  resolved: z.boolean(),
   createdAt: EpochMsSchema,
 });
 
@@ -128,3 +149,5 @@ export type DeviceTypeStatus = z.infer<typeof DeviceTypeStatusSchema>;
 export type CanonicalQuantity = z.infer<typeof CanonicalQuantitySchema>;
 export type FieldMapping = z.infer<typeof FieldMappingSchema>;
 export type DeviceType = z.infer<typeof DeviceTypeSchema>;
+export type DeviceTypeLabel = z.infer<typeof DeviceTypeLabelSchema>;
+export type DeviceTypeFeedback = z.infer<typeof DeviceTypeFeedbackSchema>;

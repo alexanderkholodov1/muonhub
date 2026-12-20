@@ -27,6 +27,7 @@
     "@muonhub/muography": "workspace:*",
     "@muonhub/physics": "workspace:*",
     "@muonhub/seismic": "workspace:*",
+    "@muonhub/byod": "workspace:*",
     "@muonhub/shared": "workspace:*",
     "serialport": "catalog:",
     "ws": "catalog:",
