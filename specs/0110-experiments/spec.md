@@ -49,4 +49,4 @@ named PLANE on the current site is the first one, at the migration.
 - [x] CA2: provider emulator test: move to a public experiment, to a private one (a visitor loses
       access) and back to the original device
 - [x] CA3: web tests: the form, the hint, and the move
-- [ ] CA4: typecheck · lint · build · test green
+- [x] CA4: typecheck · lint · build · test green

@@ -38,4 +38,4 @@
 - [x] CA2: repeated, uploaded, refused and out-of-range minutes, each counted; the counts add up
 - [x] CA3: on the emulators, under the real rules: interrupted, resumed, and recognised the second time
 - [ ] CA4: dry run against a real export, reconciled with what v5 shows
-- [ ] CA5: typecheck · lint · build · test green
+- [x] CA5: typecheck · lint · build · test green

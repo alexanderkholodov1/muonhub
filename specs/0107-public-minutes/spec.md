@@ -38,4 +38,4 @@ Read only: the canonical minutes as recorded, labelled as uncorrected.
 - [x] CA1: rules tests for FR1 with an anonymous client
 - [x] CA2: provider emulator test: anonymous read of a public stream in pages; rules test: refusal
   after it turns private
-- [ ] CA3: typecheck · lint · build · test green
+- [x] CA3: typecheck · lint · build · test green

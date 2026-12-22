@@ -68,4 +68,4 @@ feature. Converting removes a cloud copy, by explicit request and with 30 days t
 - [x] CA2: agent test: the pieces of a simulated recording rebuild every raw line exactly
 - [x] CA3: agent test: with the space full, minutes keep uploading and pieces resume afterwards
 - [x] CA4: provider emulator test: convert, restore, and move with the station
-- [ ] CA5: typecheck · lint · build · test green
+- [x] CA5: typecheck · lint · build · test green

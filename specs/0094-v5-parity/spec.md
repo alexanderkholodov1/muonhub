@@ -30,5 +30,5 @@
 
 - [x] CA1: tests of the live window's bins and of the saved chart options
 - [x] CA2: test of the account export: valid JSON over several pages, skipped records counted
-- [ ] CA3: accessibility check of the four new pages (end-to-end suite)
-- [ ] CA4: typecheck · lint · build · test green
+- [x] CA3: accessibility check of the four new pages (end-to-end suite)
+- [x] CA4: typecheck · lint · build · test green

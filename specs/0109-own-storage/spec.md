@@ -50,5 +50,5 @@ their own data, under their own account and quota. MuonHub creates none and keep
       connect, restart, upload, no duplicate, disconnect
 - [x] CA2: rules test: only its person reads or writes the link; no password field is accepted
 - [x] CA3: web tests: move and free the space; a copy that reads back different keeps MuonHub's
-- [ ] CA4: typecheck · lint · build · test green
+- [x] CA4: typecheck · lint · build · test green
 - [ ] CA5: tried with a real project by the maintainer

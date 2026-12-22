@@ -26,4 +26,4 @@ Where the files are kept (the private vault repository) is decision D7 of the ma
 - [x] CA2: another key, a cut file and a changed byte are refused; an interrupted backup leaves no file
 - [x] CA3: restore drill on the emulators: what comes back equals what was there
 - [ ] CA4: a drill with the real project, once D7 is decided
-- [ ] CA5: typecheck · lint · build · test green
+- [x] CA5: typecheck · lint · build · test green

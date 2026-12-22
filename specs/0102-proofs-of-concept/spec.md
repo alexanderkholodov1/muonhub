@@ -32,4 +32,4 @@ on localhost), use nothing paid, and never change stored data.
 - [x] CA3: the serial reader, whatever the pieces; the port is always closed
 - [x] CA4: the drawing: nearest plate last, known sizes
 - [ ] CA5: a real detector through the browser (the maintainer, at the laboratory)
-- [ ] CA6: typecheck · lint · build · test green
+- [x] CA6: typecheck · lint · build · test green

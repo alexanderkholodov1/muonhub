@@ -64,7 +64,7 @@ No stored measurement is altered. Deletion is whole-station, explicit and revers
 - [x] CA3: a deleted station refuses minutes, streams and sessions; restoring brings them back
 - [x] CA4: provider emulator test: account deletion with each of the three choices and the defaults
 - [x] CA5: the purge job removes only stations past 30 days, and nothing in a dry run
-- [ ] CA6: typecheck · lint · build · test and the emulator suites green
+- [x] CA6: typecheck · lint · build · test and the emulator suites green
 
 ## Out of scope
 
