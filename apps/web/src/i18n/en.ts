@@ -356,6 +356,120 @@ export const en = {
   "own.move": "Move {size} from MuonHub to your project",
   "own.moved": "Moved. {size} freed in MuonHub.",
   "own.progress": "{done} of {total}",
+  "nav.docs": "Help",
+  "nav.privacy": "Privacy",
+  "nav.terms": "Terms of use",
+  "livePage.title": "Live",
+  "livePage.lead":
+    "The last hour of the public stations that are recording now. It refreshes once a minute, and nobody needs an account to see it.",
+  "livePage.none": "No public station is recording now.",
+  "livePage.quiet": "Nothing recorded in the last hour.",
+  "livePage.rate": "{rate} ± {sigma} events per minute.",
+  "livePage.more": "{count} more stations on the network page",
+  "docs.eyebrow": "Help",
+  "docs.title": "How to use MuonHub",
+  "docs.lead": "From creating an account to downloading your data.",
+  "docs.start.title": "Start",
+  "docs.start.account.title": "Create an account",
+  "docs.start.account.body": "With your email and a password. It is free.",
+  "docs.start.station.title": "Create a station",
+  "docs.start.station.body":
+    "The place where the detector is. You choose who sees it and how precisely its location is shown.",
+  "docs.start.agent.title": "Install the agent",
+  "docs.start.agent.body":
+    "A program on the computer connected to the detector. It records even without internet and uploads when it is back.",
+  "docs.start.look.title": "Look at your data",
+  "docs.start.look.body":
+    "Open the detector's page: rate, pressure, temperature, pulse size, and the events of the last minutes.",
+  "docs.faq.title": "Questions",
+  "docs.faq.gap.title": "Why are there gaps in the chart?",
+  "docs.faq.gap.body":
+    "Those minutes were not recorded complete. MuonHub never fills a gap or shows it as zero.",
+  "docs.faq.muon.title": "Is every event a muon?",
+  "docs.faq.muon.body":
+    "No. A single detector counts any charged particle, and also background radiation. Two detectors in coincidence select mostly muons.",
+  "docs.faq.pressure.title": "Why does the rate change with pressure?",
+  "docs.faq.pressure.body":
+    "With more air above, fewer particles reach the ground. The charts show counts as recorded, without correcting for this.",
+  "docs.faq.complete.title": "What is a complete recording?",
+  "docs.faq.complete.body":
+    "Every event, exactly as the detector sent it, besides the row per minute. You choose it on the detector's page.",
+  "docs.faq.space.title": "What if my space fills up?",
+  "docs.faq.space.body":
+    "The rows per minute keep uploading and the complete recording stays on your computer. You can convert old recordings or connect your own storage.",
+  "docs.faq.leave.title": "Can I take my data with me?",
+  "docs.faq.leave.body":
+    "Yes. Your account page downloads everything in one file, and each recording session can be downloaded apart.",
+  "privacy.eyebrow": "Privacy",
+  "privacy.title": "What MuonHub knows about you",
+  "privacy.lead":
+    "Only what it needs to work. No advertising, no visit tracking, and nothing is sold.",
+  "privacy.kept.title": "What is stored",
+  "privacy.kept.account.title": "Your account",
+  "privacy.kept.account.body":
+    "Email, username and display name. Other members of your stations see your username and display name, never your email.",
+  "privacy.kept.station.title": "Your stations",
+  "privacy.kept.station.body":
+    "The exact location is seen only by you and the people you invite. In public it appears as precisely as you choose, or not at all.",
+  "privacy.kept.data.title": "Your recordings",
+  "privacy.kept.data.body":
+    "Counts, pressure, temperature and pulse sizes. They are public only if you make the station public.",
+  "privacy.where.title": "Where it is",
+  "privacy.where.p1":
+    "In Firebase, a service of Google, on servers in the United States. Google also handles sign-in and, like any web server, sees the address your device connects from.",
+  "privacy.where.p2":
+    "Your browser keeps your session, the language and how you like the charts. MuonHub uses no analytics and no advertising cookies.",
+  "privacy.rights.title": "What you can do",
+  "privacy.rights.p1":
+    "Download everything from your account page, correct your name, and delete the account. When you delete it, your personal data is erased and you decide what happens to each station.",
+  "privacy.rights.p2":
+    "Records of who changed what in a station keep an internal number that no longer leads to you.",
+  "privacy.rights.p3": "For anything else, write to the contact address at the foot of the page.",
+  "terms.eyebrow": "Terms of use",
+  "terms.title": "What you accept by using MuonHub",
+  "terms.lead": "MuonHub is a free, open-source project for science and education.",
+  "terms.data.title": "Your data",
+  "terms.data.p1":
+    "Your recordings are yours. By making a station public you publish its data under the CC BY 4.0 licence: anyone can use it if they cite it.",
+  "terms.data.p2":
+    "If you make it private again, MuonHub stops showing it, but copies already downloaded keep that licence.",
+  "terms.use.title": "Fair use",
+  "terms.use.p1":
+    "Publish only data you recorded or may publish. Do not try to enter other people's accounts, overload the service, or present invented data as measured.",
+  "terms.use.p2": "Whoever does so can lose their account.",
+  "terms.limits.title": "Limits",
+  "terms.limits.p1":
+    "MuonHub is offered as it is, without guarantees. It is not a safety instrument: do not use it for radiation protection, earthquake warnings or any decision that affects people's safety.",
+  "terms.limits.p2":
+    "It runs on free services with limited capacity, so it can be slow or stop. Keep the copy that stays on your recording computer.",
+  "charts.options": "Chart options",
+  "charts.shown": "Charts shown",
+  "charts.kind": "Drawn as",
+  "charts.kind.line": "Line",
+  "charts.kind.linePoints": "Line and points",
+  "charts.kind.points": "Points",
+  "charts.kind.step": "Steps",
+  "charts.kind.area": "Area",
+  "charts.kind.bars": "Bars",
+  "charts.stacked": "Join recordings without the gaps",
+  "charts.stacked.note":
+    "The recorded minutes are side by side, so the distance between two points is not time.",
+  "live.title": "Events as they arrive",
+  "live.open": "Watch live",
+  "live.close": "Stop",
+  "live.minutes": "{count} min",
+  "live.waiting": "Waiting for events.",
+  "live.count": "{count} events in the last {minutes} min.",
+  "live.chart.rate": "Events",
+  "live.chart.rate.unit": "events per {seconds} s",
+  "live.chart.amplitude": "Size of each event",
+  "live.chart.amplitude.unit": "pulse amplitude",
+  "dashboard.session.download": "Download the session of {time} as {format}",
+  "export.title": "Download your data",
+  "export.lead":
+    "Your account, stations, detectors, sessions and every row per minute, in one JSON file. Complete recordings are downloaded on each detector's page.",
+  "export.button": "Download everything",
+  "export.progress": "{count} minutes read",
   "space.title": "Space for complete recordings",
   "space.used": "{used} in use of {limit}",
   "space.left": "At the pace of the last 7 days it lasts about {days} more days.",

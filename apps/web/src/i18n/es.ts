@@ -44,6 +44,106 @@ export const es: Partial<Record<MessageKey, string>> = {
   "network.station.detector": "Detector",
   "network.station.detectorOption": "Detector {number} ({type})",
   "network.station.noStreams": "Esta estación todavía no registró nada.",
+  "nav.docs": "Ayuda",
+  "nav.privacy": "Privacidad",
+  "nav.terms": "Términos de uso",
+  "livePage.title": "En vivo",
+  "livePage.lead":
+    "La última hora de las estaciones públicas que están grabando. Se actualiza cada minuto y nadie necesita una cuenta para verla.",
+  "livePage.none": "Ninguna estación pública está grabando ahora.",
+  "livePage.quiet": "Nada grabado en la última hora.",
+  "livePage.rate": "{rate} ± {sigma} eventos por minuto.",
+  "livePage.more": "{count} estaciones más en la página de la red",
+  "docs.eyebrow": "Ayuda",
+  "docs.title": "Cómo usar MuonHub",
+  "docs.lead": "Desde crear una cuenta hasta descargar tus datos.",
+  "docs.start.title": "Para empezar",
+  "docs.start.account.title": "Crea una cuenta",
+  "docs.start.account.body": "Con tu correo y una contraseña. Es gratis.",
+  "docs.start.station.title": "Crea una estación",
+  "docs.start.station.body":
+    "El lugar donde está el detector. Tú eliges quién la ve y con cuánta precisión se muestra su ubicación.",
+  "docs.start.agent.title": "Instala el agente",
+  "docs.start.agent.body":
+    "Un programa en la computadora conectada al detector. Graba aunque no haya internet y sube los datos cuando vuelve.",
+  "docs.start.look.title": "Mira tus datos",
+  "docs.start.look.body":
+    "Abre la página del detector: tasa, presión, temperatura, tamaño del pulso y los eventos de los últimos minutos.",
+  "docs.faq.title": "Preguntas",
+  "docs.faq.gap.title": "¿Por qué hay huecos en la gráfica?",
+  "docs.faq.gap.body":
+    "Esos minutos no se grabaron completos. MuonHub nunca rellena un hueco ni lo muestra como cero.",
+  "docs.faq.muon.title": "¿Cada evento es un muon?",
+  "docs.faq.muon.body":
+    "No. Un solo detector cuenta cualquier partícula cargada y también radiación de fondo. Dos detectores en coincidencia seleccionan sobre todo muones.",
+  "docs.faq.pressure.title": "¿Por qué la tasa cambia con la presión?",
+  "docs.faq.pressure.body":
+    "Con más aire encima llegan menos partículas al suelo. Las gráficas muestran las cuentas como se grabaron, sin corregir este efecto.",
+  "docs.faq.complete.title": "¿Qué es una grabación completa?",
+  "docs.faq.complete.body":
+    "Cada evento, tal como lo envió el detector, además de la fila por minuto. Se elige en la página del detector.",
+  "docs.faq.space.title": "¿Qué pasa si se llena mi espacio?",
+  "docs.faq.space.body":
+    "Las filas por minuto se siguen subiendo y la grabación completa queda en tu computadora. Puedes convertir grabaciones viejas o conectar tu propio almacenamiento.",
+  "docs.faq.leave.title": "¿Puedo llevarme mis datos?",
+  "docs.faq.leave.body":
+    "Sí. En la página de tu cuenta se descarga todo en un archivo, y cada sesión de grabación se puede descargar aparte.",
+  "privacy.eyebrow": "Privacidad",
+  "privacy.title": "Qué sabe MuonHub de ti",
+  "privacy.lead":
+    "Solo lo que necesita para funcionar. Sin publicidad, sin seguimiento de visitas y sin vender nada.",
+  "privacy.kept.title": "Qué se guarda",
+  "privacy.kept.account.title": "Tu cuenta",
+  "privacy.kept.account.body":
+    "Correo, nombre de usuario y nombre visible. Los demás miembros de tus estaciones ven tu usuario y tu nombre visible, nunca tu correo.",
+  "privacy.kept.station.title": "Tus estaciones",
+  "privacy.kept.station.body":
+    "La ubicación exacta la ven solo tú y las personas que invitas. En público aparece con la precisión que elijas, o no aparece.",
+  "privacy.kept.data.title": "Tus grabaciones",
+  "privacy.kept.data.body":
+    "Cuentas, presión, temperatura y tamaños de pulso. Son públicas solo si haces pública la estación.",
+  "privacy.where.title": "Dónde está",
+  "privacy.where.p1":
+    "En Firebase, un servicio de Google, en servidores de Estados Unidos. Google también gestiona el inicio de sesión y, como cualquier servidor web, ve la dirección desde la que se conecta tu dispositivo.",
+  "privacy.where.p2":
+    "Tu navegador guarda tu sesión, el idioma y cómo prefieres las gráficas. MuonHub no usa analítica ni cookies de publicidad.",
+  "privacy.rights.title": "Qué puedes hacer",
+  "privacy.rights.p1":
+    "Descargar todo desde la página de tu cuenta, corregir tu nombre y eliminar la cuenta. Al eliminarla se borran tus datos personales y tú decides qué pasa con cada estación.",
+  "privacy.rights.p2":
+    "Los registros de quién cambió qué en una estación conservan un número interno que ya no lleva a ti.",
+  "privacy.rights.p3":
+    "Para cualquier otra cosa, escribe a la dirección de contacto del pie de página.",
+  "terms.eyebrow": "Términos de uso",
+  "terms.title": "Qué aceptas al usar MuonHub",
+  "terms.lead":
+    "MuonHub es un proyecto gratuito y de código abierto para la ciencia y la educación.",
+  "terms.data.title": "Tus datos",
+  "terms.data.p1":
+    "Tus grabaciones son tuyas. Al hacer pública una estación publicas sus datos con la licencia CC BY 4.0: cualquiera puede usarlos si los cita.",
+  "terms.data.p2":
+    "Si vuelves a hacerla privada, MuonHub deja de mostrarla, pero las copias ya descargadas conservan esa licencia.",
+  "terms.use.title": "Uso correcto",
+  "terms.use.p1":
+    "Publica solo datos que grabaste o que puedes publicar. No intentes entrar en cuentas ajenas, saturar el servicio ni presentar datos inventados como medidos.",
+  "terms.use.p2": "Quien lo haga puede perder su cuenta.",
+  "terms.limits.title": "Límites",
+  "terms.limits.p1":
+    "MuonHub se ofrece tal como está, sin garantías. No es un instrumento de seguridad: no lo uses para protección radiológica, alertas de sismos ni ninguna decisión que afecte la seguridad de personas.",
+  "terms.limits.p2":
+    "Funciona con servicios gratuitos de capacidad limitada, así que puede ir lento o detenerse. Conserva la copia que queda en la computadora que graba.",
+  "charts.options": "Opciones de las gráficas",
+  "charts.shown": "Gráficas visibles",
+  "charts.kind": "Dibujar como",
+  "charts.kind.line": "Línea",
+  "charts.kind.linePoints": "Línea y puntos",
+  "charts.kind.points": "Puntos",
+  "charts.kind.step": "Escalones",
+  "charts.kind.area": "Área",
+  "charts.kind.bars": "Barras",
+  "charts.stacked": "Unir las grabaciones sin los huecos",
+  "charts.stacked.note":
+    "Los minutos grabados están uno al lado del otro, así que la distancia entre dos puntos no es tiempo.",
   "network.title": "Red",
   "experiment.kind": "Experimento",
   "experiment.dates": "Del {from} al {to}",

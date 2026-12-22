@@ -13,7 +13,9 @@ import { useResource } from "@/lib/data/useResource";
 import { t, type MessageKey } from "@/i18n/t";
 import { formatTime } from "./format";
 import { MINUTE_MS, freshness, minutesToCsv, rangeStats } from "./series";
+import { LiveWindow } from "./LiveWindow";
 import { MinuteCharts } from "./MinuteCharts";
+import { SessionDownload } from "./SessionDownload";
 import { useStreamMinutes } from "./useStreamMinutes";
 import { StreamScienceSection } from "@/features/science/StreamScience";
 import { RecordingSection } from "@/features/recordings/RecordingSection";
@@ -257,6 +259,10 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
         </p>
       </div>
 
+      {stream.origin !== "import" && stream.status !== "stopped" && (
+        <LiveWindow streamId={streamId} />
+      )}
+
       <MinuteCharts data={data} />
 
       {station !== null && (
@@ -289,7 +295,8 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
               {t("ui.separator")}
               {s.endedAt === undefined
                 ? t("dashboard.session.active")
-                : t("dashboard.session.ended", { time: time(s.endedAt) })}
+                : t("dashboard.session.ended", { time: time(s.endedAt) })}{" "}
+              <SessionDownload streamId={streamId} session={s} />
             </li>
           ))}
         </ul>

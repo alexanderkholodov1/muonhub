@@ -15,6 +15,7 @@ import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { DeleteAccount } from "./DeleteAccount";
+import { ExportSection } from "./ExportSection";
 import { OwnStorageSection } from "@/features/recordings/OwnStorage";
 import { SpaceSection } from "@/features/recordings/Space";
 
@@ -88,6 +89,7 @@ export function AccountPage(): ReactNode {
         <>
           <SpaceSection />
           <OwnStorageSection />
+          <ExportSection />
         </>
       )}
       {profile.status === "ready" && profile.data !== null && (

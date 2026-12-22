@@ -4,11 +4,29 @@
 import React, { type ReactNode } from "react";
 import { Stat } from "@muonhub/ui";
 import { t } from "@/i18n/t";
+import { CHARTS, useChartView, type ChartName } from "./chart-view";
+import { ChartOptions } from "./ChartOptions";
 import { MINUTE_MS, amplitudeUnit, coveragePercent, rangeStats, toChartData } from "./series";
 import { TimeChart } from "./TimeChart";
 import type { StreamMinutes } from "./useStreamMinutes";
 
+function unitOf(name: ChartName, minutes: StreamMinutes["minutes"]): string {
+  switch (name) {
+    case "rate":
+      return t("dashboard.chart.rate.unit");
+    case "pressure":
+      return t("unit.hPa");
+    case "temperature":
+      return t("unit.celsius");
+    case "amplitude":
+      return amplitudeUnit(minutes) ?? "";
+    case "live":
+      return t("unit.percent");
+  }
+}
+
 export function MinuteCharts({ data }: { data: StreamMinutes }): ReactNode {
+  const [view, setView] = useChartView();
   const stats = rangeStats(data.minutes, data.fromTs, data.toTs);
   const chart = toChartData(data.minutes);
   const span = Math.round((data.toTs - data.fromTs) / MINUTE_MS);
@@ -49,58 +67,27 @@ export function MinuteCharts({ data }: { data: StreamMinutes }): ReactNode {
         <p>{t("dashboard.empty")}</p>
       ) : (
         <section className="space-y-6">
-          <div>
-            <h2 className="mb-2 text-lg font-medium">{t("dashboard.chart.rate")}</h2>
-            <TimeChart
-              x={chart.x}
-              y={chart.rate}
-              label={t("dashboard.chart.rate")}
-              unit={t("dashboard.chart.rate.unit")}
-            />
-          </div>
+          <ChartOptions view={view} onChange={setView} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div>
-              <h2 className="mb-2 text-lg font-medium">{t("dashboard.chart.pressure")}</h2>
-              <TimeChart
-                x={chart.x}
-                y={chart.pressure}
-                label={t("dashboard.chart.pressure")}
-                unit={t("unit.hPa")}
-                height={180}
-              />
-            </div>
-            <div>
-              <h2 className="mb-2 text-lg font-medium">{t("dashboard.chart.temperature")}</h2>
-              <TimeChart
-                x={chart.x}
-                y={chart.temperature}
-                label={t("dashboard.chart.temperature")}
-                unit={t("unit.celsius")}
-                height={180}
-              />
-            </div>
-            <div>
-              <h2 className="mb-2 text-lg font-medium">{t("dashboard.chart.amplitude")}</h2>
-              <TimeChart
-                x={chart.x}
-                y={chart.amplitude}
-                label={t("dashboard.chart.amplitude")}
-                unit={amplitudeUnit(data.minutes) ?? ""}
-                height={180}
-              />
-            </div>
-            <div>
-              <h2 className="mb-2 text-lg font-medium">{t("dashboard.chart.live")}</h2>
-              <TimeChart
-                x={chart.x}
-                y={chart.livePercent}
-                label={t("dashboard.chart.live")}
-                unit={t("unit.percent")}
-                height={180}
-              />
-              <p className="mt-1 text-sm text-secondary">{t("dashboard.chart.live.note")}</p>
-            </div>
+            {CHARTS.filter((name) => !view.hidden.includes(name)).map((name) => (
+              <div key={name} className={name === "rate" ? "lg:col-span-2" : ""}>
+                <h2 className="mb-2 text-lg font-medium">{t(`dashboard.chart.${name}`)}</h2>
+                <TimeChart
+                  x={chart.x}
+                  y={name === "live" ? chart.livePercent : chart[name]}
+                  label={t(`dashboard.chart.${name}`)}
+                  unit={unitOf(name, data.minutes)}
+                  kind={view.kind}
+                  stacked={view.stacked}
+                  {...(name === "rate" ? {} : { height: 180 })}
+                />
+                {name === "live" && (
+                  <p className="mt-1 text-sm text-secondary">{t("dashboard.chart.live.note")}</p>
+                )}
+              </div>
+            ))}
           </div>
+          {view.stacked && <p className="text-secondary">{t("charts.stacked.note")}</p>}
         </section>
       )}
     </>

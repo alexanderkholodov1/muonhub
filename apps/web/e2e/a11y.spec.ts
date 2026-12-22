@@ -46,7 +46,16 @@ for (const colorScheme of ["light", "dark"] as const) {
         page.getByRole("region", { name: t("network.mapLabel") }).locator("canvas"),
       ).toBeVisible();
       await expectAccessible(page, "/network");
-      for (const path of ["/science", "/about", "/join", "/data"]) {
+      for (const path of [
+        "/science",
+        "/about",
+        "/join",
+        "/data",
+        "/docs",
+        "/privacy",
+        "/terms",
+        "/live",
+      ]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expectAccessible(page, path);

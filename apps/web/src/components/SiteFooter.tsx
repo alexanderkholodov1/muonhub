@@ -8,12 +8,15 @@ import { BUILD_VERSION, CONTACT_EMAIL, REPO_URL } from "@/lib/build";
 
 const PAGES: readonly { href: string; label: MessageKey }[] = [
   { href: "/", label: "nav.home" },
-  { href: "/#live-data", label: "nav.live" },
+  { href: "/live", label: "nav.live" },
   { href: "/network", label: "nav.network" },
   { href: "/science", label: "nav.science" },
   { href: "/join", label: "nav.join" },
   { href: "/data", label: "nav.data" },
   { href: "/about", label: "nav.about" },
+  { href: "/docs", label: "nav.docs" },
+  { href: "/privacy", label: "nav.privacy" },
+  { href: "/terms", label: "nav.terms" },
 ];
 
 /** The public pages' footer, a night band in both themes, with every public page. */

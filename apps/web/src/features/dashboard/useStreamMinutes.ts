@@ -25,7 +25,7 @@ export interface StreamMinutes {
 /** Reads one page of minutes; a member's or a visitor's (spec 0107). */
 export type MinuteReader = Pick<dp.DataProviderV2, "readMinutes">;
 
-async function readRange(
+export async function readRange(
   provider: MinuteReader,
   streamId: string,
   fromTs: number,
@@ -109,7 +109,13 @@ export function useStreamMinutes(
     setState((s) => ({ ...s, status: "loading", minutes: [] }));
     byTs = new Map();
     void load();
-    const timer = fixedFrom === null ? setInterval(() => void load(), refreshMs) : undefined;
+    // A hidden page asks nothing; the next tick after it is shown again fills what is missing.
+    const timer =
+      fixedFrom === null
+        ? setInterval(() => {
+            if (document.visibilityState !== "hidden") void load();
+          }, refreshMs)
+        : undefined;
     return () => {
       current = false;
       clearInterval(timer);

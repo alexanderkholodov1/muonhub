@@ -262,3 +262,91 @@ export function DataPage(): ReactNode {
     />
   );
 }
+
+/** `/docs` (spec 0094 FR5): how to use MuonHub, and the questions people ask. */
+export function DocsPage(): ReactNode {
+  return (
+    <InfoPage
+      eyebrow="docs.eyebrow"
+      heading="docs.title"
+      lead="docs.lead"
+      sections={[
+        {
+          id: "start",
+          title: "docs.start.title",
+          steps: [
+            { title: "docs.start.account.title", body: "docs.start.account.body" },
+            { title: "docs.start.station.title", body: "docs.start.station.body" },
+            { title: "docs.start.agent.title", body: "docs.start.agent.body" },
+            { title: "docs.start.look.title", body: "docs.start.look.body" },
+          ],
+          actions: [{ href: "/join", label: "nav.join", primary: true }],
+        },
+        {
+          id: "questions",
+          title: "docs.faq.title",
+          cards: [
+            { title: "docs.faq.gap.title", body: "docs.faq.gap.body" },
+            { title: "docs.faq.muon.title", body: "docs.faq.muon.body" },
+            { title: "docs.faq.pressure.title", body: "docs.faq.pressure.body" },
+            { title: "docs.faq.complete.title", body: "docs.faq.complete.body" },
+            { title: "docs.faq.space.title", body: "docs.faq.space.body" },
+            { title: "docs.faq.leave.title", body: "docs.faq.leave.body" },
+          ],
+        },
+      ]}
+    />
+  );
+}
+
+/** `/privacy` (spec 0094 FR5). The maintainer approves these words before a release. */
+export function PrivacyPage(): ReactNode {
+  return (
+    <InfoPage
+      eyebrow="privacy.eyebrow"
+      heading="privacy.title"
+      lead="privacy.lead"
+      sections={[
+        {
+          id: "kept",
+          title: "privacy.kept.title",
+          cards: [
+            { title: "privacy.kept.account.title", body: "privacy.kept.account.body" },
+            { title: "privacy.kept.station.title", body: "privacy.kept.station.body" },
+            { title: "privacy.kept.data.title", body: "privacy.kept.data.body" },
+          ],
+        },
+        {
+          id: "where",
+          title: "privacy.where.title",
+          paragraphs: ["privacy.where.p1", "privacy.where.p2"],
+        },
+        {
+          id: "rights",
+          title: "privacy.rights.title",
+          paragraphs: ["privacy.rights.p1", "privacy.rights.p2", "privacy.rights.p3"],
+        },
+      ]}
+    />
+  );
+}
+
+/** `/terms` (spec 0094 FR5). The maintainer approves these words before a release. */
+export function TermsPage(): ReactNode {
+  return (
+    <InfoPage
+      eyebrow="terms.eyebrow"
+      heading="terms.title"
+      lead="terms.lead"
+      sections={[
+        { id: "data", title: "terms.data.title", paragraphs: ["terms.data.p1", "terms.data.p2"] },
+        { id: "use", title: "terms.use.title", paragraphs: ["terms.use.p1", "terms.use.p2"] },
+        {
+          id: "limits",
+          title: "terms.limits.title",
+          paragraphs: ["terms.limits.p1", "terms.limits.p2"],
+        },
+      ]}
+    />
+  );
+}

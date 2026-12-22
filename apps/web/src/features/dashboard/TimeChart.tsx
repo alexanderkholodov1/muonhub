@@ -7,6 +7,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import "uplot/dist/uPlot.min.css";
 import { t } from "@/i18n/t";
+import type { ChartKind } from "./chart-view";
+import { formatTime } from "./format";
 import { chartSummary } from "./series";
 
 const formatValue = (value: number | null): string =>
@@ -30,11 +32,24 @@ export function TimeChart(props: {
   unit: string;
   height?: number;
   color?: string;
+  kind?: ChartKind;
+  /** Without the time in between: `x` still holds real times, shown under each position. */
+  stacked?: boolean;
 }): ReactNode {
   const host = useRef<HTMLDivElement | null>(null);
   const plot = useRef<UPlotInstance | null>(null);
   const height = props.height ?? 260;
-  const data: [number[], (number | null)[]] = [[...props.x], [...props.y]];
+  const kind = props.kind ?? "line";
+  const stacked = props.stacked === true;
+  // Side by side, the empty rows that mark gaps would only leave holes.
+  const kept = stacked ? props.x.flatMap((_, i) => (props.y[i] == null ? [] : [i])) : null;
+  const times = kept === null ? [...props.x] : kept.map((i) => props.x[i] ?? 0);
+  const data: [number[], (number | null)[]] =
+    kept === null
+      ? [times, [...props.y]]
+      : [kept.map((_, k) => k), kept.map((i) => props.y[i] ?? null)];
+  const real = useRef(times);
+  real.current = times;
 
   useEffect(() => {
     let disposed = false;
@@ -45,16 +60,38 @@ export function TimeChart(props: {
       const text = token("--color-text-secondary", "#9aa4b2");
       const grid = token("--color-border", "#252c3b");
       const stroke = props.color ?? token("--color-accent", "#4cc9f0");
+      const { bars, stepped } = UPlot.paths;
+      const at = (i: number): string => {
+        const time = real.current[i];
+        return time === undefined ? "" : formatTime(time * 1000);
+      };
       const axis = { stroke: text, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid } };
       const instance = new UPlot(
         {
           width: el.clientWidth,
           height,
-          scales: { x: { time: true } },
-          axes: [axis, { ...axis, label: props.unit, size: 64 }],
+          scales: { x: { time: !stacked } },
+          axes: [
+            stacked ? { ...axis, values: (_: unknown, v: number[]) => v.map(at) } : axis,
+            { ...axis, label: props.unit, size: 64 },
+          ],
           series: [
-            {},
-            { label: props.label, stroke, width: 1.5, spanGaps: false, points: { show: false } },
+            stacked ? { value: (_: unknown, v: number | null) => (v === null ? "" : at(v)) } : {},
+            {
+              label: props.label,
+              stroke,
+              width: 1.5,
+              spanGaps: false,
+              points: { show: kind === "points" || kind === "linePoints", size: 4 },
+              ...(kind === "area"
+                ? { fill: `color-mix(in srgb, ${stroke} 25%, transparent)` }
+                : {}),
+              ...(kind === "bars" && bars !== undefined
+                ? { paths: bars({ size: [0.9, 40] }), fill: stroke }
+                : {}),
+              ...(kind === "step" && stepped !== undefined ? { paths: stepped({ align: 1 }) } : {}),
+              ...(kind === "points" ? { paths: () => null } : {}),
+            },
           ],
           legend: { show: true },
         },
@@ -71,8 +108,8 @@ export function TimeChart(props: {
       plot.current?.destroy();
       plot.current = null;
     };
-    // Created once per label, unit, height and color; data updates go through setData below.
-  }, [props.label, props.unit, height, props.color]);
+    // Created once per label, unit, height, color and way of drawing; data updates go through setData below.
+  }, [props.label, props.unit, height, props.color, kind, stacked]);
 
   useEffect(() => {
     plot.current?.setData(data);
