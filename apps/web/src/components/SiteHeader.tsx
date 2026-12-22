@@ -7,6 +7,7 @@ import { LogOut } from "lucide-react";
 import { Button } from "@muonhub/ui";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
+import { useProofsOfConcept } from "@/lib/useProofsOfConcept";
 import { useResource } from "@/lib/data/useResource";
 import { AnnouncementBanner } from "@/features/admin/AnnouncementBanner";
 import { errorMessage } from "@/lib/errors";
@@ -26,6 +27,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
   const { locale, setLocale } = useLocale();
   const pathname = usePathname();
   // Whether to show the admin link; the admin page and the rules check again on their own.
+  const proofs = useProofsOfConcept();
   const admin = useResource(provider !== null && user !== null ? `admin:${user.uid}` : null, () =>
     provider === null ? Promise.resolve(false) : provider.amIAdmin(),
   );
@@ -137,6 +139,11 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean } = {}): Rea
                 <Link className="block underline" href="/app/external">
                   {t("nav.external")}
                 </Link>
+                {proofs && (
+                  <Link className="block underline" href="/app/lab">
+                    {t("nav.lab")}
+                  </Link>
+                )}
                 {admin.status === "ready" && admin.data && (
                   <Link className="block underline" href="/app/admin">
                     {t("nav.admin")}

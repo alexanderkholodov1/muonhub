@@ -36,6 +36,15 @@
             "value": "DENY"
           }
         ]
+      },
+      {
+        "source": "/embed/**",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors *"
+          }
+        ]
       }
     ]
   },

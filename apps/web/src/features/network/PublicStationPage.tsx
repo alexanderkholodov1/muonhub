@@ -7,6 +7,8 @@ import { useSearchParams } from "next/navigation";
 import { MinuteCharts } from "@/features/dashboard/MinuteCharts";
 import { useStreamMinutes, type MinuteReader } from "@/features/dashboard/useStreamMinutes";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
+import { useProofsOfConcept } from "@/lib/useProofsOfConcept";
+import { UseElsewhere } from "@/features/lab/EmbedStation";
 import { useResource } from "@/lib/data/useResource";
 import { t, type MessageKey } from "@/i18n/t";
 import { ExperimentSummary } from "@/features/stations/ExperimentSummary";
@@ -115,6 +117,7 @@ function PublicStream({ streamId }: { streamId: string }): ReactNode {
 export function PublicStationPage(): ReactNode {
   const provider = useDataProvider();
   const id = useSearchParams().get("id") ?? "";
+  const proofs = useProofsOfConcept();
   const [chosen, setChosen] = useState<string | null>(null);
   const station = useResource(
     provider === null || id === "" ? null : `public:${id}`,
@@ -172,6 +175,7 @@ export function PublicStationPage(): ReactNode {
       ) : (
         <PublicStream key={selected.id} streamId={selected.id} />
       )}
+      {proofs && selected !== undefined && <UseElsewhere stationId={id} streamId={selected.id} />}
     </div>
   );
 }

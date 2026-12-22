@@ -91,6 +91,14 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto("/app/station/new");
       await expect(page.getByRole("heading", { name: t("station.newTitle") })).toBeVisible();
       await expectAccessible(page, "/app/station/new");
+
+      await page.goto("/app/account");
+      await expect(page.getByRole("heading", { name: t("export.title") })).toBeVisible();
+      await expectAccessible(page, "/app/account");
+
+      await page.goto("/app/lab");
+      await expect(page.getByRole("heading", { name: t("lab.learned.title") })).toBeVisible();
+      await expectAccessible(page, "/app/lab");
     });
   });
 }

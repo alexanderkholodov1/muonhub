@@ -45,7 +45,6 @@ function LiveEvents({ streamId }: { streamId: string }): ReactNode {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [visible, setVisible] = useState(true);
-  const [index, setIndex] = useState<0 | 1>(0);
 
   useEffect(() => {
     const change = (): void => setVisible(document.visibilityState === "visible");
@@ -79,6 +78,23 @@ function LiveEvents({ streamId }: { streamId: string }): ReactNode {
     };
   }, [provider, streamId, visible]);
 
+  return (
+    <>
+      {error !== null && <p role="alert">{error}</p>}
+      <LiveCharts events={events} now={now} />
+    </>
+  );
+}
+
+/** The count per bin and the size of each of the last events, from any source. */
+export function LiveCharts({
+  events,
+  now,
+}: {
+  events: readonly v2.LiveEvent[];
+  now: number;
+}): ReactNode {
+  const [index, setIndex] = useState<0 | 1>(0);
   const { minutes, binMs } = WINDOWS[index];
   const view = useMemo(
     () => liveWindow(events, now, minutes * 60_000, binMs),
@@ -101,7 +117,6 @@ function LiveEvents({ streamId }: { streamId: string }): ReactNode {
           </button>
         ))}
       </div>
-      {error !== null && <p role="alert">{error}</p>}
       <p>
         {last === undefined
           ? t("live.waiting")

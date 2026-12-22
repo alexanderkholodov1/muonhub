@@ -146,6 +146,13 @@ export const es: Partial<Record<MessageKey, string>> = {
   "charts.stacked": "Unir las grabaciones sin los huecos",
   "charts.stacked.note":
     "Los minutos grabados están uno al lado del otro, así que la distancia entre dos puntos no es tiempo.",
+  "embed.title": "{station}: partículas cargadas por minuto",
+  "embed.note": "Últimas 24 horas, tal como se grabaron, sin correcciones. MuonHub, CC BY 4.0.",
+  "embed.use": "Usar estos datos en otro lugar",
+  "embed.use.frame": "La gráfica dentro de tu página",
+  "embed.use.data": "Un día de minutos en JSON, desde la hora de startAt (milisegundos)",
+  "embed.use.note":
+    "No hace falta una cuenta. Los datos tienen la licencia CC BY 4.0: cita la estación y MuonHub.",
   "network.title": "Red",
   "experiment.kind": "Experimento",
   "experiment.dates": "Del {from} al {to}",

@@ -11,6 +11,8 @@ import type { v2 } from "@muonhub/shared";
 import { assemblyExpectation, type Plate } from "@muonhub/physics";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
+import { useProofsOfConcept } from "@/lib/useProofsOfConcept";
+import { AssemblyView3D } from "@/features/lab/AssemblyView3D";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { HOUR_MS, readMinutes } from "./data";
@@ -108,6 +110,7 @@ export function AssemblyEditor({
     ]);
     return { devices: devices.items, assembly, streams: streams.items };
   });
+  const proofs = useProofsOfConcept();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [tauMs, setTauMs] = useState(10);
   const [singles, setSingles] = useState<Record<string, number>>({});
@@ -236,6 +239,23 @@ export function AssemblyEditor({
         </tbody>
       </table>
       <SideView rows={current} devices={devices} />
+      {proofs && (
+        <AssemblyView3D
+          plates={included.map((r) => {
+            const d = deviceOf(r.deviceId);
+            return {
+              id: r.deviceId,
+              label: d.label,
+              x: r.x,
+              y: r.y,
+              z: r.z,
+              side: Math.sqrt(d.geometry.activeAreaCm2),
+              thickness: d.geometry.thicknessCm,
+              tiltDeg: r.tiltDeg,
+            };
+          })}
+        />
+      )}
       <div className="flex flex-wrap items-end gap-4">
         <label className="flex flex-col text-sm">
           {t("science.assembly.tau")}

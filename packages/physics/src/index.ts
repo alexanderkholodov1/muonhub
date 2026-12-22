@@ -165,3 +165,8 @@ export type {
   Uniform,
 } from "./surrogates.js";
 export { median } from "./math.js";
+
+export { simultaneousDeviations } from "./simultaneous.js";
+export type { SimultaneousOptions, SimultaneousResult, SimultaneousRun } from "./simultaneous.js";
+export { MIN_LEARN_HOURS, learnRate } from "./learned-rate.js";
+export type { LearnedRate, LearnHour } from "./learned-rate.js";
