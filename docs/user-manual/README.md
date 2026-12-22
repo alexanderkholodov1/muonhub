@@ -60,13 +60,13 @@ is one continuous recording period inside a stream.
 ## 3. What the data means (important and honest)
 
 A basic detector with **one sensor** cannot tell apart a muon, an electron, or a gamma ray — at this
-scale they all deposit about the same energy. So MuonHub is careful and honest:
+scale their pulses overlap. So MuonHub is careful and honest:
 
 - It shows a **charged-particle rate** (also called "MIP-type rate"), **not** a "muon count".
 - It shows an **amplitude spectrum** — the distribution of how strong each pulse was — which is the
   real physical fingerprint a single sensor can give.
-- Only a **coincidence** setup (two or more devices confirming the same particle) can honestly speak
-  of muons.
+- A **coincidence** setup (two or more devices registering the same particle) selects mostly muons,
+  more so with an absorber between them. It still does not identify each particle.
 
 **Your raw data is never altered.** Corrections (dead time, atmospheric pressure), calibrations, and
 filters are applied **on top of** the stored data, through **views**. Every view records exactly how
@@ -168,8 +168,9 @@ read by any program, without an account: [`PUBLIC-API.md`](../operations/PUBLIC-
 
 ## 7. Questions
 
-**Why does it not say "muons"?** One sensor cannot tell a muon from an electron or a gamma ray. Only two
-or more detectors confirming the same particle can.
+**Why does it not say "muons"?** One sensor cannot tell a muon from an electron or a gamma ray. Two or more
+detectors in coincidence select mostly muons, more so with an absorber between them; they still do not
+identify each particle.
 
 **There is a gap in my chart.** Only minutes recorded complete are saved, and a missing minute is never
 shown as zero. If the computer was off or the detector unplugged, nothing was recorded. If only the

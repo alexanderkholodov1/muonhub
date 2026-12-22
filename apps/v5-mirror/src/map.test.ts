@@ -17,7 +17,6 @@ describe("mapMinute", () => {
       liveSource: "nominal",
       temperatureC: 30.3,
       pressureHpa: 767.19,
-      quality: { eventIdGaps: 0, clockAnomalies: 0 },
     });
   });
 

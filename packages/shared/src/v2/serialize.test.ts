@@ -63,6 +63,18 @@ describe("compact minute serializer (CA3)", () => {
     });
     expect(Object.keys(value).sort()).toEqual(["l", "n", "qc", "qg", "s", "v"]);
   });
+  it("a minute nobody checked says so, and is not read back as checked", () => {
+    const { key, value } = serializeMinute({
+      schemaVersion: 2,
+      ts: Date.UTC(2026, 0, 1),
+      sessionId: "s",
+      n: 0,
+      liveSource: "nominal",
+    });
+    expect(Object.keys(value).sort()).toEqual(["l", "n", "s", "v"]);
+    expect(deserializeMinute(key, value).quality).toBeUndefined();
+    expect(() => deserializeMinute(key, { ...value, qg: 1 })).toThrow();
+  });
   it("keys sort in time order", () => {
     expect(minuteKey(60_000) < minuteKey(1_791_037_620_000)).toBe(true);
     expect(minuteKey(1_791_037_620_000)).toHaveLength(13);

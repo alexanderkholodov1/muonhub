@@ -94,10 +94,22 @@ function Together({ streams }: { streams: readonly StreamOption[] }): ReactNode 
     run(async () => {
       if (provider === null) throw new Error("no provider");
       const to = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
-      const hours = await Promise.all(
-        chosen.map((id) => readHourEntries(provider, id, to - SPAN_DAYS * DAY_MS, to)),
+      const byStation = [...stations].map((stationId) =>
+        streams.filter((s) => s.stationId === stationId && chosen.includes(s.streamId)),
       );
-      return simultaneousDeviations(hours.map(hourlyRates));
+      return simultaneousDeviations(
+        await Promise.all(
+          byStation.map((own) =>
+            Promise.all(
+              own.map(async (s) =>
+                hourlyRates(
+                  await readHourEntries(provider, s.streamId, to - SPAN_DAYS * DAY_MS, to),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     });
   return (
     <section aria-labelledby="together-title" className="space-y-4">

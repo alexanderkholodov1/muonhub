@@ -109,7 +109,7 @@ describe("MinuteAggregator (CA2)", () => {
     }
     const m1 = minutes(out)[0];
     expect(m1?.kind === "minute" && m1.record.n).toBe(58);
-    expect(m1?.kind === "minute" && m1.record.quality.eventIdGaps).toBe(2);
+    expect(m1?.kind === "minute" && m1.record.quality?.eventIdGaps).toBe(2);
   });
 
   it("omits temperature and pressure when the device reports no valid reading (absent is not zero)", () => {

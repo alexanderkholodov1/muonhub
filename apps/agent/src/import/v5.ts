@@ -151,7 +151,7 @@ export async function stageV5(o: StageV5Options): Promise<V5Report> {
     let edges = 0;
     v5Minutes += s.minutes.size;
     for (const [key, raw] of [...s.minutes].sort(([a], [b]) => Number(a) - Number(b))) {
-      const mapped = v2.mapV5Minute(key, raw, "pending", { coincidences });
+      const mapped = v2.mapV5Minute(key, raw, "pending", { coincidences: coincidences && isLive });
       if (!mapped.ok) {
         add(refused, mapped.reason);
         continue;
@@ -177,6 +177,8 @@ export async function stageV5(o: StageV5Options): Promise<V5Report> {
       }
       taken.set(ts, mapped.record.n);
       for (const what of mapped.dropped) add(dropped, what);
+      // v5 counted every event of an uploaded file as a coincidence, whatever its flag said.
+      if (coincidences && !isLive) add(dropped, "coincidences of an uploaded file");
       records.push(mapped.record);
     }
     discarded += edges;

@@ -5,7 +5,8 @@
  *
  * The data are split in time (first 70 % to learn, last 30 % to judge), never at random: neighbouring
  * hours are correlated and a random split would let the model see the answer. The claim "it adds
- * something" needs the daily means of the difference of squared errors to be > 2 standard errors.
+ * something" needs the daily means of the difference of squared errors to pass a one-sided Student
+ * limit (2.5 %), with the days that are alike counted as fewer days.
  * It never changes stored data nor any corrected rate.
  */
 import { mean, solveLinear, variance } from "./math.js";
@@ -28,10 +29,10 @@ export interface LearnedRate {
     readonly constant: number;
     readonly pressure: number;
     readonly learned: number;
-    /** What counting statistics alone leave: no model can go below it. */
+    /** The error counting statistics alone are expected to leave; a sample can fall on either side. */
     readonly floor: number;
   };
-  /** The learned model beats pressure alone by more than 2 standard errors. */
+  /** The learned model beats pressure alone by more than chance explains. */
   readonly better: boolean;
   readonly lambda: number;
   readonly test: readonly { hourStart: number; rate: number; learned: number }[];
@@ -39,7 +40,32 @@ export interface LearnedRate {
 }
 
 const DAY = 86_400_000;
-export const MIN_LEARN_HOURS = 240;
+const MIN_TEST_DAYS = 7;
+/** 24 days: the last 30 % then holds at least a week. */
+export const MIN_LEARN_HOURS = 576;
+
+/** One-sided 2.5 % limit of Student's t (Cornish–Fisher expansion; within 2 % from 3 degrees up). */
+const studentLimit = (df: number): number => {
+  const z = 1.96;
+  return (
+    z +
+    (z ** 3 + z) / (4 * df) +
+    (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df ** 2) +
+    (3 * z ** 7 + 19 * z ** 5 + 17 * z ** 3 - 15 * z) / (384 * df ** 3)
+  );
+};
+
+/** Whether the mean of a daily series is above zero, days that follow each other being alike. */
+function aboveZero(daily: readonly number[]): boolean {
+  if (daily.length < MIN_TEST_DAYS) return false;
+  const [m, v] = [mean(daily), variance(daily)];
+  if (!(v > 0)) return m > 0;
+  let lag = 0;
+  for (let i = 1; i < daily.length; i++) lag += (daily[i]! - m) * (daily[i - 1]! - m);
+  const r = Math.min(0.99, Math.max(0, lag / ((daily.length - 1) * v)));
+  const n = (daily.length * (1 - r)) / (1 + r);
+  return n > 3 && m > studentLimit(n - 1) * Math.sqrt(v / n);
+}
 
 const features = (h: LearnHour): number[] => {
   const a = (2 * Math.PI * (h.hourStart % DAY)) / DAY;
@@ -115,7 +141,6 @@ export function learnRate(input: readonly LearnHour[]): LearnedRate {
     daily.set(d, [...(daily.get(d) ?? []), eLine[i]! ** 2 - eLearned[i]! ** 2]);
   });
   const gains = [...daily.values()].map(mean);
-  const se = Math.sqrt(variance(gains) / gains.length);
   return {
     ...fail,
     status: "ok",
@@ -125,7 +150,7 @@ export function learnRate(input: readonly LearnHour[]): LearnedRate {
       learned: rmsOf(eLearned),
       floor: rmsOf(test.map((h) => h.sigma)),
     },
-    better: gains.length >= 3 && mean(gains) > 2 * se,
+    better: aboveZero(gains),
     lambda,
     test: test.map((h) => ({
       hourStart: h.hourStart,

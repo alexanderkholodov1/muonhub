@@ -11,8 +11,8 @@ on localhost), use nothing paid, and never change stored data.
 ## Functional requirements
 
 - **FR1 — Stations that change together (B-P-05).** Hourly rates of detectors in at least two stations,
-  each against its own median and spread; a finding is three or more hours in a row, in the same
-  direction. How likely it is by chance is measured with copies of the data shifted by whole days. It
+  each against its own median and spread (the detectors of one station count as one); a candidate is
+  three or more hours in a row, in the same direction, in which at least two stations deviate by themselves. How likely it is by chance is measured with copies of the data shifted by whole days. It
   says that nearby stations share the weather.
 - **FR2 — A learned model (B-P-04).** Ridge regression on pressure, temperature and time of day,
   judged on later days it has not seen, against the correction by pressure alone. It says so when it

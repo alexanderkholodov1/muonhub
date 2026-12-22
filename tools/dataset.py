@@ -18,13 +18,13 @@ from urllib.parse import quote, urlencode
 from urllib.request import urlopen
 
 PAGE = 1440
-LIVE = {"c": "counter", "t": "event", "n": "nominal"}
+LIVE = {"c": "counter", "t": "tau", "n": "nominal"}
 FIELDS = {
     "utc": "Start of the minute (UTC)",
     "count": "Events recorded in the minute, raw, without corrections",
-    "live_seconds": "Time in the minute the detector could count; empty when it was not measured",
-    "live_source": "How the live time is known: counter or event (measured dead time), nominal (not "
-    "corrected: take 60 s, and the rate is a lower bound)",
+    "live_seconds": "Time in the minute the detector could count; empty when it is not known",
+    "live_source": "How the live time is known: counter (dead time measured by the detector), tau (calculated "
+    "from a declared dead time per event), nominal (not corrected: take 60 s, and the rate is a lower bound)",
     "pressure_hpa": "Mean pressure, empty when the detector has no barometer",
     "temperature_c": "Mean temperature of the detector",
 }
@@ -117,7 +117,8 @@ def main() -> None:
         "name": "muonhub-public-minutes",
         "title": f"MuonHub: charged particles per minute, {iso(o.start)} to {iso(o.until)}",
         "description": "Counts of low-cost scintillator detectors, as recorded. Minutes that were not recorded "
-        "complete are absent. A detector with one sensor counts charged particles, not only muons.",
+        "complete are absent. A detector with one sensor counts charged particles, not only muons, and also "
+        "some background radiation.",
         "licenses": [{"name": "CC-BY-4.0", "path": "https://creativecommons.org/licenses/by/4.0/"}],
         "created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "resources": resources,

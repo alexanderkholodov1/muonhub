@@ -157,7 +157,7 @@ with log scale and the MPV marked. It is the closest to honest "energy physics".
 
 - Stack 2+ detectors + (optional) absorber (Pb/steel); logical **AND** gate in
   a time window (ns by hardware; ~10 ms by software/timestamps).
-- **Benefits:** muon purity **>99%** (purges the soft component), thermal noise rejection
+- **Benefits:** muon purity **>99%** only with an absorber between the detectors (it purges the soft component), thermal noise rejection
   (accidental coincidence rate v3X ~4.5×10⁻⁵ Hz), and **directionality** (acceptance cone →
   East-West anisotropy).
 

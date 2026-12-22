@@ -41,7 +41,7 @@ function station(
 describe("simultaneousDeviations", () => {
   it("finds a dip planted in both stations, and says how rare it is", () => {
     const dip = { at: 400, hours: 6, by: 0.15 };
-    const r = simultaneousDeviations([station(1, 40, dip), station(2, 40, dip)]);
+    const r = simultaneousDeviations([[station(1, 40, dip)], [station(2, 40, dip)]]);
     expect(r.status).toBe("ok");
     const found = r.runs.find((x) => x.start <= T0 + 401 * HOUR && x.end >= T0 + 405 * HOUR);
     expect(found?.sign).toBe(-1);
@@ -51,7 +51,7 @@ describe("simultaneousDeviations", () => {
   it("without anything in common, the smallest p is below 5 % in few pairs", () => {
     let low = 0;
     for (let k = 0; k < 40; k++) {
-      const r = simultaneousDeviations([station(100 + k, 30), station(900 + k, 30)], {
+      const r = simultaneousDeviations([[station(100 + k, 30)], [station(900 + k, 30)]], {
         threshold: 1,
       });
       if (r.runs.some((x) => (x.pValue ?? 1) < 0.05)) low += 1;
@@ -59,12 +59,53 @@ describe("simultaneousDeviations", () => {
     expect(low).toBeLessThanOrEqual(6);
   });
 
+  it("a dip in one station only is not simultaneous, however many detectors saw it", () => {
+    const dip = { at: 400, hours: 6, by: 0.3 };
+    // The other station may follow by chance, helped by the daily cycle both share: then it is a
+    // candidate, and its probability by chance must seldom be low.
+    const low: number[] = [];
+    let candidates = 0;
+    for (let k = 0; k < 20; k++) {
+      const other = [station(500 + k, 40)];
+      for (const own of [
+        [station(k + 1, 40, dip)],
+        [station(k + 1, 40, dip), station(k + 50, 40, dip)],
+      ]) {
+        const r = simultaneousDeviations([own, other]);
+        expect(r.status).toBe("ok");
+        candidates += r.runs.length;
+        low.push(...r.runs.map((x) => x.pValue ?? 0).filter((p) => p < 0.05));
+      }
+    }
+    expect(candidates).toBeLessThanOrEqual(10);
+    // A calibrated probability is under 5 % in about 5 % of the cases.
+    expect(low.length).toBeLessThanOrEqual(2);
+  });
+
+  it("a gap shared by the stations does not make chance look rare", () => {
+    let low = 0;
+    const gap = (r: HourlyRate[]) => r.filter((_, i) => i < 10 * 24 || i >= 40 * 24);
+    for (let k = 0; k < 40; k++) {
+      const r = simultaneousDeviations([[gap(station(100 + k, 60))], [gap(station(900 + k, 60))]], {
+        threshold: 1,
+      });
+      if (r.runs.some((x) => (x.pValue ?? 1) < 0.05)) low += 1;
+    }
+    expect(low).toBeLessThanOrEqual(4);
+  });
+
+  it("stations that never recorded at the same time cannot be compared", () => {
+    const [a, b] = [station(1, 40), station(2, 40)];
+    const r = simultaneousDeviations([[a.slice(0, 400)], [b.slice(500)]]);
+    expect(r.status).toBe("not-computable");
+  });
+
   it("gives no probability with a few days, and nothing with one station", () => {
     const dip = { at: 60, hours: 6, by: 0.3 };
-    const short = simultaneousDeviations([station(1, 6, dip), station(2, 6, dip)]);
+    const short = simultaneousDeviations([[station(1, 6, dip)], [station(2, 6, dip)]]);
     expect(short.runs.length).toBeGreaterThan(0);
     expect(short.runs[0]?.pValue).toBeUndefined();
-    expect(simultaneousDeviations([station(1, 30)]).status).toBe("not-computable");
+    expect(simultaneousDeviations([[station(1, 30)]]).status).toBe("not-computable");
   });
 });
 
@@ -91,6 +132,19 @@ describe("learnRate", () => {
     expect(yes.rms.learned).toBeGreaterThan(0.9 * yes.rms.floor);
     const no = [4, 5, 6, 7, 8].filter((s) => learnRate(climate(s, 40, 0)).better);
     expect(no).toEqual([]);
+  });
+  it("slow changes that nothing explains seldom look like learning", () => {
+    let wrong = 0;
+    for (let k = 0; k < 60; k++) {
+      const n = noise(3000 + k);
+      let slow = 0;
+      const hours = climate(4000 + k, 30, 0).map((h) => {
+        slow = 0.97 * slow + 0.01 * n();
+        return { ...h, rate: h.rate + slow };
+      });
+      if (learnRate(hours).better) wrong += 1;
+    }
+    expect(wrong).toBeLessThanOrEqual(4);
   });
   it("refuses a short history", () => {
     expect(learnRate(climate(3, 5, 0)).status).toBe("not-computable");

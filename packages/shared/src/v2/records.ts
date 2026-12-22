@@ -55,7 +55,8 @@ export const MinuteRecordSchema = z
     deadMs: z.number().nonnegative().optional(),
     temperatureC: z.number().min(-60).max(100).optional(),
     pressureHpa: z.number().gt(0).max(1100).optional(),
-    quality: z.strictObject({ eventIdGaps: count, clockAnomalies: count }),
+    /** What the agent checked. Absent when nobody checked (minutes of v5): never zero in its place. */
+    quality: z.strictObject({ eventIdGaps: count, clockAnomalies: count }).optional(),
   })
   .superRefine((r, ctx) => {
     if (r.n === 0 && r.amplitude !== undefined) {

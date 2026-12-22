@@ -46,6 +46,8 @@ export function mapV5Minute(
   if (m.ec > 0) {
     // A v6 minute with events always has its amplitude, so one without it is refused whole.
     if (m.sm == null || m.sn == null || m.sx == null) return { ok: false, reason: "no amplitude" };
+    // v5 wrote 0 for a value it could not read.
+    if (m.sm === 0 && m.sn === 0 && m.sx === 0) return { ok: false, reason: "no amplitude" };
     // v5 rounded the mean to 0.1 mV but, in one of its two loaders, not the minimum and maximum: a
     // mean outside them by no more than that rounding is brought back to the nearest of the two.
     const mean = Math.min(Math.max(m.sm, m.sn), m.sx);
@@ -54,7 +56,8 @@ export function mapV5Minute(
     extra["amplitude"] = { mean, min: m.sn, max: m.sx, unit: "mV" };
   }
   if (m.tp != null) {
-    if (m.tp >= -60 && m.tp <= 100) extra["temperatureC"] = m.tp;
+    // Exactly 0 is also what v5 wrote for a value it could not read.
+    if (m.tp !== 0 && m.tp >= -60 && m.tp <= 100) extra["temperatureC"] = m.tp;
     else dropped.push("temperature");
   }
   if (m.pr != null) {
@@ -72,7 +75,6 @@ export function mapV5Minute(
     n: m.ec,
     liveSource: "nominal",
     ...extra,
-    quality: { eventIdGaps: 0, clockAnomalies: 0 },
   });
   return result.success
     ? { ok: true, record: result.data, dropped }

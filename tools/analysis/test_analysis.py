@@ -13,7 +13,7 @@ class Inversion(unittest.TestCase):
 
     def rays(self):
         points, az, ze = [], [], []
-        # Three sides: from one alone the depth of a cavity cannot be known.
+        # Three sides: from one point alone the depth of a cavity cannot be known.
         for x, y, middle in ((0, -60, 0), (-120, 50, 90), (120, 50, -90)):
             for a in np.linspace(-35, 35, 15):
                 for z in np.linspace(45, 85, 11):

@@ -31,8 +31,8 @@ export interface CompactMinute {
   dm?: number;
   t?: number;
   p?: number;
-  qg: number;
-  qc: number;
+  qg?: number;
+  qc?: number;
 }
 
 const LIVE_TO: Record<LiveSource, CompactMinute["l"]> = { counter: "c", tau: "t", nominal: "n" };
@@ -49,9 +49,11 @@ export function serializeMinute(record: MinuteRecord): { key: string; value: Com
     s: r.sessionId,
     n: r.n,
     l: LIVE_TO[r.liveSource],
-    qg: r.quality.eventIdGaps,
-    qc: r.quality.clockAnomalies,
   };
+  if (r.quality !== undefined) {
+    value.qg = r.quality.eventIdGaps;
+    value.qc = r.quality.clockAnomalies;
+  }
   if (r.coincidences !== undefined) value.c = r.coincidences;
   if (r.amplitude !== undefined) {
     value.am = r.amplitude.mean;
@@ -74,8 +76,9 @@ export function deserializeMinute(key: string, value: CompactMinute): MinuteReco
     sessionId: value.s,
     n: value.n,
     liveSource: LIVE_FROM[value.l],
-    quality: { eventIdGaps: value.qg, clockAnomalies: value.qc },
   };
+  if (value.qg !== undefined || value.qc !== undefined)
+    record.quality = { eventIdGaps: value.qg, clockAnomalies: value.qc };
   if (value.c !== undefined) record.coincidences = value.c;
   if (
     value.am !== undefined ||

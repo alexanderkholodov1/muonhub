@@ -100,7 +100,7 @@ writeFileSync(
   }),
 );
 
-async function stage(name: string, range: { from?: number; until?: number } = {}) {
+async function stage(name: string, range: { from?: number; until?: number } = {}, type = "munra") {
   const store = await openLocalStore({ path: join(dir, `${name}.db`), driver: "node:sqlite" });
   open.push(() => store.close());
   const report = await stageV5({
@@ -109,7 +109,7 @@ async function stage(name: string, range: { from?: number; until?: number } = {}
     profile: "lab",
     ...range,
     store,
-    deviceType: v2.BUILTIN_DEVICE_TYPES.find((d) => d.id === "munra")!,
+    deviceType: v2.BUILTIN_DEVICE_TYPES.find((d) => d.id === type)!,
     streamId: STREAM,
     agentVersion: "test",
   });
@@ -162,6 +162,15 @@ describe("stageV5", () => {
     expect(sessions.map((s) => s.endReason).sort()).toEqual(["stop", "unknown"]);
     expect(text).toContain('\\"anchor\\":\\"unknown\\"');
     expect(text).not.toContain("example.org");
+  });
+
+  it("takes coincidences from live recordings only, and never says it checked the quality", async () => {
+    const { minutes, report } = await stage("flag", {}, "cosmicwatch-v3x");
+    expect(minutes.map((m) => m.record.coincidences)).toEqual(
+      [50, 50, 90, 90, 90, 90, 90, 50].map((n) => (n === 90 ? 1 : undefined)),
+    );
+    expect(report.dropped).toEqual({ "coincidences of an uploaded file": 3 });
+    expect(minutes.some((m) => "quality" in m.record)).toBe(false);
   });
 
   it("gives the same ids on a second run, and honours the range", async () => {

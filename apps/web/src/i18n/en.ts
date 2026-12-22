@@ -498,9 +498,11 @@ export const en = {
     "Looks for hours in which the rate of several stations rises or falls together, in the last {days} days.",
   "lab.together.pick": "Detectors, from at least two stations",
   "lab.together.run": "Look for them",
-  "lab.together.short": "There is not enough data in at least two stations.",
-  "lab.together.none": "No simultaneous change found.",
-  "lab.together.found": "{count} simultaneous changes found.",
+  "lab.together.short":
+    "There are not enough hours in which at least two stations recorded together.",
+  "lab.together.none": "No candidate found.",
+  "lab.together.found":
+    "Candidates: {count}. A candidate counts for something only if its probability by chance is low.",
   "lab.together.down": "Lower from {from} to {to} UTC (strength {z}).",
   "lab.together.up": "Higher from {from} to {to} UTC (strength {z}).",
   "lab.together.p":
@@ -519,11 +521,11 @@ export const en = {
   "lab.learned.short": "It needs {need} hours with pressure and temperature, and there are {have}.",
   "lab.learned.better": "On days it had not seen, the model did better than pressure alone.",
   "lab.learned.notBetter":
-    "On days it had not seen, the model did no better than pressure alone. The simple correction is enough.",
+    "This test does not show that the model does better than pressure alone.",
   "lab.learned.rms.constant": "Error with no model (events per minute)",
   "lab.learned.rms.pressure": "Error with pressure alone",
   "lab.learned.rms.learned": "Error with the learned model",
-  "lab.learned.rms.floor": "Least possible error, from counting",
+  "lab.learned.rms.floor": "Error expected from counting alone",
   "lab.learned.chart": "The days it had not seen",
   "lab.learned.rate": "Events per minute",
   "lab.learned.measured": "Measured",

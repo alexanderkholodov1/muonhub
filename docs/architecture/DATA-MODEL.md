@@ -145,10 +145,15 @@ are omitted. The round trip is lossless (property test over 10 000 generated rec
 |---|---|---|
 | `ts` | `ts` | v5 minute starts; only complete minutes were saved in v5 too |
 | `ec` (events in the minute) | `n` | count per minute |
-| `cc` (coincident events) | `coincidences` | only when the device has the flag; left out if not a whole number from 0 to `n` |
+| `cc` (coincident events) | `coincidences` | only when the device has the flag and the session was recorded live: for an uploaded file v5 counted every event as a coincidence; left out if not a whole number from 0 to `n` |
 | `sm` / `sn` / `sx` (SiPM mV) | `amplitude.mean` / `.min` / `.max`, unit `mV` | absent when `ec = 0`; a minute with events and no credible amplitude is refused whole and counted in the report; a mean up to 0.05 mV outside its range (rounding in v5) is brought back to it |
-| `tp` (°C, average) | `temperatureC` | left out if not credible; the minute stays |
+| `tp` (°C, average) | `temperatureC` | left out if not credible or exactly 0, which v5 also wrote for an unreadable value; the minute stays |
 | `pr` (Pa, average) | `pressureHpa` = `pr / 100` | left out if not credible; the minute stays |
 | `d` / `dt` (average of the raw dead-time column) | — | not convertible to a counter increment; migrated minutes get `liveSource: "nominal"` (uncorrected) unless the raw lines exist |
+| — | no `quality` | v5 did not check for gaps in the event ids or clock faults: absent means "not checked", never zero |
 | `profiles/{id}` | station + device + stream | v5 profiles are split per ADR-004 |
 | `realtime/{ts}` | not migrated | ephemeral by design |
+
+The notes above describe sessions recorded live. For an **uploaded file** v5 also kept incomplete minutes
+(the importer drops the ones next to a gap), and stored the last temperature and pressure of the minute,
+not an average.

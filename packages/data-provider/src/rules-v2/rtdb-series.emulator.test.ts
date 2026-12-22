@@ -180,6 +180,8 @@ describeEmu("minutes/{streamId}/{ts} — writes", () => {
     await assertFails(writeMinute("agent", S_PRIV, ts, minute(ts, { v: 1 })));
     const noQuality = omit(minute(ts), "qg");
     await assertFails(writeMinute("agent", S_PRIV, ts, noQuality));
+    // Both absent means "not checked" (minutes of v5).
+    await assertSucceeds(writeMinute("agent", S_PRIV, ts, omit(noQuality, "qc")));
   });
 });
 
