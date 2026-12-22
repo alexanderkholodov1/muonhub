@@ -51,8 +51,6 @@ async function main(): Promise<void> {
               counters: {
                 completeMinutes: 0,
                 discardedPartialMinutes: 0,
-                quarantinedLines: 0,
-                eventIdGaps: 0,
               },
             });
           }

@@ -78,7 +78,8 @@ describe("simultaneousDeviations", () => {
       }
     }
     expect(candidates).toBeLessThanOrEqual(10);
-    // A calibrated probability is under 5 % in about 5 % of the cases.
+    // A calibrated probability is under 5 % in at most about 5 % of all comparisons, with or without a
+    // candidate.
     expect(low.length).toBeLessThanOrEqual(2);
   });
 

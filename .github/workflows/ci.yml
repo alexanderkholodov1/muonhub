@@ -55,6 +55,11 @@ jobs:
         if: github.event_name != 'push'
         run: pnpm test
 
+      - name: Analysis tools (Python)
+        if: github.event_name != 'push'
+        working-directory: tools/analysis
+        run: python3 -m pip install --quiet --break-system-packages numpy && python3 -m unittest
+
   emulator-tests:
     name: data-provider and agent · emulator tests
     if: github.event_name != 'push'

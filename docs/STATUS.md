@@ -105,7 +105,6 @@ he approves the functionality.
    the Realtime Database connection limit at the laboratory.
 2. The first station's barometric reference: its barometer reads ≈ 768 hPa (≈ 2.4 km), not the
    ≈ 730 hPa of central Quito; P₀ will be the station's own long-term mean (B-M1-08, B-M1-35).
-3. Whether a recipient must accept an ownership transfer.
 
 **Decided 2026-12-05:** versioning and release-gated validation (ADR-010); first release
 `v6.0.0-beta.1`; public profiles (member names) ship in it; OpenFreeMap for map tiles; betas on

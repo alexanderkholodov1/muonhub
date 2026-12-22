@@ -836,20 +836,20 @@ service cloud.firestore {
         && (!('driftPpm' in d.timeProvenance) || d.timeProvenance.driftPpm is number)
         && pastMs(d.timeProvenance.measuredAt)
         && d.counters is map
-        && d.counters.keys().hasAll(['completeMinutes', 'discardedPartialMinutes', 'quarantinedLines', 'eventIdGaps'])
+        && d.counters.keys().hasAll(['completeMinutes', 'discardedPartialMinutes'])
         && d.counters.keys().hasOnly(['completeMinutes', 'discardedPartialMinutes', 'quarantinedLines', 'eventIdGaps'])
         && count(d.counters.completeMinutes)
         && count(d.counters.discardedPartialMinutes)
-        && count(d.counters.quarantinedLines)
-        && count(d.counters.eventIdGaps);
+        && count(d.counters.get('quarantinedLines', 0))
+        && count(d.counters.get('eventIdGaps', 0));
     }
 
     // Counters of an open session only grow.
     function countersGrow(n, o) {
       return n.completeMinutes >= o.completeMinutes
         && n.discardedPartialMinutes >= o.discardedPartialMinutes
-        && n.quarantinedLines >= o.quarantinedLines
-        && n.eventIdGaps >= o.eventIdGaps;
+        && n.get('quarantinedLines', -1) >= o.get('quarantinedLines', -1)
+        && n.get('eventIdGaps', -1) >= o.get('eventIdGaps', -1);
     }
 
     function hourKeys() {

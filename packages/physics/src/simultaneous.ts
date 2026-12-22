@@ -5,7 +5,8 @@
  * overdispersion count); the detectors of one station become one series, because what they share may be
  * local. In every hour with at least `minStations`, Z = Σz/√k. A candidate is a run of `persistence`
  * consecutive hours with |Z| ≥ threshold and one sign, in which at least `minStations` stations deviate
- * by themselves (|z| ≥ 1) in that direction: one station alone is never a simultaneous change.
+ * by themselves (|z| ≥ 1) in that direction. A large change in one station can still become a candidate
+ * when another drifts the same way by chance or by the daily cycle they share; the p-value judges that.
  *
  * What is expected by chance is measured, not assumed: the stations are shifted against each other by
  * whole days, which keeps each one's autocorrelation and daily cycle and breaks only what happens at

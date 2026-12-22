@@ -69,6 +69,8 @@ export interface NewOutboxItem {
 }
 
 export interface FullSessionCounters extends v2.SessionCounters {
+  quarantinedLines: number;
+  eventIdGaps: number;
   quarantinedRecords: number;
   clockAnomalies: number;
   droppedLiveBatches: number;

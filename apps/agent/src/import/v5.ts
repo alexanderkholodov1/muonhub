@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
 import { v2 } from "@muonhub/shared";
 import { enqueueHourSummary, hourStartOf } from "../aggregation/summary.js";
-import { cloudCounters, zeroCounters } from "../session/pipeline.js";
+import { zeroCounters } from "../session/pipeline.js";
 import type { LocalStore, SessionRow } from "../store/types.js";
 import { ImportError } from "./formats.js";
 import { openText, type StageReport } from "./importer.js";
@@ -89,6 +89,12 @@ export interface StageV5Options {
   streamId: string;
   agentVersion: string;
 }
+
+/** What v5 let know of a session: it never counted unreadable lines nor gaps in the event ids. */
+const counted = (completeMinutes: number, discardedPartialMinutes: number): v2.SessionCounters => ({
+  completeMinutes,
+  discardedPartialMinutes,
+});
 
 /** The same session of the same profile gets the same id from any later export. */
 export function v5SessionId(profile: string, key: string, firstMinute: number): string {
@@ -225,7 +231,7 @@ export async function stageV5(o: StageV5Options): Promise<V5Report> {
       agentVersion: row.agentVersion,
       deviceTypeVersion: row.deviceTypeVersion,
       timeProvenance: row.timeProvenance,
-      counters: cloudCounters(zeroCounters(0)),
+      counters: counted(0, 0),
       importOrigin: {
         format: "v5-export",
         fileSha256: o.fileSha256,
@@ -275,7 +281,7 @@ export async function stageV5(o: StageV5Options): Promise<V5Report> {
       payload: JSON.stringify({
         endedAt: row.endedAt,
         endReason: row.endReason,
-        counters: cloudCounters(row.counters),
+        counters: counted(records.length, edges),
       }),
     });
   }

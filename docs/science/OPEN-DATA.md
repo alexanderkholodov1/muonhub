@@ -30,14 +30,15 @@ that there is no rule. Re-check the terms before publishing anything built on th
 
 Quito (≈ 2800 m) has a high geomagnetic vertical cutoff rigidity: **12.4 GV** for 0.20° S, 78.45° W in
 2026, from trajectories traced in the internal field IGRF-14 on a quiet day
-([`tools/analysis/cutoff.py`](../../tools/analysis/cutoff.py)). The same calculation gives 12.95 GV for
-Huancayo in 1980 (published for 1980: 12.95) and 8.6 GV for Mexico City in 1980 (published for that
-epoch: 8.5 to 8.7). Cutoffs fall as the Earth's field weakens: Huancayo is 12.05 GV in 2026, so
+([`tools/analysis/cutoff.py`](../../tools/analysis/cutoff.py)). For 1980 the same calculation gives
+12.92 GV for Huancayo and 8.6 GV for Mexico City; values around 12.95 and 8.5 to 8.7 are quoted for that
+epoch, but the table they come from could not be opened to confirm them (DTIC refuses automatic
+downloads). Cutoffs fall as the Earth's field weakens: Huancayo is 12.0 GV in 2026, so
 cutoffs are compared at one epoch. For Forbush decreases and other modulation a similar cutoff matters
 more than distance. Even so, a neutron monitor and a muon detector do not show the same amplitude, because
 muons come from primaries of higher rigidity: compare the timing and the shape, not the size.
 
-- **NMDB Huancayo (HUAN) and Chacaltaya (CHAC)** are the closest in cutoff: 12.1 and 11.6 GV in 2026 with
+- **NMDB Huancayo (HUAN) and Chacaltaya (CHAC)** are the closest in cutoff: 12.0 and 11.5 GV in 2026 with
   the calculation above. The [NMDB help page](https://www.nmdb.eu/nest/help.php) lists 12.92 and 11.80 GV
   without saying the epoch. Mexico City (MXCO, 7.5 GV in 2026; 8.28 listed), which the
   backlog named as the closest analogue, is lower; it remains useful as a second, lower-cutoff

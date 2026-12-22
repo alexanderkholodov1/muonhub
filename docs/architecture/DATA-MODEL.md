@@ -150,7 +150,7 @@ are omitted. The round trip is lossless (property test over 10 000 generated rec
 | `tp` (°C, average) | `temperatureC` | left out if not credible or exactly 0, which v5 also wrote for an unreadable value; the minute stays |
 | `pr` (Pa, average) | `pressureHpa` = `pr / 100` | left out if not credible; the minute stays |
 | `d` / `dt` (average of the raw dead-time column) | — | not convertible to a counter increment; migrated minutes get `liveSource: "nominal"` (uncorrected) unless the raw lines exist |
-| — | no `quality` | v5 did not check for gaps in the event ids or clock faults: absent means "not checked", never zero |
+| — | no `quality` | v5 did not check for gaps in the event ids or clock faults: absent means "not checked", never zero. The same holds for `quarantinedLines` and `eventIdGaps` of its sessions |
 | `profiles/{id}` | station + device + stream | v5 profiles are split per ADR-004 |
 | `realtime/{ts}` | not migrated | ephemeral by design |
 

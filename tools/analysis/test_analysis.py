@@ -65,7 +65,7 @@ class Cutoff(unittest.TestCase):
         self.assertAlmostEqual(np.linalg.norm(cutoff.field(quito[:, None], g, h)) * 1e6, 28.7, 0)
 
     def test_huancayo_1980(self):
-        # 12.95 GV for 1980, without penumbra (Shea and Smart; DTIC ADA126266).
+        # 12.92 to 12.95 GV are quoted for 1980; the original table is not confirmed (OPEN-DATA.md).
         self.assertAlmostEqual(cutoff.cutoff(-12.05, -75.33, 1980, 0.1)["effective"], 12.95, delta=0.1)
 
 

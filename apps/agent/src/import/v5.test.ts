@@ -162,6 +162,8 @@ describe("stageV5", () => {
     expect(sessions.map((s) => s.endReason).sort()).toEqual(["stop", "unknown"]);
     expect(text).toContain('\\"anchor\\":\\"unknown\\"');
     expect(text).not.toContain("example.org");
+    // The queued documents never say that v5 counted what it did not.
+    expect(text).not.toContain('\\"eventIdGaps\\"');
   });
 
   it("takes coincidences from live recordings only, and never says it checked the quality", async () => {

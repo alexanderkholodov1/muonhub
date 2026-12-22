@@ -67,8 +67,9 @@ export const SessionCountersSchema = z.strictObject({
   completeMinutes: z.number().int().nonnegative(),
   /** Partial first/last minutes and minutes invalidated by a counter reset (discarded, as in v5). */
   discardedPartialMinutes: z.number().int().nonnegative(),
-  quarantinedLines: z.number().int().nonnegative(),
-  eventIdGaps: z.number().int().nonnegative(),
+  /** These two are absent when nobody counted them (sessions of v5): never zero in their place. */
+  quarantinedLines: z.number().int().nonnegative().optional(),
+  eventIdGaps: z.number().int().nonnegative().optional(),
 });
 
 export const SessionSchema = z
