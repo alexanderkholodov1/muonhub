@@ -198,3 +198,9 @@ to the web configuration.
 **When done:** tell the agent in the chat. With your authorisation, the agent verifies every
 item read-only through the Firebase APIs and records the result in
 [`ENVIRONMENTS.md`](ENVIRONMENTS.md).
+
+## First admin (spec 0106 FR4)
+
+An admin exists in both databases, because the Realtime Database rules cannot read Firestore. The
+first one is created by hand: Firestore `admins/{uid}` = `{ uid, addedBy: uid, addedAt: <ms> }`, and
+Realtime Database `admins/{uid}` = `true`. From then on, the admin area writes both.

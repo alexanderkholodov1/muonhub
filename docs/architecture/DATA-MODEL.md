@@ -55,7 +55,8 @@
 | `usernames/{username}` | Username claim |
 | `stations/{stationId}` | Station |
 | `stations/{stationId}/members/{uid}` | Station member |
-| `ownershipTransfers/{transferId}` | Ownership transfer (immutable) |
+| `ownershipOffers/{stationId}` | Pending offer of a station; removed when accepted, declined or withdrawn (spec 0106) |
+| `ownershipTransfers/{transferId}` | Ownership transfer (immutable), written by the recipient who accepts or by the owner who leaves the station to custody |
 | `deviceTypes/{id}` (+ versions subcollection) | Device type |
 | `devices/{deviceId}` | Device |
 | `devices/{deviceId}/calibrations/{version}` | Calibration (append-only) |
@@ -77,7 +78,8 @@
 | `live/{streamId}/events/{pushKey}` | Live event, kept 10 minutes, pruned by time |
 | `status/{streamId}` | Stream status |
 | `statusPublic/{streamId}` | Public status (`lastSeenAt`, `agentOnline`) |
-| `stationAccess/{stationId}` | Access mirror; `pendingOwner` cleared only by the recipient's claim, which also drops `editors`/`viewers` |
+| `stationAccess/{stationId}` | Access mirror; `pendingOwner` is set or withdrawn by the owner and cleared by the recipient; their claim also drops `editors`/`viewers`. `ownerUid` is `muonhubCustody` for stations nobody owns and for deleted ones (spec 0106) |
+| `admins/{uid}` | `true` for each Firestore admin; these rules cannot read Firestore |
 | `streamStation/{streamId}` | `{stationId, since, history?}`, create-once; minutes with `ts < since` are rejected; `since` within 7 days of now, or from 2010 on for a history stream (`history: true`, spec 0103) |
 
 Deleting a station: the mirror stays (its id must not be re-claimable), so the data layer first

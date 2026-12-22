@@ -1,5 +1,5 @@
 /**
- * The three jobs over a {@link JobsStore} (spec 0105). Each one prints what it finds; only `apply`
+ * The jobs over a {@link JobsStore} (specs 0105, 0106). Each one prints what it finds; only `apply`
  * writes (FR6).
  */
 import { v2 } from "@muonhub/shared";
@@ -106,4 +106,21 @@ export async function runUsage(
     o.log(`would store reading ${reading.id}`);
   }
   return reading;
+}
+
+/** Removes the stations whose restore window ended (spec 0106 FR6). */
+export async function runPurge(store: JobsStore, o: RunOptions): Promise<number> {
+  const cutoff = o.now - v2.RESTORE_WINDOW_MS;
+  const due = await store.deletedStations(cutoff);
+  let purged = 0;
+  for (const s of due) {
+    const line = `station ${s.id} "${s.name}", deleted ${new Date(s.deletedAt).toISOString()}`;
+    if (!o.apply) o.log(`would remove ${line}`);
+    else if (await store.purgeStation(s.id, cutoff)) {
+      purged += 1;
+      o.log(`removed ${line}`);
+    }
+  }
+  o.log(`${String(due.length)} station(s) past the restore window; ${String(purged)} removed`);
+  return purged;
 }

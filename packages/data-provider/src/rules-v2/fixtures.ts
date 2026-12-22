@@ -29,7 +29,8 @@ const rulesFile = (name: string): string =>
 
 export function initEnv(): Promise<RulesTestEnvironment> {
   return initializeTestEnvironment({
-    projectId: "demo-muonhub",
+    // Its own project lets several groups of rule tests share one running emulator.
+    projectId: process.env["RULES_TEST_PROJECT"] ?? "demo-muonhub",
     firestore: { rules: rulesFile("firestore.rules") },
     database: { rules: rulesFile("database.rules.json") },
   });
@@ -326,6 +327,17 @@ export function transfer(id: string, stationId: string, from: string, to: string
   });
 }
 
+export function offer(stationId: string, from: string, to: string): v2.OwnershipOffer {
+  return v2.OwnershipOfferSchema.parse({
+    schemaVersion: 2,
+    stationId,
+    stationName: `Station ${stationId}`,
+    from,
+    to,
+    createdAt: now(),
+  });
+}
+
 /** Audit entry; the default records the owner's (seeded) viewer membership of `stPriv`. */
 export function audit(
   id: string,
@@ -440,6 +452,7 @@ export async function seed(env: RulesTestEnvironment): Promise<void> {
 
     const db = ctx.database();
     await db.ref().set({
+      admins: { [UID.admin]: true },
       stationAccess: {
         [ST_PUB]: stationAccess(UID.owner, true),
         [ST_PRIV]: stationAccess(UID.owner, false),

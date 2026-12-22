@@ -12,10 +12,12 @@ import { useResource } from "@/lib/data/useResource";
 import { t } from "@/i18n/t";
 import { UsageSection } from "./UsageSection";
 import { FlagsSection } from "./FlagsSection";
+import { CustodySection } from "./CustodySection";
 import { AdminsSection, AnnouncementsSection, AuditSection, ReviewQueue } from "./sections";
 
 const SECTIONS = [
   ["usage-title", "admin.usage.title"],
+  ["custody-title", "admin.custody.title"],
   ["admins-title", "admin.admins.title"],
   ["audit-title", "admin.audit.title"],
   ["review-title", "admin.review.title"],
@@ -48,6 +50,7 @@ export function AdminPage(): ReactNode {
         </ul>
       </nav>
       <UsageSection />
+      <CustodySection />
       <AdminsSection />
       <AuditSection />
       <ReviewQueue />

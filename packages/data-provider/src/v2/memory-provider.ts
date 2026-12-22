@@ -33,11 +33,12 @@ import {
 import { writeMinutesChunked } from "./minute-writer.js";
 import { createSampledApi, sampledSessionOf } from "./sampled.js";
 import { buildMinutePage, planMinuteRange } from "./pagination.js";
-import { buildPublicStation, isPublic, newTransferId } from "./public-station.js";
+import { buildPublicStation, isPublic } from "./public-station.js";
 import { describeFailure, parseEntries, type ListResult, type Page } from "./quarantine.js";
 import { memoryScience } from "./memory-science.js";
 import { memoryCatalogue } from "./catalogue.js";
 import { memoryOperations } from "./operations.js";
+import { memoryOwnership } from "./ownership.js";
 import { defaultFlags } from "./flags.js";
 import { memoryNotifications } from "./notifications.js";
 
@@ -523,7 +524,10 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
     async listMyStations() {
       const uid = requireUid();
       const r = listDocs("stations", v2.StationSchema);
-      return { ...r, items: r.items.filter((s) => s.ownerUid === uid) };
+      return {
+        ...r,
+        items: r.items.filter((s) => s.ownerUid === uid && s.deletedAt === undefined),
+      };
     },
     async listSharedWithMe() {
       const uid = requireUid();
@@ -538,7 +542,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
           const member = v2.StationMemberSchema.parse(value);
           const station = getDocOrNull(`stations/${stationId}`, v2.StationSchema);
           if (station === null) throw new Error("station not found");
-          items.push({ station, role: member.role });
+          if (station.deletedAt === undefined) items.push({ station, role: member.role });
         } catch (error) {
           bad += 1;
           samples.push({ key: stationId, reason: describeFailure(error) });
@@ -616,25 +620,6 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
     },
     async leaveStation(stationId) {
       store.docs.delete(`stations/${stationId}/members/${requireUid()}`);
-    },
-    async transferOwnership(stationId, toUid) {
-      const me = requireUid();
-      const station = getDocOrNull(`stations/${stationId}`, v2.StationSchema);
-      if (station === null) throw new DataProviderError("not-found");
-      if (station.ownerUid !== me) throw new DataProviderError("permission-denied");
-      if (toUid === me) fail("The recipient already owns the station.");
-      const id = newTransferId();
-      const at = now();
-      createDoc(`ownershipTransfers/${id}`, {
-        schemaVersion: 2,
-        id,
-        stationId,
-        from: me,
-        to: toUid,
-        createdAt: at,
-      });
-      updateDocFields(`stations/${stationId}`, { ownerUid: toUid, transferId: id, updatedAt: at });
-      return id;
     },
     async claimStationMirror() {
       requireUid();
@@ -990,6 +975,18 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       updateDocFields,
       deleteDoc: (path) => void store.docs.delete(path),
     }),
+    ...memoryOwnership({
+      requireUid,
+      now,
+      getDocOrNull,
+      createDoc,
+      putDoc: (path, value) => void store.docs.set(path, clone(value)),
+      updateDocFields,
+      deleteDoc: (path) => void store.docs.delete(path),
+      hasDoc: (path) => store.docs.has(path),
+      listDocs,
+    }),
+
     ...memoryOperations({
       validate,
       requireUid,

@@ -45,6 +45,8 @@ function fakeStore(init: {
     daySummary: async (id) => init.summaries?.[id] ?? null,
     mirrors: async () => init.mirrors ?? [],
     addUsageReading: async (r) => void readings.push(r),
+    deletedStations: async () => [],
+    purgeStation: async () => false,
   };
 }
 const quiet = { now: NOW, log: () => undefined };

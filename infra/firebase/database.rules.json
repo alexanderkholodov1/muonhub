@@ -2,34 +2,40 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && ($uid === auth.uid || root.child('admins').child(auth.uid).val() === true)",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.val() === true && $uid.matches(/^[A-Za-z0-9]{1,128}$/)"
+      }
+    },
     "stationAccess": {
       "$stationId": {
-        ".read": "auth != null && (data.child('ownerUid').val() === auth.uid || data.child('pendingOwner').val() === auth.uid)",
-        ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid && !newData.child('pendingOwner').exists()) || (data.child('ownerUid').val() === auth.uid && !data.child('pendingOwner').exists() && newData.child('ownerUid').val() === auth.uid && !newData.child('pendingOwner').exists()))",
+        ".read": "auth != null && (data.child('ownerUid').val() === auth.uid || data.child('pendingOwner').val() === auth.uid || (data.child('ownerUid').val() === 'muonhubCustody' && root.child('admins').child(auth.uid).val() === true))",
+        ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid && !newData.child('pendingOwner').exists()) || (data.child('ownerUid').val() === auth.uid && (newData.child('ownerUid').val() === auth.uid || newData.child('ownerUid').val() === 'muonhubCustody')) || (data.child('ownerUid').val() === 'muonhubCustody' && root.child('admins').child(auth.uid).val() === true && newData.child('ownerUid').val() === 'muonhubCustody'))",
         ".validate": "newData.hasChildren(['ownerUid', 'public']) && $stationId.matches(/^[A-Za-z0-9]{20,64}$/)",
         "ownerUid": {
           ".write": "auth != null && data.parent().child('pendingOwner').val() === auth.uid && newData.val() === auth.uid && !newData.parent().child('pendingOwner').exists() && !newData.parent().child('editors').exists() && !newData.parent().child('viewers').exists()",
           ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{1,128}$/)"
         },
         "pendingOwner": {
-          ".write": "auth != null && ((data.parent().child('ownerUid').val() === auth.uid && newData.parent().child('ownerUid').val() === auth.uid && newData.exists() && (!data.exists() || newData.val() === data.val())) || (data.val() === auth.uid && !newData.exists() && newData.parent().child('ownerUid').val() === auth.uid))",
+          ".write": "auth != null && data.val() === auth.uid && !newData.exists()",
           ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{1,128}$/) && newData.val() !== newData.parent().child('ownerUid').val()"
         },
         "public": {
-          ".write": "auth != null && data.parent().child('ownerUid').val() === auth.uid && !data.parent().child('pendingOwner').exists()",
           ".validate": "newData.isBoolean()"
         },
         "editors": {
-          ".write": "auth != null && ((data.parent().child('ownerUid').val() === auth.uid && !data.parent().child('pendingOwner').exists()) || (!newData.exists() && data.parent().child('pendingOwner').val() === auth.uid && newData.parent().child('ownerUid').val() === auth.uid))",
+          ".write": "auth != null && !newData.exists() && data.parent().child('pendingOwner').val() === auth.uid && newData.parent().child('ownerUid').val() === auth.uid",
           "$uid": {
-            ".write": "auth != null && ((data.parent().parent().child('ownerUid').val() === auth.uid && !data.parent().parent().child('pendingOwner').exists()) || ($uid === auth.uid && !newData.exists()))",
+            ".write": "auth != null && $uid === auth.uid && !newData.exists()",
             ".validate": "newData.val() === true && $uid.matches(/^[A-Za-z0-9]{1,128}$/) && $uid !== newData.parent().parent().child('ownerUid').val()"
           }
         },
         "viewers": {
-          ".write": "auth != null && ((data.parent().child('ownerUid').val() === auth.uid && !data.parent().child('pendingOwner').exists()) || (!newData.exists() && data.parent().child('pendingOwner').val() === auth.uid && newData.parent().child('ownerUid').val() === auth.uid))",
+          ".write": "auth != null && !newData.exists() && data.parent().child('pendingOwner').val() === auth.uid && newData.parent().child('ownerUid').val() === auth.uid",
           "$uid": {
-            ".write": "auth != null && ((data.parent().parent().child('ownerUid').val() === auth.uid && !data.parent().parent().child('pendingOwner').exists()) || ($uid === auth.uid && !newData.exists()))",
+            ".write": "auth != null && $uid === auth.uid && !newData.exists()",
             ".validate": "newData.val() === true && $uid.matches(/^[A-Za-z0-9]{1,128}$/) && $uid !== newData.parent().parent().child('ownerUid').val()"
           }
         },

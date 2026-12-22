@@ -12,6 +12,7 @@ import { StationForm } from "@/features/stations/StationForm";
 import { StationView } from "@/features/stations/StationView";
 import { NewDeviceForm } from "@/features/devices/NewDeviceForm";
 import { NewStreamForm } from "@/features/streams/NewStreamForm";
+import { DeleteAccount } from "@/features/account/DeleteAccount";
 import { SignedInHome } from "@/features/home/SignedInHome";
 import { t } from "@/i18n/t";
 
@@ -405,7 +406,7 @@ describe("members (CA3)", () => {
 });
 
 describe("ownership transfer (CA4)", () => {
-  it("shows a dismissible notice to the new owner on the home page", async () => {
+  it("the recipient accepts the offer on the home page", async () => {
     const { provider } = fixture();
     const owner = await createAccountWithProfile(provider, "o@example.test", "owner_x", "Owner");
     await provider.signOut();
@@ -422,7 +423,7 @@ describe("ownership transfer (CA4)", () => {
     station.name = "Transferred lab";
     await provider.createStation(station);
     await provider.addMember(id, colleague.uid, "editor");
-    await provider.transferOwnership(id, colleague.uid);
+    await provider.offerOwnership(id, colleague.uid);
 
     await provider.signOut();
     await provider.signInWithEmail("c@example.test", "password123");
@@ -433,13 +434,46 @@ describe("ownership transfer (CA4)", () => {
       </RequireAuth>,
     );
     expect(
-      await screen.findByText(t("station.transferNotice", { name: "Transferred lab" })),
+      await screen.findByText(t("station.offerNotice", { name: "Transferred lab" })),
     ).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: t("station.transferDismiss") }));
+    await userEvent.click(screen.getByRole("button", { name: t("station.offerAccept") }));
     await waitFor(() =>
-      expect(
-        screen.queryByText(t("station.transferNotice", { name: "Transferred lab" })),
-      ).toBeNull(),
+      expect(screen.queryByText(t("station.offerNotice", { name: "Transferred lab" }))).toBeNull(),
+    );
+    expect((await provider.getStation(id))?.ownerUid).toBe(colleague.uid);
+  });
+});
+
+describe("account deletion (spec 0106 FR7)", () => {
+  it("sends the choice made for each station, and the suggestion for the others", async () => {
+    const { provider } = fixture();
+    const owner = await createAccountWithProfile(provider, "o@example.test", "owner_x", "Owner");
+    const make = async (name: string): Promise<string> => {
+      const id = dp.newStationId();
+      await provider.createStation({
+        ...stationSeed(owner.uid, id),
+        name,
+        visibility: "private",
+      });
+      return id;
+    };
+    const [kept, dropped] = [await make("Kept lab"), await make("Dropped lab")];
+    const sent = vi.spyOn(provider, "deleteMyAccount").mockResolvedValue(undefined);
+    mount(provider, <DeleteAccount username="owner_x" email="o@example.test" />);
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Kept lab"), "custody");
+    const button = screen.getByRole("button", { name: t("account.delete.button") });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    await user.type(
+      screen.getByLabelText(t("account.delete.confirmLabel", { username: "owner_x" })),
+      "owner_x",
+    );
+    await user.click(button);
+    await waitFor(() =>
+      expect(sent).toHaveBeenCalledWith({
+        [kept]: { kind: "custody" },
+        [dropped]: { kind: "delete" },
+      }),
     );
   });
 });

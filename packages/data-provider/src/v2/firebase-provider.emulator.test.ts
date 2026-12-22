@@ -494,17 +494,83 @@ describeEmu("data layer v2 against the emulators", () => {
     expect((await viewer.provider.publishPublicProfile()).displayName).toBe("Dr. Viewer");
   });
 
-  it("transfers ownership; the new owner claims the mirror and the former owner loses access", async () => {
-    const transferId = await owner.provider.transferOwnership(station.id, stranger.uid);
-    expect((await stranger.provider.getTransfer(transferId))?.to).toBe(stranger.uid);
-    await stranger.provider.claimStationMirror(station.id);
-    expect((await stranger.provider.getStation(station.id))?.ownerUid).toBe(stranger.uid);
+  it("offers, withdraws, declines and accepts a station; the former owner loses access", async () => {
+    await owner.provider.offerOwnership(station.id, stranger.uid);
+    await owner.provider.removeOwnershipOffer(station.id);
+    expect(await owner.provider.getOwnershipOffer(station.id)).toBeNull();
+    await owner.provider.offerOwnership(station.id, stranger.uid);
+    await stranger.provider.removeOwnershipOffer(station.id);
+    await owner.provider.offerOwnership(station.id, stranger.uid);
+    expect((await stranger.provider.listOffersToMe()).items).toHaveLength(1);
+    await stranger.provider.acceptOwnership(station.id);
+    await stranger.provider.acceptOwnership(station.id); // a repeat changes nothing
+    const now = await stranger.provider.getStation(station.id);
+    expect(now?.ownerUid).toBe(stranger.uid);
+    expect((await stranger.provider.getTransfer(now?.transferId ?? ""))?.from).toBe(owner.uid);
+    const devices = (await stranger.provider.listDevices(station.id)).items;
+    expect(devices.every((d) => d.ownerUid === stranger.uid)).toBe(true);
     await expect(
       owner.provider.updateStation(station.id, { name: "Hijack" }),
     ).rejects.toMatchObject({ code: "permission-denied" });
     await expect(
       owner.provider.writeMinutes(streamId, [minute(0, { ts: minuteNow() - 2_000 * 60_000 })]),
     ).rejects.toMatchObject({ code: "permission-denied" });
+  });
+
+  it("deletes a station and restores it, private", async () => {
+    await stranger.provider.deleteStation(station.id);
+    expect((await stranger.provider.listMyStations()).items).toEqual([]);
+    expect((await stranger.provider.listDeletedStations()).items).toHaveLength(1);
+    await stranger.provider.restoreStation(station.id);
+    const back = await stranger.provider.getStation(station.id);
+    expect(back?.deletedAt).toBeUndefined();
+    expect(back?.visibility).toBe("private");
+  });
+});
+
+describeEmu("account deletion through the provider (spec 0106 FR7)", () => {
+  it("applies each choice, keeps offers open and ends the sign-in", async () => {
+    const [leaving, heir, admin] = await Promise.all([newActor(), newActor(), newActor()]);
+    await seedFirestore(`admins/${admin.uid}`, {
+      uid: admin.uid,
+      addedBy: admin.uid,
+      addedAt: Date.now() - 1000,
+    });
+    await seedRtdb(`admins/${admin.uid}`, true);
+    const make = async (name: string): Promise<string> => {
+      const id = newStationId();
+      const at = Date.now();
+      await leaving.provider.createStation({
+        schemaVersion: 2,
+        id,
+        ownerUid: leaving.uid,
+        name,
+        location: { lat: 0, lon: 0, altitudeM: 0, city: "Quito", countryCode: "EC" },
+        publicPrecision: "city",
+        visibility: "private",
+        timezone: "America/Guayaquil",
+        createdAt: at,
+        updatedAt: at,
+      });
+      return id;
+    };
+    const [alone, left, offered] = [await make("Alone"), await make("Left"), await make("Offered")];
+    await leaving.provider.deleteMyAccount({
+      [left]: { kind: "custody" },
+      [offered]: { kind: "offer", toUid: heir.uid },
+    });
+    expect(leaving.provider.currentUser()).toBeNull();
+    const custody = new Map(
+      (await admin.provider.listCustodyStations()).items.map((s) => [s.id, s]),
+    );
+    expect(custody.get(alone)?.deletedAt).toBeDefined();
+    expect(custody.get(left)?.deletedAt).toBeUndefined();
+    await heir.provider.acceptOwnership(offered);
+    expect((await heir.provider.getStation(offered))?.ownerUid).toBe(heir.uid);
+    await admin.provider.restoreStation(alone);
+    await admin.provider.offerOwnership(alone, heir.uid);
+    await heir.provider.acceptOwnership(alone);
+    expect((await heir.provider.listMyStations()).items).toHaveLength(2);
   });
 });
 

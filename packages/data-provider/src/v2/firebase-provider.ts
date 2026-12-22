@@ -116,7 +116,6 @@ import {
   buildPublicStation,
   buildStationAccess,
   isPublic,
-  newTransferId,
   stripUndefined,
 } from "./public-station.js";
 import {
@@ -129,6 +128,7 @@ import {
 import { firebaseScience } from "./firebase-science.js";
 import { firebaseCatalogue } from "./catalogue.js";
 import { firebaseOperations } from "./operations.js";
+import { firebaseOwnership } from "./ownership.js";
 import { firebaseFlags } from "./flags.js";
 import { firebaseNotifications } from "./notifications.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
@@ -675,12 +675,13 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       }),
     getStation: (id) => guard(() => getParsed(docRef("stations", id), stationSchema)),
     listMyStations: () =>
-      guard(() =>
-        listParsed(
+      guard(async () => {
+        const r = await listParsed(
           fsQuery(collection(fs, "stations"), where("ownerUid", "==", requireUid())),
           stationSchema,
-        ),
-      ),
+        );
+        return { ...r, items: r.items.filter((s) => s.deletedAt === undefined) };
+      }),
     listSharedWithMe: () =>
       guard(async () => {
         const uid = requireUid();
@@ -717,7 +718,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         );
         for (const row of rows) {
           if ("error" in row) quarantine.add(row.key, row.error);
-          else items.push(row);
+          else if (row.station.deletedAt === undefined) items.push(row);
         }
         return { items, quarantine: quarantine.result() };
       }),
@@ -899,44 +900,16 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         await memberMirror(stationId, me, null)();
         await deleteDoc(docRef("stations", stationId, "members", me));
       }),
-    transferOwnership: (stationId, toUid) =>
-      guard(async () => {
-        const me = requireUid();
-        parseOrInvalid(v2.UidSchema, toUid, "recipient uid");
-        if (toUid === me) throw invalid("The recipient already owns the station.");
-        const transferId = newTransferId();
-        const stationRef = docRef("stations", stationId);
-        const accessRef = rtRef(rt, `stationAccess/${stationId}`);
-        const at = now();
-        const transfer: v2.OwnershipTransfer = {
-          schemaVersion: 2,
-          id: transferId,
-          stationId,
-          from: me,
-          to: toUid,
-          createdAt: at,
-        };
-        // The mirror lock goes first. The rules let nobody cancel it from the owner's side, so a
-        // failed transfer is NOT rolled back: the lock stays, a retry with the same recipient
-        // completes it, and the recipient can decline by clearing `pendingOwner`.
-        await rtUpdate(accessRef, { pendingOwner: toUid });
-        await fsRunTransaction(fs, async (tx) => {
-          const snap = await tx.get(stationRef);
-          if (!snap.exists()) throw new DataProviderError("not-found");
-          const station = stationSchema.parse(snap.data());
-          if (station.ownerUid !== me) throw new DataProviderError("permission-denied");
-          tx.set(docRef("ownershipTransfers", transferId), transfer);
-          tx.update(stationRef, { ownerUid: toUid, transferId, updatedAt: at });
-        });
-        return transferId;
-      }),
     claimStationMirror: (stationId) =>
       guard(async () => {
         const me = requireUid();
+        const station = await getParsed(docRef("stations", stationId), stationSchema);
+        if (station === null) throw new DataProviderError("not-found");
         // The rules require a clean node on hand-over (no editors/viewers): take over, then
-        // re-share from the Firestore members, which are the source of truth.
+        // re-share from the Firestore members, which are the source of truth. A custody station
+        // keeps its owner; the admin only re-shares it.
         await rtUpdate(rtRef(rt, `stationAccess/${stationId}`), {
-          ownerUid: me,
+          ownerUid: station.ownerUid === v2.CUSTODY_UID ? v2.CUSTODY_UID : me,
           pendingOwner: null,
           editors: null,
           viewers: null,
@@ -1464,8 +1437,21 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
 
     ...firebaseFlags(app, browser && config.emulators === undefined),
     ...firebaseNotifications({ fs, guard, requireUid, now, listParsed }),
+    ...firebaseOwnership({
+      fs,
+      rt,
+      guard,
+      requireUid,
+      now,
+      getParsed,
+      listParsed,
+      createStrict,
+      stations: () => provider,
+    }),
+
     ...firebaseOperations({
       fs,
+      rt,
       auth,
       guard,
       parse: parseOrInvalid,

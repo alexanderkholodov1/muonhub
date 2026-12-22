@@ -1,9 +1,10 @@
-# Jobs (spec 0105)
+# Jobs (specs 0105, 0106)
 
-Three jobs run outside Firebase, in GitHub Actions, with an identity that bypasses the security
+Four jobs run outside Firebase, in GitHub Actions, with an identity that bypasses the security
 rules: **silence** (tells a station's owner that a live stream stopped producing minutes),
 **usage** (stores the Cloud Monitoring figures as a usage reading for the quota monitor) and
-**integrity** (compares yesterday's minutes with the day summaries; it only reports). They are
+**integrity** (compares yesterday's minutes with the day summaries; it only reports) and
+**purge** (removes the stations their owners deleted over 30 days ago, spec 0106). They are
 started by hand, from **Actions → Jobs → Run workflow**; unticked `apply` is a dry run that only
 prints.
 
@@ -36,6 +37,8 @@ Until these exist, a run stops at its first step and names what is missing.
 - **silence:** a live stream (not a history stream, not stopped) whose newest complete minute is
   older than 15 minutes. Each silence is told once: the jobs keep a ledger (`jobLedger`, closed to
   every client), so neither a rerun nor a deleted notification repeats it.
+- **purge:** run it dry first and read the list. It needs write access to the Realtime Database
+  (**Firebase Realtime Database Admin** instead of Viewer). What it removes cannot be recovered.
 - **usage:** Realtime Database storage, download (month) and connections (peak), Firestore reads,
   writes and deletes (since midnight Pacific time). Firestore storage and egress, Hosting and
   Auth's monthly active users have no metric: keep typing them in the admin area.

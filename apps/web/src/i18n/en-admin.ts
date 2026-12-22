@@ -102,9 +102,21 @@ export const enAdmin = {
   "admin.ann.meta": "{level} · {from} → {to}",
   "admin.ann.badWindow": "The end must be after the start.",
 
+  "admin.custody.title": "Stations kept by MuonHub",
+  "admin.custody.lead": "Nobody owns these stations. Open one to offer it to a new owner.",
+  "admin.custody.none": "No stations.",
+
   "account.delete.title": "Delete the account",
   "account.delete.lead":
-    "Removes your profile, your username and your sign-in, and takes you out of the stations shared with you. Data of stations you own is never deleted this way: transfer or delete those stations first.",
+    "Erases your name, email, username and sign-in, and takes you out of the stations shared with you.",
+  "account.delete.stations": "Choose what happens to each of your stations:",
+  "account.delete.fate.offer": "Offer it to someone",
+  "account.delete.fate.custody": "Leave it to MuonHub (its data stay, without your name)",
+  "account.delete.fate.delete": "Delete it (an admin can restore it for 30 days)",
+  "account.delete.heir": "Username of the new owner of {name}",
+  "account.delete.noHeir": "No account uses the username given for {name}.",
+  "account.delete.remains":
+    "Scientific and transfer records keep a random account number that no longer leads to you. If someone does not accept a station you offer, MuonHub keeps it.",
   "account.delete.confirmLabel": "Type your username ({username}) to confirm",
   "account.delete.button": "Delete my account",
   "account.delete.reauth": "For your safety, sign in again, then delete the account.",

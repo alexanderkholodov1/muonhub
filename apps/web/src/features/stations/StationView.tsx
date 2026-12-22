@@ -12,7 +12,8 @@ import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { StationForm } from "./StationForm";
 import { AssemblyEditor } from "@/features/science/AssemblyEditor";
-import { MembersSection, TransferSection } from "./MembersSection";
+import { MembersSection } from "./MembersSection";
+import { DeleteStationSection, TransferSection } from "./OwnershipSections";
 import {
   canEditStationMetadata,
   canManageDevicesAndStreams,
@@ -120,6 +121,17 @@ export function StationView({ stationId }: { stationId: string | null }): ReactN
   }
 
   const { station, role, devices, streams, deviceInvalid, streamInvalid } = resource.data;
+  if (station.deletedAt !== undefined) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-4xl font-semibold">{station.name}</h1>
+        <p role="status">{t("station.isDeleted")}</p>
+        <Link className="underline" href="/app">
+          {t("station.backHome")}
+        </Link>
+      </div>
+    );
+  }
   const canEditMeta = canEditStationMetadata(role);
   const canManageInventory = canManageDevicesAndStreams(role);
 
@@ -267,7 +279,8 @@ export function StationView({ stationId }: { stationId: string | null }): ReactN
       {canEditMeta && (
         <>
           <MembersSection stationId={station.id} role={role} />
-          <TransferSection stationId={station.id} role={role} />
+          <TransferSection station={station} />
+          <DeleteStationSection station={station} />
         </>
       )}
       {(role === "editor" || role === "viewer") && (

@@ -61,7 +61,8 @@ export {
   ANNOUNCEMENTS_MAX,
   RECENT_SIGN_IN_MS,
 } from "./operations.js";
-export type { OperationsApi, AuditQuery } from "./operations.js";
+export type { OperationsApi, AuditQuery, StationFate } from "./operations.js";
+export { RESTORE_WINDOW_MS, type OwnershipApi } from "./ownership.js";
 export type { FlagsApi, FlagsSnapshot } from "./flags.js";
 export type { NotificationsApi } from "./notifications.js";
 export { defaultFlags, FLAGS_FETCH_INTERVAL_MS } from "./flags.js";

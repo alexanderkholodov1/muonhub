@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * `muonhub-jobs <silence|usage|integrity> [--apply]` (spec 0105). Reads its target from
+ * `muonhub-jobs <silence|usage|integrity|purge> [--apply]` (spec 0105). Reads its target from
  * `MUONHUB_PROJECT_ID` and `MUONHUB_DATABASE_URL`, and its identity from Application Default
  * Credentials (Workload Identity Federation in GitHub Actions). Without `--apply` it writes nothing.
  */
 import { pathToFileURL } from "node:url";
-import { runIntegrity, runSilence, runUsage } from "./jobs.js";
+import { runIntegrity, runPurge, runSilence, runUsage } from "./jobs.js";
 import { adminStore, connect, monitoringFetch } from "./store.js";
 
-const JOBS = ["silence", "usage", "integrity"] as const;
+const JOBS = ["silence", "usage", "integrity", "purge"] as const;
 type Job = (typeof JOBS)[number];
 
 export function parseArgs(argv: readonly string[]): { job: Job; apply: boolean } {
@@ -37,6 +37,7 @@ async function main(): Promise<void> {
   o.log(`${job} on ${projectId}${apply ? "" : " (dry run: nothing is written)"}`);
   if (job === "silence") await runSilence(store, o);
   else if (job === "integrity") await runIntegrity(store, o);
+  else if (job === "purge") await runPurge(store, o);
   else await runUsage(store, (p) => monitoringFetch(projectId, p), o);
 }
 

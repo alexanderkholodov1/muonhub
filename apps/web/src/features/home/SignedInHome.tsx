@@ -11,6 +11,7 @@ import { useResource, type Resource } from "@/lib/data/useResource";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { VerificationBanner } from "@/features/auth/VerificationBanner";
 import { OwnershipNotice } from "@/features/stations/OwnershipNotice";
+import { DeletedStations } from "@/features/stations/OwnershipSections";
 import { t, type MessageKey } from "@/i18n/t";
 
 interface StationRow {
@@ -158,7 +159,7 @@ export function SignedInHome(): ReactNode {
         {t("account.link")}
       </Link>
       <VerificationBanner />
-      <OwnershipNotice />
+      <OwnershipNotice onAccepted={owned.reload} />
       <div className="grid gap-8 md:grid-cols-2">
         <StationList
           titleKey="nav.myStations"
@@ -168,6 +169,13 @@ export function SignedInHome(): ReactNode {
         />
         <StationList titleKey="stations.shared" empty="stations.sharedEmpty" resource={shared} />
       </div>
+      {user !== null && (
+        <DeletedStations
+          scope={user.uid}
+          list={async (p) => (await p.listDeletedStations()).items}
+          onRestored={owned.reload}
+        />
+      )}
     </div>
   );
 }

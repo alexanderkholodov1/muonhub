@@ -9,7 +9,7 @@ import { getDatabase } from "firebase-admin/database";
 import { getFirestore } from "firebase-admin/firestore";
 import { v2 as dp } from "@muonhub/data-provider";
 import { v2 } from "@muonhub/shared";
-import { runSilence } from "./jobs.js";
+import { runPurge, runSilence } from "./jobs.js";
 import { adminStore, connect } from "./store.js";
 
 const authHost = process.env["FIREBASE_AUTH_EMULATOR_HOST"];
@@ -89,5 +89,48 @@ describeEmu("silence job against the emulators (spec 0105 CA3)", () => {
     await runSilence(store, { ...o, apply: true });
     expect(await mine()).toHaveLength(0);
     await provider.close();
+  });
+});
+
+describeEmu("purge job against the emulators (spec 0106 CA5)", () => {
+  it("removes only stations past the window, and nothing in a dry run", async () => {
+    const fs = getFirestore(app!);
+    const db = getDatabase(app!);
+    const now = Date.now();
+    const plant = async (deletedAt?: number) => {
+      const [station, stream] = [dp.newStationId(), dp.newStationId()];
+      await fs
+        .doc(`stations/${station}`)
+        .set({ name: "S", ...(deletedAt === undefined ? {} : { deletedAt }) });
+      await fs.doc(`stations/${station}/members/m1`).set({ uid: "m1" });
+      await fs.doc(`streams/${stream}`).set({ stationId: station });
+      await fs.doc(`streams/${stream}/days/2026-01-01`).set({ day: "2026-01-01" });
+      await fs.doc(`devices/dev-${station}`).set({ stationId: station });
+      await db.ref(`minutes/${stream}/1`).set({ n: 1 });
+      await db.ref(`stationAccess/${station}`).set({ ownerUid: v2.CUSTODY_UID, public: false });
+      return { station, stream };
+    };
+    const day = 86_400_000;
+    const [due, recent, alive] = [
+      await plant(now - 31 * day),
+      await plant(now - 29 * day),
+      await plant(),
+    ];
+    const present = async (p: { station: string; stream: string }) => [
+      (await fs.doc(`stations/${p.station}`).get()).exists,
+      (await fs.doc(`stations/${p.station}/members/m1`).get()).exists,
+      (await fs.doc(`streams/${p.stream}/days/2026-01-01`).get()).exists,
+      (await fs.doc(`devices/dev-${p.station}`).get()).exists,
+      (await db.ref(`minutes/${p.stream}`).get()).exists(),
+    ];
+    const store = adminStore(app!);
+    const o = { now, log: () => undefined };
+    await runPurge(store, { ...o, apply: false });
+    expect(await present(due)).toEqual([true, true, true, true, true]);
+    expect(await runPurge(store, { ...o, apply: true })).toBe(1);
+    expect(await present(due)).toEqual([false, false, false, false, false]);
+    expect((await db.ref(`stationAccess/${due.station}`).get()).exists()).toBe(true);
+    for (const kept of [recent, alive])
+      expect(await present(kept)).toEqual([true, true, true, true, true]);
   });
 });

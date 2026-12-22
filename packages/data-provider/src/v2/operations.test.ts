@@ -94,20 +94,39 @@ describe("operations (memory provider)", () => {
     expect((await user.listOpenAnnouncements()).items).toEqual([]);
   });
 
-  it("refuses to delete an account that owns a station", async () => {
-    const { user, u } = await setup();
-    await user.createStation(station({ id: newStationId(), ownerUid: u.uid }));
-    await expect(user.deleteMyAccount()).rejects.toMatchObject({ code: "conflict" });
-    expect(user.currentUser()?.uid).toBe(u.uid);
+  it("deletes an account with stations: chosen and default fates (spec 0106 FR7)", async () => {
+    const { store, user, admin, u, x } = await setup();
+    store.plantDoc(`users/${x.uid}`, { uid: x.uid });
+    const [alone, shared, offered] = [newStationId(), newStationId(), newStationId()];
+    for (const id of [alone, shared, offered])
+      await user.createStation(station({ id, ownerUid: u.uid, visibility: "private" }));
+    await user.addMember(shared, x.uid, "viewer");
+    const plan = await user.accountStations();
+    expect(Object.fromEntries(plan.map((p) => [p.station.id, p.suggested]))).toEqual({
+      [alone]: "delete",
+      [shared]: "custody",
+      [offered]: "delete",
+    });
+    await user.deleteMyAccount({ [offered]: { kind: "offer", toUid: x.uid } });
+    expect(user.currentUser()).toBeNull();
+    const custody = (await admin.listCustodyStations()).items;
+    expect(custody.map((s) => s.id).sort()).toEqual([alone, shared, offered].sort());
+    expect(custody.filter((s) => s.deletedAt !== undefined).map((s) => s.id)).toEqual([alone]);
+    await admin.acceptOwnership(offered);
+    expect((await admin.getStation(offered))?.ownerUid).toBe(x.uid);
+    await admin.restoreStation(alone);
+    expect((await admin.getStation(alone))?.deletedAt).toBeUndefined();
   });
 
-  it("refuses to delete an admin's account until another admin removes the role", async () => {
-    const { user, admin, u, x } = await setup();
+  it("refuses only the last admin; another admin's account goes, its role included", async () => {
+    const { store, user, admin, u, x } = await setup();
     await expect(admin.deleteMyAccount()).rejects.toMatchObject({ code: "conflict" });
+    expect(admin.currentUser()?.uid).toBe(x.uid);
     await admin.addAdmin(u.uid);
-    await user.removeAdmin(x.uid);
     await admin.deleteMyAccount();
     expect(admin.currentUser()).toBeNull();
+    expect(store.docs.has(`admins/${x.uid}`)).toBe(false);
+    expect(await user.amIAdmin()).toBe(true);
   });
 
   it("deletes the account: memberships, profile, username and sign-in", async () => {

@@ -25,6 +25,11 @@ export const StationLocationSchema = z.strictObject({
   countryCode: CountryCodeSchema,
 });
 
+/** Reserved owner of stations nobody owns; admins act as their owner (spec 0106 FR3). */
+export const CUSTODY_UID = "muonhubCustody";
+/** How long a deleted station can be restored (spec 0106 FR5). */
+export const RESTORE_WINDOW_MS = 30 * 86_400_000;
+
 export const StationSchema = z.strictObject({
   schemaVersion: SchemaVersionSchema,
   id: StationIdSchema,
@@ -39,6 +44,8 @@ export const StationSchema = z.strictObject({
   timezone: z.string().min(1).max(64),
   /** Id of the last ownership transfer, when the station has changed owner. */
   transferId: RandomIdSchema.optional(),
+  /** Set while the station is deleted and can still be restored (spec 0106 FR5). */
+  deletedAt: EpochMsSchema.optional(),
   createdAt: EpochMsSchema,
   updatedAt: EpochMsSchema,
 });
@@ -55,6 +62,16 @@ export const StationMemberSchema = z.strictObject({
 
 /** Transfer id: a random id (see {@link RandomIdSchema}). */
 export const TransferIdSchema = RandomIdSchema;
+
+/** `ownershipOffers/{stationId}` — a pending offer; it gives no right until accepted (spec 0106). */
+export const OwnershipOfferSchema = z.strictObject({
+  schemaVersion: SchemaVersionSchema,
+  stationId: StationIdSchema,
+  stationName: z.string().min(1).max(120),
+  from: UidSchema,
+  to: UidSchema,
+  createdAt: EpochMsSchema,
+});
 
 /** `ownershipTransfers/{id}` — immutable audit record of a transfer (ADR-009 rule 3). */
 export const OwnershipTransferSchema = z.strictObject({
@@ -116,5 +133,6 @@ export type StationLocation = z.infer<typeof StationLocationSchema>;
 export type Station = z.infer<typeof StationSchema>;
 export type MemberRole = z.infer<typeof MemberRoleSchema>;
 export type StationMember = z.infer<typeof StationMemberSchema>;
+export type OwnershipOffer = z.infer<typeof OwnershipOfferSchema>;
 export type OwnershipTransfer = z.infer<typeof OwnershipTransferSchema>;
 export type PublicStation = z.infer<typeof PublicStationSchema>;

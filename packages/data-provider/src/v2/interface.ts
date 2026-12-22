@@ -22,6 +22,7 @@ import { DataProviderError } from "./errors.js";
 import type { OperationsApi } from "./operations.js";
 import type { FlagsApi } from "./flags.js";
 import type { NotificationsApi } from "./notifications.js";
+import type { OwnershipApi } from "./ownership.js";
 
 export type Unsubscribe = () => void;
 
@@ -126,7 +127,7 @@ export interface StationsApi {
    */
   createStation(station: v2.Station): Promise<void>;
   getStation(stationId: string): Promise<v2.Station | null>;
-  /** Stations owned by the signed-in user. */
+  /** Stations owned by the signed-in user, without the deleted ones. */
   listMyStations(): Promise<ListResult<v2.Station>>;
   /** Stations the signed-in user belongs to as editor or viewer. */
   listSharedWithMe(): Promise<ListResult<{ station: v2.Station; role: v2.MemberRole }>>;
@@ -157,12 +158,9 @@ export interface StationsApi {
   leaveStation(stationId: string): Promise<void>;
 
   /**
-   * Transfers ownership: sets `pendingOwner` in the mirror, then writes the immutable transfer
-   * record and the station update in one atomic write. Returns the transfer id. The recipient then
-   * calls {@link claimStationMirror}.
+   * Takes over the RTDB mirror (after accepting or restoring a station) and re-shares it with the
+   * Firestore members. Can be repeated.
    */
-  transferOwnership(stationId: string, toUid: string): Promise<string>;
-  /** The new owner takes over the RTDB mirror after a transfer. */
   claimStationMirror(stationId: string): Promise<void>;
   getTransfer(transferId: string): Promise<v2.OwnershipTransfer | null>;
 }
@@ -372,6 +370,7 @@ export interface DataProviderV2
     SessionRestoreApi,
     IdentityApi,
     StationsApi,
+    OwnershipApi,
     DevicesApi,
     StreamsApi,
     MinutesApi,

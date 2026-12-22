@@ -2,7 +2,8 @@
  * The jobs' access to MuonHub through the Admin SDK (spec 0105). It bypasses the security rules, so
  * every record it writes passes its zod schema here first, and it only ever creates: notifications
  * (each recorded first in the jobs' own ledger, `jobLedger/{id}`, so a notification its person
- * deleted is never sent again) and usage readings. The Admin SDK honours the emulator variables
+ * deleted is never sent again) and usage readings. The one exception is
+ * `purgeStation`, which removes stations their owner deleted (spec 0106 FR6). The Admin SDK honours the emulator variables
  * (`FIRESTORE_EMULATOR_HOST`, `FIREBASE_DATABASE_EMULATOR_HOST`), which the tests use.
  */
 import { applicationDefault, initializeApp, type App } from "firebase-admin/app";
@@ -21,6 +22,10 @@ export interface JobsStore {
   daySummary(streamId: string, day: string): Promise<v2.DaySummary | null>;
   mirrors(): Promise<{ streamId: string; history: boolean }[]>;
   addUsageReading(reading: v2.UsageReading): Promise<void>;
+  /** Stations deleted at or before `cutoff` (spec 0106 FR6). */
+  deletedStations(cutoff: number): Promise<{ id: string; name: string; deletedAt: number }[]>;
+  /** Removes a deleted station with everything recorded under it; false if it is not due. */
+  purgeStation(stationId: string, cutoff: number): Promise<boolean>;
 }
 
 export interface Target {
@@ -37,6 +42,16 @@ export function connect(target: Target, appName = "muonhub-jobs"): App {
     appName,
   );
 }
+
+/** Realtime Database nodes holding a stream's data, by stream id. */
+const SERIES = [
+  "minutes",
+  "live",
+  "status",
+  "statusPublic",
+  "sampledMinutes",
+  "seismicEvents",
+] as const;
 
 /** ALREADY_EXISTS from Firestore (gRPC code 6). */
 const alreadyExists = (error: unknown): boolean => (error as { code?: unknown }).code === 6;
@@ -108,6 +123,33 @@ export function adminStore(app: App): JobsStore {
     async addUsageReading(input) {
       const r = v2.UsageReadingSchema.parse(input);
       await fs.doc(`usageReadings/${r.id}`).create(r);
+    },
+    async deletedStations(cutoff) {
+      const snap = await fs.collection("stations").where("deletedAt", "<=", cutoff).get();
+      return snap.docs.map((d) => ({
+        id: d.id,
+        name: String(d.get("name")),
+        deletedAt: Number(d.get("deletedAt")),
+      }));
+    },
+    async purgeStation(stationId, cutoff) {
+      const station = fs.doc(`stations/${stationId}`);
+      const deletedAt: unknown = (await station.get()).get("deletedAt");
+      if (typeof deletedAt !== "number" || deletedAt > cutoff) return false;
+      const under = (name: string) => fs.collection(name).where("stationId", "==", stationId).get();
+      for (const s of (await under("streams")).docs) {
+        // `streamStation` and `stationAccess` stay, so nobody can claim the ids again.
+        await db.ref().update(Object.fromEntries(SERIES.map((n) => [`${n}/${s.id}`, null])));
+        await fs.recursiveDelete(s.ref);
+      }
+      for (const d of (await under("devices")).docs) await fs.recursiveDelete(d.ref);
+      await fs.doc(`assemblies/${stationId}`).delete();
+      await fs.doc(`ownershipOffers/${stationId}`).delete();
+      await fs.doc(`publicStations/${stationId}`).delete();
+      await db.ref(`stationAccess/${stationId}`).set({ ownerUid: v2.CUSTODY_UID, public: false });
+      // Last, so an interrupted purge is found and finished by the next run.
+      await fs.recursiveDelete(station);
+      return true;
     },
   };
 }

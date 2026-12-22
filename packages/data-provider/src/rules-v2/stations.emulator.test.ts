@@ -297,16 +297,16 @@ describeEmu("stations/{id} — delete", () => {
     await assertFails(deleteDoc(doc(fsAs(env, "editor"), `stations/${ST_PRIV}`)));
     await assertFails(deleteDoc(doc(fsAs(env, "viewer"), `stations/${ST_PRIV}`)));
   });
-  it("the owner deletes a private station", async () => {
-    await assertSucceeds(deleteDoc(doc(fsAs(env, "owner"), `stations/${ST_PRIV}`)));
+  it("denies the owner removing the document (a deletion is `deletedAt`, spec 0106 FR5)", async () => {
+    await assertFails(deleteDoc(doc(fsAs(env, "owner"), `stations/${ST_PRIV}`)));
+    await assertFails(deleteDoc(doc(fsAs(env, "admin"), `stations/${ST_PRIV}`)));
   });
-  it("denies deleting a public station while its projection remains", async () => {
-    await assertFails(deleteDoc(doc(fsAs(env, "owner"), `stations/${ST_PUB}`)));
-  });
-  it("the owner deletes a public station together with its projection", async () => {
+  it("a public station is deleted only together with its projection", async () => {
     const fs = fsAs(env, "owner");
+    const gone = { deletedAt: now(), visibility: "private", updatedAt: now() };
+    await assertFails(updateDoc(doc(fs, `stations/${ST_PUB}`), gone));
     const b = writeBatch(fs);
-    b.delete(doc(fs, `stations/${ST_PUB}`));
+    b.update(doc(fs, `stations/${ST_PUB}`), gone);
     b.delete(doc(fs, `publicStations/${ST_PUB}`));
     await assertSucceeds(b.commit());
   });
@@ -477,7 +477,7 @@ describeEmu("publicStations/{id}", () => {
 describeEmu("ownershipTransfers/{id}", () => {
   const TID = "xferNonceG2sMb9TqXw5RyHc";
 
-  it("the owner transfers: transfer record + station owner change in one batch", async () => {
+  it("denies the owner changing the owner without the recipient's acceptance", async () => {
     const fs = fsAs(env, "owner");
     const b = writeBatch(fs);
     b.set(doc(fs, `ownershipTransfers/${TID}`), transfer(TID, ST_PRIV, UID.owner, UID.recipient));
@@ -486,7 +486,7 @@ describeEmu("ownershipTransfers/{id}", () => {
       transferId: TID,
       updatedAt: now(),
     });
-    await assertSucceeds(b.commit());
+    await assertFails(b.commit());
   });
   it("denies a transfer without a matching transfer document", async () => {
     await assertFails(

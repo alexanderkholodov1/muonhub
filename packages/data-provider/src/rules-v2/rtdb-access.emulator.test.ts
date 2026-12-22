@@ -184,23 +184,22 @@ describeEmu("stationAccess/{stationId} — transfer hand-over", () => {
     await assertSucceeds(acc("owner", "pendingOwner").set(UID.recipient));
     await assertFails(acc("recipient", `editors/${UID.stranger}`).set(true));
   });
-  it("denies the owner clearing or re-pointing a pending owner (only the claim clears it)", async () => {
+  it("the owner withdraws or re-points an offer; the recipient declines it", async () => {
     await assertSucceeds(acc("owner", "pendingOwner").set(UID.recipient));
-    await assertFails(acc("owner", "pendingOwner").remove());
-    await assertFails(acc("owner", "pendingOwner").set(UID.stranger));
-    await assertFails(acc("owner").update({ pendingOwner: null }));
+    await assertSucceeds(acc("owner", "pendingOwner").set(UID.stranger));
+    await assertSucceeds(acc("owner", "pendingOwner").remove());
+    await assertSucceeds(acc("owner", "pendingOwner").set(UID.recipient));
+    await assertFails(acc("editor", "pendingOwner").remove());
+    await assertSucceeds(acc("recipient", "pendingOwner").remove());
   });
   it("the owner re-sends the same pending owner (idempotent retry)", async () => {
     await assertSucceeds(acc("owner", "pendingOwner").set(UID.recipient));
     await assertSucceeds(acc("owner", "pendingOwner").set(UID.recipient));
   });
-  it("denies the owner rewriting the mirror, members, or the public flag while a transfer is pending", async () => {
+  it("the owner keeps managing the station while an offer is pending", async () => {
     await assertSucceeds(acc("owner", "pendingOwner").set(UID.recipient));
-    await assertFails(acc("owner").set(stationAccess(UID.owner, false)));
-    await assertFails(acc("owner", `editors/${UID.stranger}`).set(true));
-    await assertFails(acc("owner", "editors").set({ [UID.stranger]: true }));
-    await assertFails(acc("owner", `viewers/${UID.stranger}`).set(true));
-    await assertFails(acc("owner", "public").set(true));
+    await assertSucceeds(acc("owner", `editors/${UID.stranger}`).set(true));
+    await assertSucceeds(acc("owner", "public").set(true));
   });
   it("a member still leaves while a transfer is pending", async () => {
     await assertSucceeds(acc("owner", "pendingOwner").set(UID.recipient));

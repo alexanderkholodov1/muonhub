@@ -1,6 +1,7 @@
 name: Jobs
 
-# Manual jobs (spec 0105): silence alerts, usage readings, integrity checks. Started only by hand
+# Manual jobs (spec 0105): silence alerts, usage readings, integrity checks,
+# removal of stations deleted over 30 days ago (spec 0106). Started only by hand
 # (maintainer decision, 2026-12-20); a dry run unless `apply` is ticked. The identity comes from Workload
 # Identity Federation: no key is stored. The repository variables below are identifiers, not
 # secrets; until they exist the run stops and says which console steps are missing
@@ -12,7 +13,7 @@ on:
       job:
         description: Which job
         type: choice
-        options: [silence, usage, integrity]
+        options: [silence, usage, integrity, purge]
         required: true
       apply:
         description: Write the results (unticked, the job only prints them)

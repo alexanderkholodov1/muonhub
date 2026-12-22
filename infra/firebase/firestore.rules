@@ -80,8 +80,17 @@ service cloud.firestore {
       return /databases/$(database)/documents/stations/$(sid)/members/$(request.auth.uid);
     }
 
+    // Reserved owner of stations nobody owns (spec 0106 FR3): admins act as their owner.
+    function custodian() {
+      return 'muonhubCustody';
+    }
+
+    function ownsStation(s) {
+      return s.ownerUid == me() || (s.ownerUid == custodian() && isAdmin());
+    }
+
     function isStationOwner(sid) {
-      return signedIn() && get(stationPath(sid)).data.ownerUid == me();
+      return signedIn() && ownsStation(get(stationPath(sid)).data);
     }
 
     function isStationEditor(sid) {
@@ -92,9 +101,10 @@ service cloud.firestore {
       return signedIn() && exists(memberPath(sid));
     }
 
-    // Write: owner or editor of the station.
+    // Write: owner or editor of the station, unless it is deleted (spec 0106 FR5).
     function canWriteStation(sid) {
-      return isStationOwner(sid) || isStationEditor(sid);
+      return !('deletedAt' in get(stationPath(sid)).data)
+        && (isStationOwner(sid) || isStationEditor(sid));
     }
 
     // Read: owner, members, admins. (Institution-wide reads: deferred to M2 — no institutions yet.)
@@ -266,7 +276,7 @@ service cloud.firestore {
       return d.keys().hasAll(['schemaVersion', 'id', 'ownerUid', 'name', 'location', 'publicPrecision',
           'visibility', 'timezone', 'createdAt', 'updatedAt'])
         && d.keys().hasOnly(['schemaVersion', 'id', 'ownerUid', 'name', 'location', 'publicPrecision',
-          'visibility', 'institutionId', 'timezone', 'transferId', 'createdAt', 'updatedAt'])
+          'visibility', 'institutionId', 'timezone', 'transferId', 'deletedAt', 'createdAt', 'updatedAt'])
         && d.schemaVersion == 2
         && d.id == sid && isStationId(sid)
         && isUid(d.ownerUid)
@@ -277,6 +287,7 @@ service cloud.firestore {
         && (!('institutionId' in d) || isId(d.institutionId))
         && str(d.timezone, 1, 64)
         && (!('transferId' in d) || isTransferId(d.transferId))
+        && (!('deletedAt' in d) || (pastMs(d.deletedAt) && d.visibility == 'private'))
         && pastMs(d.createdAt)
         && d.updatedAt is int && d.updatedAt >= d.createdAt && d.updatedAt <= nowMs() + 120000;
     }
@@ -331,7 +342,21 @@ service cloud.firestore {
       return /databases/$(database)/documents/ownershipTransfers/$(tid);
     }
 
-    // FR8: the station changes owner only together with a new, matching transfer record.
+    function offerPath(sid) {
+      return /databases/$(database)/documents/ownershipOffers/$(sid);
+    }
+
+    // The offer the signed-in recipient is accepting; it is removed in the same batch. It outlives
+    // its author when the station went to custody (spec 0106 FR3).
+    function offerToMe(sid, currentOwner) {
+      let o = get(offerPath(sid)).data;
+      return o.to == me()
+        && (o.from == currentOwner || currentOwner == custodian())
+        && !existsAfter(offerPath(sid));
+    }
+
+    // The station changes owner only together with a new, matching transfer record: the recipient
+    // accepts an offer, or the owner leaves the station to custody.
     function validTransferUpdate(sid) {
       let tid = request.resource.data.transferId;
       let t = getAfter(transferPath(tid)).data;
@@ -340,7 +365,7 @@ service cloud.firestore {
         && t.stationId == sid
         && t.from == resource.data.ownerUid
         && t.to == request.resource.data.ownerUid
-        && exists(userPath(t.to));
+        && onlyChanged(['ownerUid', 'transferId', 'updatedAt']);
     }
 
     match /stations/{stationId} {
@@ -353,23 +378,39 @@ service cloud.firestore {
         && isStationId(stationId)
         && validStation(request.resource.data, stationId)
         && !('transferId' in request.resource.data)
+        && !('deletedAt' in request.resource.data)
         && projectionConsistent(stationId, request.resource.data);
       allow update: if signedIn()
         && validStation(request.resource.data, stationId)
         && unchanged(['schemaVersion', 'id', 'createdAt'])
         && projectionConsistent(stationId, request.resource.data)
         && (
-          // Owner: everything except ownerUid / transferId.
-          (resource.data.ownerUid == me() && unchanged(['ownerUid', 'transferId']))
+          // Owner: everything except ownerUid / transferId / deletion.
+          (ownsStation(resource.data) && !('deletedAt' in resource.data)
+            && unchanged(['ownerUid', 'transferId', 'deletedAt']))
           // Editor: metadata only — never ownerUid, visibility, publicPrecision, location, institution.
-          || (isStationEditor(stationId) && onlyChanged(['name', 'timezone', 'updatedAt']))
-          // Ownership transfer by the current owner (FR8).
-          || (resource.data.ownerUid == me()
-            && request.resource.data.ownerUid != me()
-            && onlyChanged(['ownerUid', 'transferId', 'updatedAt'])
+          || (!('deletedAt' in resource.data) && isStationEditor(stationId)
+            && onlyChanged(['name', 'timezone', 'updatedAt']))
+          // Deletion, with no offer left behind, and its undo (spec 0106 FR5).
+          || (ownsStation(resource.data) && !('deletedAt' in resource.data)
+            && 'deletedAt' in request.resource.data
+            && onlyChanged(['deletedAt', 'visibility', 'updatedAt'])
+            && !existsAfter(offerPath(stationId)))
+          || (ownsStation(resource.data) && 'deletedAt' in resource.data
+            && resource.data.deletedAt > request.time.toMillis() - 30 * 86400000
+            && !('deletedAt' in request.resource.data)
+            && onlyChanged(['deletedAt', 'updatedAt']))
+          // The recipient accepts an offer (spec 0106 FR2).
+          || (request.resource.data.ownerUid == me() && resource.data.ownerUid != me()
+            && !('deletedAt' in resource.data)
+            && offerToMe(stationId, resource.data.ownerUid)
+            && validTransferUpdate(stationId))
+          // The owner leaves the station to custody (FR3), deleted or not.
+          || (resource.data.ownerUid == me() && request.resource.data.ownerUid == custodian()
             && validTransferUpdate(stationId))
         );
-      allow delete: if signedIn() && resource.data.ownerUid == me() && !existsAfter(publicPath(stationId));
+      // Only the purge job removes the document (spec 0106 FR6).
+      allow delete: if false;
 
       function validMember(d, uid) {
         return d.keys().hasAll(['uid', 'role', 'addedBy', 'addedAt'])
@@ -430,7 +471,8 @@ service cloud.firestore {
     match /ownershipTransfers/{transferId} {
       allow get, list: if signedIn()
         && (resource.data.from == me() || resource.data.to == me() || isAdmin());
-      // Created by the current owner in the same batch as the station's owner change.
+      // Created in the same batch as the station's owner change: by the recipient who accepts an
+      // offer, or by the owner who leaves the station to custody (spec 0106).
       allow create: if signedIn()
         && request.resource.data.keys().hasAll(['schemaVersion', 'id', 'stationId', 'from', 'to', 'createdAt'])
         && request.resource.data.keys().hasOnly(['schemaVersion', 'id', 'stationId', 'from', 'to', 'createdAt'])
@@ -438,15 +480,40 @@ service cloud.firestore {
         && request.resource.data.id == transferId
         && isStationId(request.resource.data.stationId)
         && isTransferId(transferId)
-        && request.resource.data.from == me()
-        && isUid(request.resource.data.to)
-        && request.resource.data.to != me()
+        && request.resource.data.from != request.resource.data.to
         && recentMs(request.resource.data.createdAt)
-        && get(stationPath(request.resource.data.stationId)).data.ownerUid == me()
+        && get(stationPath(request.resource.data.stationId)).data.ownerUid == request.resource.data.from
         && getAfter(stationPath(request.resource.data.stationId)).data.ownerUid == request.resource.data.to
-        && getAfter(stationPath(request.resource.data.stationId)).data.get('transferId', null) == transferId;
+        && getAfter(stationPath(request.resource.data.stationId)).data.get('transferId', null) == transferId
+        && ((request.resource.data.from == me() && request.resource.data.to == custodian())
+          || (request.resource.data.to == me()
+            && offerToMe(request.resource.data.stationId, request.resource.data.from)));
       // The auditable record of ADR-009 rule 3: immutable.
       allow update, delete: if false;
+    }
+
+    // One pending offer per station (spec 0106 FR1). It gives no right over the station until its
+    // recipient accepts it.
+    match /ownershipOffers/{stationId} {
+      allow get, list: if signedIn()
+        && (resource.data.from == me() || resource.data.to == me() || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['schemaVersion', 'stationId', 'stationName', 'from', 'to', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['schemaVersion', 'stationId', 'stationName', 'from', 'to', 'createdAt'])
+        && request.resource.data.schemaVersion == 2
+        && request.resource.data.stationId == stationId
+        && isStationOwner(stationId)
+        && !('deletedAt' in get(stationPath(stationId)).data)
+        && request.resource.data.from == get(stationPath(stationId)).data.ownerUid
+        && request.resource.data.stationName == get(stationPath(stationId)).data.name
+        && isUid(request.resource.data.to)
+        && request.resource.data.to != request.resource.data.from
+        && exists(userPath(request.resource.data.to))
+        && recentMs(request.resource.data.createdAt);
+      allow update: if false;
+      // Withdrawn by its author, declined or accepted by its recipient; admins clean up custody.
+      allow delete: if signedIn()
+        && (resource.data.from == me() || resource.data.to == me() || isAdmin());
     }
 
     // ── Device types (FR10) ──────────────────────────────────────────────────────────────────
@@ -1022,7 +1089,7 @@ service cloud.firestore {
         || (d.action == 'ownershipTransfer'
           && x.keys().hasAll(['stationId', 'to']) && x.keys().hasOnly(['stationId', 'to'])
           && isTransferId(t)
-          && getAfter(transferPath(t)).data.from == me()
+          && (getAfter(transferPath(t)).data.from == me() || getAfter(transferPath(t)).data.to == me())
           && getAfter(transferPath(t)).data.stationId == x.stationId
           && getAfter(transferPath(t)).data.to == x.to)
         || (d.action == 'adminChange'

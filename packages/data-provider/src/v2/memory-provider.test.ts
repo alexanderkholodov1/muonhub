@@ -83,19 +83,36 @@ describe("memory provider — stations", () => {
     });
   });
 
-  it("transfers ownership with an immutable transfer record", async () => {
-    const { provider, store } = setup();
+  it("moves a station only when the recipient accepts the offer", async () => {
+    const store = new MemoryStore();
+    const owner = createMemoryProviderV2({ store, now: () => T0 });
+    const other = createMemoryProviderV2({ store, now: () => T0 });
+    const o = await owner.createAccount("o@example.org", "secret1");
+    const n = await other.createAccount("n@example.org", "secret1");
+    store.plantDoc(`users/${n.uid}`, { uid: n.uid });
+    const sid = newStationId();
+    await owner.createStation(station({ id: sid, ownerUid: o.uid }));
+    await expect(other.acceptOwnership(sid)).rejects.toMatchObject({ code: "permission-denied" });
+    await owner.offerOwnership(sid, n.uid);
+    expect((await owner.getStation(sid))?.ownerUid).toBe(o.uid);
+    expect((await other.listOffersToMe()).items.map((i) => i.stationId)).toEqual([sid]);
+    await other.acceptOwnership(sid);
+    const moved = await other.getStation(sid);
+    expect(moved?.ownerUid).toBe(n.uid);
+    expect((await other.getTransfer(moved?.transferId ?? ""))?.from).toBe(o.uid);
+    expect((await other.listOffersToMe()).items).toEqual([]);
+  });
+
+  it("deletes a station with undo, and hides it from the lists meanwhile", async () => {
+    const { provider } = setup();
     const me = await provider.createAccount("a@example.org", "secret1");
     const sid = newStationId();
     await provider.createStation(station({ id: sid, ownerUid: me.uid }));
-    const id = await provider.transferOwnership(sid, "newOwner1");
-    expect((await provider.getStation(sid))?.ownerUid).toBe("newOwner1");
-    expect((await provider.getStation(sid))?.transferId).toBe(id);
-    expect((await provider.getTransfer(id))?.from).toBe(me.uid);
-    expect(store.docs.has(`ownershipTransfers/${id}`)).toBe(true);
-    await expect(provider.transferOwnership(sid, "x1")).rejects.toMatchObject({
-      code: "permission-denied",
-    });
+    await provider.deleteStation(sid);
+    expect((await provider.listMyStations()).items).toEqual([]);
+    expect((await provider.listDeletedStations()).items.map((s) => s.id)).toEqual([sid]);
+    await provider.restoreStation(sid);
+    expect((await provider.listMyStations()).items[0]).toMatchObject({ visibility: "private" });
   });
 
   it("shares a station and lists it for the member", async () => {

@@ -21,12 +21,18 @@ import {
   type QueryConstraint,
 } from "firebase/firestore";
 import { deleteUser, type Auth } from "firebase/auth";
+import { ref as rtRef, set as rtSet, type Database } from "firebase/database";
 import { v2 } from "@muonhub/shared";
 import { DataProviderError } from "./errors.js";
 import { randomId } from "./public-station.js";
 import { parseEntries, type ListResult, type Page } from "./quarantine.js";
 import type { StationsApi } from "./interface.js";
+import type { OwnershipApi } from "./ownership.js";
 import { clearNotifications } from "./notifications.js";
+
+/** What the owner chooses for a station when deleting their account (spec 0106 FR7). */
+export type StationFate =
+  { kind: "offer"; toUid: string } | { kind: "custody" } | { kind: "delete" };
 
 export interface AuditQuery {
   /** At most 50 (default 50). */
@@ -59,13 +65,16 @@ export interface OperationsApi {
   listOpenAnnouncements(): Promise<ListResult<v2.Announcement>>;
 
   /**
-   * Deletes the signed-in user's account (FR10). Refused with `conflict` while they own a station
-   * or are an admin (another admin removes the role first, which keeps one admin);
-   * with `unauthenticated` when the sign-in is not recent (sign in again, then retry). Leaves every
-   * shared station, deletes the user document, username claim and public profile in one batch, then
-   * the sign-in account.
+   * What happens to each owned station when its owner deletes the account without choosing
+   * (spec 0106 FR7): deleted when private and shared with nobody, left to MuonHub otherwise.
    */
-  deleteMyAccount(): Promise<void>;
+  accountStations(): Promise<{ station: v2.Station; suggested: "custody" | "delete" }[]>;
+  /**
+   * Deletes the signed-in user's account (spec 0106 FR7), station by station, the sign-in last; a
+   * failed attempt is resumed by calling it again. Fails with `conflict` for the last admin and
+   * with `unauthenticated` when the sign-in is not recent (sign in again, then retry).
+   */
+  deleteMyAccount(fates?: Readonly<Record<string, StationFate>>): Promise<void>;
 }
 
 export const AUDIT_PAGE_MAX = 50;
@@ -94,29 +103,79 @@ const endTime = (a: v2.Announcement, now: number): number => Math.max(now, a.sta
 const auditLimit = (q?: AuditQuery): number =>
   Math.min(Math.max(1, Math.floor(q?.limit ?? AUDIT_PAGE_MAX)), AUDIT_PAGE_MAX);
 
-/** The account-removal steps both providers share. */
-async function deleteAccountSteps(
-  isAdmin: () => Promise<boolean>,
-  stations: Pick<StationsApi, "listMyStations" | "listSharedWithMe" | "leaveStation">,
-  removeProfile: () => Promise<void>,
-  removeSignIn: () => Promise<void>,
-): Promise<void> {
-  if (await isAdmin()) {
-    throw new DataProviderError("conflict", {
-      message: "Ask another admin to remove your admin role before deleting your account.",
-    });
-  }
+type AccountStations = Pick<
+  StationsApi & OwnershipApi,
+  | "listMyStations"
+  | "listSharedWithMe"
+  | "leaveStation"
+  | "listMembers"
+  | "listDeletedStations"
+  | "listOffersToMe"
+  | "removeOwnershipOffer"
+  | "getOwnershipOffer"
+  | "offerOwnership"
+  | "leaveToCustody"
+  | "deleteStation"
+>;
+
+async function suggestedFates(
+  stations: AccountStations,
+): Promise<{ station: v2.Station; suggested: "custody" | "delete" }[]> {
   const owned = await stations.listMyStations();
-  if (owned.items.length > 0 || owned.quarantine.count > 0) {
-    throw new DataProviderError("conflict", {
-      message: "Transfer or delete the stations you own before deleting your account.",
+  if (owned.quarantine.count > 0) {
+    throw new DataProviderError("invalid-data", {
+      message: "One of your stations cannot be read; ask MuonHub for help before deleting.",
     });
   }
+  const out: { station: v2.Station; suggested: "custody" | "delete" }[] = [];
+  for (const station of owned.items) {
+    const alone =
+      station.visibility === "private" &&
+      (await stations.listMembers(station.id)).items.length === 0;
+    out.push({ station, suggested: alone ? "delete" : "custody" });
+  }
+  return out;
+}
+
+/** The account-removal steps both providers share; each one can be repeated. */
+async function deleteAccountSteps(
+  steps: {
+    /** Fails with `conflict` when the user is the only admin; true when they are an admin. */
+    checkAdmin(): Promise<boolean>;
+    dropAdmin(): Promise<void>;
+    removeProfile(): Promise<void>;
+    removeSignIn(): Promise<void>;
+  },
+  stations: AccountStations,
+  fates: Readonly<Record<string, StationFate>>,
+): Promise<void> {
+  const admin = await steps.checkAdmin();
+  for (const { station, suggested } of await suggestedFates(stations)) {
+    const fate = fates[station.id] ?? { kind: suggested };
+    if (fate.kind === "delete") await stations.deleteStation(station.id);
+    else {
+      if (fate.kind === "offer") {
+        const pending = await stations.getOwnershipOffer(station.id);
+        if (pending?.to !== fate.toUid) {
+          if (pending !== null) await stations.removeOwnershipOffer(station.id);
+          await stations.offerOwnership(station.id, fate.toUid);
+        }
+      }
+      await stations.leaveToCustody(station.id);
+    }
+  }
+  // Deleted stations go to custody too, so an admin can restore them after the account is gone.
+  for (const s of (await stations.listDeletedStations()).items) await stations.leaveToCustody(s.id);
+  for (const o of (await stations.listOffersToMe()).items)
+    await stations.removeOwnershipOffer(o.stationId);
   const shared = await stations.listSharedWithMe();
   for (const { station } of shared.items) await stations.leaveStation(station.id);
-  await removeProfile();
-  await removeSignIn();
+  if (admin) await steps.dropAdmin();
+  await steps.removeProfile();
+  await steps.removeSignIn();
 }
+
+const LAST_ADMIN = "Name another admin before deleting your account: MuonHub must keep one.";
 
 // ── Memory ───────────────────────────────────────────────────────────────────────────────────
 
@@ -130,7 +189,7 @@ export interface MemoryOperationsHelpers {
   listDocs<T>(prefix: string, schema: { parse(v: unknown): T }): ListResult<T>;
   hasDoc(path: string): boolean;
   deleteDoc(path: string): void;
-  stations(): Pick<StationsApi, "listMyStations" | "listSharedWithMe" | "leaveStation">;
+  stations(): AccountStations;
   /** Removes the signed-in account from the store and signs out. */
   removeSignIn(uid: string): void;
 }
@@ -219,21 +278,37 @@ export function memoryOperations(h: MemoryOperationsHelpers): OperationsApi {
         .slice(0, ANNOUNCEMENTS_MAX);
       return { ...r, items };
     },
-    async deleteMyAccount() {
+    accountStations: () => suggestedFates(h.stations()),
+    async deleteMyAccount(fates = {}) {
       const uid = h.requireUid();
       await deleteAccountSteps(
-        async () => h.hasDoc(`admins/${uid}`),
-        h.stations(),
-        async () => {
-          for (const n of h.listDocs(`users/${uid}/notifications`, v2.NotificationSchema).items) {
-            h.deleteDoc(`users/${uid}/notifications/${n.id}`);
-          }
-          const user = h.getDocOrNull(`users/${uid}`, v2.UserSchema);
-          if (user !== null) h.deleteDoc(`usernames/${user.username}`);
-          h.deleteDoc(`publicProfiles/${uid}`);
-          h.deleteDoc(`users/${uid}`);
+        {
+          async checkAdmin() {
+            if (!h.hasDoc(`admins/${uid}`)) return false;
+            if (h.listDocs("admins", v2.AdminEntrySchema).items.length <= 1)
+              throw new DataProviderError("conflict", { message: LAST_ADMIN });
+            return true;
+          },
+          async dropAdmin() {
+            h.deleteDoc(`admins/${uid}`);
+            const a = adminAudit(uid, uid, "removed", h.now());
+            h.createDoc(`audit/${a.id}`, a);
+          },
+          async removeProfile() {
+            for (const n of h.listDocs(`users/${uid}/notifications`, v2.NotificationSchema).items) {
+              h.deleteDoc(`users/${uid}/notifications/${n.id}`);
+            }
+            const user = h.getDocOrNull(`users/${uid}`, v2.UserSchema);
+            if (user !== null) h.deleteDoc(`usernames/${user.username}`);
+            h.deleteDoc(`publicProfiles/${uid}`);
+            h.deleteDoc(`users/${uid}`);
+          },
+          async removeSignIn() {
+            h.removeSignIn(uid);
+          },
         },
-        async () => h.removeSignIn(uid),
+        h.stations(),
+        fates,
       );
     },
   };
@@ -243,6 +318,7 @@ export function memoryOperations(h: MemoryOperationsHelpers): OperationsApi {
 
 export interface FirebaseOperationsHelpers {
   readonly fs: Firestore;
+  readonly rt: Database;
   readonly auth: Auth;
   guard<T>(operation: () => Promise<T>): Promise<T>;
   parse<T>(schema: { parse(value: unknown): T }, value: unknown, what: string): T;
@@ -252,11 +328,23 @@ export interface FirebaseOperationsHelpers {
   listParsed<T>(q: Query, schema: { parse(value: unknown): T }): Promise<ListResult<T>>;
   serverDoc(ref: DocumentReference): Promise<DocumentSnapshot>;
   serverDocs(q: Query): Promise<QuerySnapshot>;
-  stations(): Pick<StationsApi, "listMyStations" | "listSharedWithMe" | "leaveStation">;
+  stations(): AccountStations;
 }
 
 export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi {
   const { fs, guard } = h;
+  // The Realtime Database rules cannot read Firestore, so the admins are mirrored there (spec 0106
+  // FR4). The mirror goes first: it fails before anything changed when it is missing.
+  const mirrorAdmin = (uid: string, on: boolean): Promise<void> =>
+    rtSet(rtRef(h.rt, `admins/${uid}`), on ? true : null);
+  const removeAdminEntry = async (uid: string, by: string): Promise<void> => {
+    await mirrorAdmin(uid, false);
+    const a = adminAudit(by, uid, "removed", h.now());
+    const batch = writeBatch(fs);
+    batch.delete(doc(fs, "admins", uid));
+    batch.set(doc(fs, "audit", a.id), a);
+    await batch.commit();
+  };
   return {
     addUsageReading: (input) =>
       guard(async () => {
@@ -283,6 +371,7 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
         const at = h.now();
         const entry = h.parse(v2.AdminEntrySchema, { uid, addedBy: me, addedAt: at }, "admin");
         const a = adminAudit(me, uid, "added", at);
+        await mirrorAdmin(uid, true);
         const batch = writeBatch(fs);
         batch.set(doc(fs, "admins", uid), entry);
         batch.set(doc(fs, "audit", a.id), a);
@@ -296,11 +385,7 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
           throw new DataProviderError("conflict", { message: "MuonHub must keep one admin." });
         if (!(await h.serverDoc(doc(fs, "admins", uid))).exists())
           throw new DataProviderError("not-found");
-        const a = adminAudit(me, uid, "removed", h.now());
-        const batch = writeBatch(fs);
-        batch.delete(doc(fs, "admins", uid));
-        batch.set(doc(fs, "audit", a.id), a);
-        await batch.commit();
+        await removeAdminEntry(uid, me);
       }),
     listAudit: (q) =>
       guard(async () => {
@@ -348,35 +433,48 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
           v2.AnnouncementSchema,
         ),
       ),
-    deleteMyAccount: () =>
-      guard(async () => {
-        const uid = h.requireUid();
-        const current = h.auth.currentUser;
-        if (current === null) throw new DataProviderError("unauthenticated");
-        // Checked first, so nothing is removed when Firebase would refuse the last step.
-        const authTime = Date.parse((await current.getIdTokenResult()).authTime);
-        if (!(h.now() - authTime <= RECENT_SIGN_IN_MS)) {
-          throw new DataProviderError("unauthenticated", {
-            message: "Sign in again to confirm, then delete the account.",
-          });
-        }
-        await deleteAccountSteps(
-          async () => (await h.serverDoc(doc(fs, "admins", uid))).exists(),
-          h.stations(),
-          async () => {
-            await clearNotifications(fs, uid);
-            const userSnap = await h.serverDoc(doc(fs, "users", uid));
-            const batch = writeBatch(fs);
-            if (userSnap.exists()) {
-              const user = h.parse(v2.UserSchema, userSnap.data(), "user");
-              batch.delete(doc(fs, "usernames", user.username));
-            }
-            batch.delete(doc(fs, "publicProfiles", uid));
-            batch.delete(doc(fs, "users", uid));
-            await batch.commit();
-          },
-          () => deleteUser(current),
-        );
-      }),
+    accountStations: () => guard(() => suggestedFates(h.stations())),
+    // Each step has its own deadline; the whole removal may take many of them.
+    deleteMyAccount: async (fates = {}) => {
+      const uid = h.requireUid();
+      const current = h.auth.currentUser;
+      if (current === null) throw new DataProviderError("unauthenticated");
+      // Checked first, so nothing is removed when Firebase would refuse the last step.
+      const authTime = Date.parse((await guard(() => current.getIdTokenResult())).authTime);
+      if (!(h.now() - authTime <= RECENT_SIGN_IN_MS)) {
+        throw new DataProviderError("unauthenticated", {
+          message: "Sign in again to confirm, then delete the account.",
+        });
+      }
+      await deleteAccountSteps(
+        {
+          checkAdmin: () =>
+            guard(async () => {
+              if (!(await h.serverDoc(doc(fs, "admins", uid))).exists()) return false;
+              const admins = await h.serverDocs(query(collection(fs, "admins"), fsLimit(2)));
+              if (admins.size <= 1)
+                throw new DataProviderError("conflict", { message: LAST_ADMIN });
+              return true;
+            }),
+          dropAdmin: () => guard(() => removeAdminEntry(uid, uid)),
+          removeProfile: () =>
+            guard(async () => {
+              await clearNotifications(fs, uid);
+              const userSnap = await h.serverDoc(doc(fs, "users", uid));
+              const batch = writeBatch(fs);
+              if (userSnap.exists()) {
+                const user = h.parse(v2.UserSchema, userSnap.data(), "user");
+                batch.delete(doc(fs, "usernames", user.username));
+              }
+              batch.delete(doc(fs, "publicProfiles", uid));
+              batch.delete(doc(fs, "users", uid));
+              await batch.commit();
+            }),
+          removeSignIn: () => guard(() => deleteUser(current)),
+        },
+        h.stations(),
+        fates,
+      );
+    },
   };
 }

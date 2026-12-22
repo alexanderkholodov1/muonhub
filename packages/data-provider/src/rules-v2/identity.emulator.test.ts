@@ -485,7 +485,7 @@ describeEmu("audit/{id}", () => {
       ),
     );
   });
-  it("ownershipTransfer: must name a transfer record created by the actor", async () => {
+  it("ownershipTransfer: must name a transfer record the actor took part in", async () => {
     const d = { stationId: ST_PRIV, to: UID.recipient };
     await assertSucceeds(
       put("owner", audit("a1", UID.owner, "ownershipTransfer", OLD_TRANSFER, d)),
@@ -496,8 +496,11 @@ describeEmu("audit/{id}", () => {
         audit("a2", UID.owner, "ownershipTransfer", OLD_TRANSFER, { ...d, to: UID.stranger }),
       ),
     );
-    await assertFails(
+    await assertSucceeds(
       put("recipient", audit("a3", UID.recipient, "ownershipTransfer", OLD_TRANSFER, d)),
+    );
+    await assertFails(
+      put("stranger", audit("a5", UID.stranger, "ownershipTransfer", OLD_TRANSFER, d)),
     );
     await assertFails(
       put("owner", audit("a4", UID.owner, "ownershipTransfer", "xferNoSuchK9sTb4RqWe7YpLz", d)),
