@@ -15,6 +15,7 @@ import { MINUTE_MS, freshness, minutesToCsv, rangeStats } from "./series";
 import { MinuteCharts } from "./MinuteCharts";
 import { useStreamMinutes } from "./useStreamMinutes";
 import { StreamScienceSection } from "@/features/science/StreamScience";
+import { RecordingSection } from "@/features/recordings/RecordingSection";
 import { SampledDashboard } from "@/features/seismic/SampledDashboard";
 import { isSampledDeviceType } from "@/features/seismic/series";
 
@@ -113,7 +114,7 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
     );
   }
 
-  const { station, device, sessions } = meta.data;
+  const { stream, station, device, sessions } = meta.data;
   // A sampled stream (the seismic sensor) has features and an event catalogue, not event minutes.
   if (isSampledDeviceType(device?.deviceType.id)) {
     return (
@@ -242,6 +243,10 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
 
       {station !== null && (
         <StreamScienceSection streamId={streamId} station={station} device={device} />
+      )}
+
+      {station !== null && (
+        <RecordingSection stream={stream} station={station} onChanged={meta.reload} />
       )}
 
       <div className="space-y-2 text-secondary">

@@ -6,7 +6,8 @@
 > - **§6 storage layout.**
 >   - **Cloud Storage** is unavailable on the Firebase free plan (Blaze required since
 >     2026-02-03). The signal and complete-raw blobs therefore stay in the agent's local store.
->     Cloud upload of the full raw stream becomes an optional, admin-gated feature (ADR-006).
+>     Cloud upload of the full raw stream becomes an optional feature that whoever records chooses, within
+>     their space (ADR-006; never gated by an admin, maintainer 2026-12-22).
 >   - **Firestore** for metadata and summaries is kept, as part of the RTDB + Firestore split in
 >     ADR-005. The detailed model is an M1 spec. The first-attempt implementation stored
 >     summaries in RTDB instead.

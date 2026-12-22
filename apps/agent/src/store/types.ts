@@ -23,6 +23,9 @@ export interface RawLineRow {
   flags: number;
 }
 
+/** A raw line with its local id (arrival order). */
+export type StoredRawLine = RawLineRow & { id: number };
+
 export type OutboxKind = "session-start" | "minute" | "hour" | "session-counters" | "session-end";
 export const OUTBOX_KINDS: readonly OutboxKind[] = [
   "session-start",
@@ -135,6 +138,8 @@ export interface LocalStore {
   rawLineCount(): number;
   /** Raw lines with `fromTs <= hostTs < toTs`, oldest first (tests, export). */
   rawLinesBetween(fromTs: number, toTs: number, limit?: number): RawLineRow[];
+  /** Lines of any session with `id > afterId` and `hostTs >= sinceTs`, in arrival order. */
+  rawLinesAfter(afterId: number, sinceTs: number, limit: number): StoredRawLine[];
 
   upsertSession(session: SessionRow): void;
   getSession(id: string): SessionRow | null;

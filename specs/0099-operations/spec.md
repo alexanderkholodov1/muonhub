@@ -142,7 +142,8 @@ Part 2 below.
   enforcing Realtime Database or Firestore would block every agent (before enforcement, B-M4-03
   agents need a debug or custom provider).
 - **FR13 — Feature flags (D13).** The flags and their defaults are one list
-  (`packages/shared/src/v2/flags.ts`: `rawCloudUpload`, `bringYourOwnDatabase`, both off). The data
+  (`packages/shared/src/v2/flags.ts`: `proofsOfConcept`, off; the first two flags were removed
+  by spec 0108). The data
   layer reads them from Remote Config (fetched at most once an hour); only the strings `true` and
   `false` count; if Remote Config cannot be read, the defaults (or the last values read) apply and
   the status says so. The admin area shows each flag, the status and a link to Remote Config;

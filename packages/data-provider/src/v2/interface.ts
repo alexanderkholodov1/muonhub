@@ -23,6 +23,7 @@ import type { OperationsApi } from "./operations.js";
 import type { FlagsApi } from "./flags.js";
 import type { NotificationsApi } from "./notifications.js";
 import type { OwnershipApi } from "./ownership.js";
+import type { StorageApi } from "./storage.js";
 
 export type Unsubscribe = () => void;
 
@@ -378,6 +379,7 @@ export interface DataProviderV2
     IdentityApi,
     StationsApi,
     OwnershipApi,
+    StorageApi,
     DevicesApi,
     StreamsApi,
     MinutesApi,

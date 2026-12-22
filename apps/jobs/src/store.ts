@@ -24,6 +24,11 @@ export interface JobsStore {
   addUsageReading(reading: v2.UsageReading): Promise<void>;
   /** Stations deleted at or before `cutoff` (spec 0106 FR6). */
   deletedStations(cutoff: number): Promise<{ id: string; name: string; deletedAt: number }[]>;
+  /** Pieces of complete recordings in the trash since `cutoff` or before (spec 0108 FR9). */
+  trashedPieces(cutoff: number): Promise<{ path: string; bytes: number }[]>;
+  purgePiece(path: string): Promise<void>;
+  /** Recounts the space of every station and person from the pieces; returns what it corrected. */
+  recountStorage(apply: boolean): Promise<string[]>;
   /** Removes a deleted station with everything recorded under it; false if it is not due. */
   purgeStation(stationId: string, cutoff: number): Promise<boolean>;
 }
@@ -131,6 +136,77 @@ export function adminStore(app: App): JobsStore {
         name: String(d.get("name")),
         deletedAt: Number(d.get("deletedAt")),
       }));
+    },
+    async trashedPieces(cutoff) {
+      const snap = await fs.collectionGroup("raw").where("trashedAt", "<=", cutoff).get();
+      return snap.docs.map((d) => ({ path: d.ref.path, bytes: Number(d.get("bytes")) }));
+    },
+    async purgePiece(path) {
+      await fs.recursiveDelete(fs.doc(path));
+    },
+    async recountStorage(apply) {
+      // Metadata only: the contents live in their own documents (spec 0108).
+      const [pieces, streams, stations, uses, stored] = await Promise.all([
+        fs.collectionGroup("raw").select("bytes", "trashedAt", "streamId").get(),
+        fs.collection("streams").select("stationId").get(),
+        fs.collection("stations").select("ownerUid", "deletedAt").get(),
+        fs.collection("storageUse").get(),
+        fs.collection("stationStorage").get(),
+      ]);
+      const stationOf = new Map(streams.docs.map((d) => [d.id, String(d.get("stationId"))]));
+      const payerOf = new Map(
+        stations.docs.map((d) => [
+          d.id,
+          d.get("deletedAt") === undefined ? String(d.get("ownerUid")) : v2.CUSTODY_UID,
+        ]),
+      );
+      const perStation = new Map<string, { bytes: number; trashBytes: number }>();
+      let total = 0;
+      for (const p of pieces.docs) {
+        const sid = stationOf.get(String(p.get("streamId"))) ?? "";
+        const s = perStation.get(sid) ?? { bytes: 0, trashBytes: 0 };
+        const bytes = Number(p.get("bytes"));
+        if (p.get("trashedAt") === undefined) s.bytes += bytes;
+        else s.trashBytes += bytes;
+        total += bytes;
+        perStation.set(sid, s);
+      }
+      const perPerson = new Map<string, number>();
+      const wrong: string[] = [];
+      const updatedAt = Date.now();
+      for (const d of stored.docs) {
+        const s = perStation.get(d.id) ?? { bytes: 0, trashBytes: 0 };
+        const payer = payerOf.get(d.id);
+        if (payer === undefined) {
+          wrong.push(`station ${d.id}: gone`);
+          if (apply) await d.ref.delete();
+          continue;
+        }
+        perPerson.set(payer, (perPerson.get(payer) ?? 0) + s.bytes);
+        if (
+          d.get("bytes") === s.bytes &&
+          d.get("trashBytes") === s.trashBytes &&
+          d.get("payer") === payer
+        )
+          continue;
+        wrong.push(`station ${d.id}: ${String(d.get("bytes"))} -> ${String(s.bytes)} bytes`);
+        if (apply) await d.ref.update({ ...s, payer, updatedAt });
+      }
+      for (const uid of new Set([...perPerson.keys(), ...uses.docs.map((d) => d.id)])) {
+        const before: unknown = uses.docs.find((d) => d.id === uid)?.get("bytes") ?? 0;
+        const bytes = perPerson.get(uid) ?? 0;
+        if (before === bytes) continue;
+        wrong.push(`person ${uid}: ${String(before)} -> ${String(bytes)} bytes`);
+        if (apply)
+          await fs.doc(`storageUse/${uid}`).set({ uid, bytes, updatedAt }, { merge: true });
+      }
+      const all = fs.doc("storageTotals/all");
+      const before: unknown = (await all.get()).get("bytes") ?? 0;
+      if (before !== total) {
+        wrong.push(`total: ${String(before)} -> ${String(total)} bytes`);
+        if (apply) await all.set({ bytes: total, updatedAt }, { merge: true });
+      }
+      return wrong;
     },
     async purgeStation(stationId, cutoff) {
       const station = fs.doc(`stations/${stationId}`);

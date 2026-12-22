@@ -108,7 +108,7 @@ export async function runUsage(
   return reading;
 }
 
-/** Removes the stations whose restore window ended (spec 0106 FR6). */
+/** Removes the stations whose restore window ended, and the recordings in the trash (specs 0106, 0108). */
 export async function runPurge(store: JobsStore, o: RunOptions): Promise<number> {
   const cutoff = o.now - v2.RESTORE_WINDOW_MS;
   const due = await store.deletedStations(cutoff);
@@ -122,5 +122,14 @@ export async function runPurge(store: JobsStore, o: RunOptions): Promise<number>
     }
   }
   o.log(`${String(due.length)} station(s) past the restore window; ${String(purged)} removed`);
+  const trash = await store.trashedPieces(cutoff);
+  if (o.apply) for (const p of trash) await store.purgePiece(p.path);
+  const mb = trash.reduce((sum, p) => sum + p.bytes, 0) / 1e6;
+  o.log(
+    `${String(trash.length)} piece(s) of recordings past the restore window (${mb.toFixed(1)} MB)${o.apply ? " removed" : ""}`,
+  );
+  // After removing: the counters are recounted from what is really stored (spec 0108 FR9).
+  for (const line of await store.recountStorage(o.apply))
+    o.log(`${o.apply ? "corrected" : "counter off"} ${line}`);
   return purged;
 }

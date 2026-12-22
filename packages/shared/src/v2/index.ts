@@ -19,4 +19,5 @@ export * from "./sampled.js";
 export * from "./device-types/seismometer.js";
 export * from "./operations.js";
 export * from "./flags.js";
+export * from "./storage.js";
 export * from "./notifications.js";

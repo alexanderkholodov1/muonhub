@@ -5,6 +5,7 @@
  */
 import {
   collection,
+  deleteDoc,
   doc,
   limit as fsLimit,
   orderBy,
@@ -23,7 +24,7 @@ import {
 import { deleteUser, type Auth } from "firebase/auth";
 import { ref as rtRef, set as rtSet, type Database } from "firebase/database";
 import { v2 } from "@muonhub/shared";
-import { DataProviderError } from "./errors.js";
+import { DataProviderError, mapError } from "./errors.js";
 import { randomId } from "./public-station.js";
 import { parseEntries, type ListResult, type Page } from "./quarantine.js";
 import type { StationsApi } from "./interface.js";
@@ -301,6 +302,7 @@ export function memoryOperations(h: MemoryOperationsHelpers): OperationsApi {
             const user = h.getDocOrNull(`users/${uid}`, v2.UserSchema);
             if (user !== null) h.deleteDoc(`usernames/${user.username}`);
             h.deleteDoc(`publicProfiles/${uid}`);
+            h.deleteDoc(`storageUse/${uid}`);
             h.deleteDoc(`users/${uid}`);
           },
           async removeSignIn() {
@@ -468,6 +470,11 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
               }
               batch.delete(doc(fs, "publicProfiles", uid));
               batch.delete(doc(fs, "users", uid));
+              // The space counter goes too, unless a station still charged to it could not be
+              // settled; the purge job corrects that one (spec 0108 FR9).
+              await deleteDoc(doc(fs, "storageUse", uid)).catch((error: unknown) => {
+                if (mapError(error).code !== "permission-denied") throw error;
+              });
               await batch.commit();
             }),
           removeSignIn: () => guard(() => deleteUser(current)),

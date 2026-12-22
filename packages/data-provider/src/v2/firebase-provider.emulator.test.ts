@@ -528,6 +528,51 @@ describeEmu("data layer v2 against the emulators", () => {
     expect((await viewer.provider.publishPublicProfile()).displayName).toBe("Dr. Viewer");
   });
 
+  it("stores, converts and restores a complete recording, and its space follows the station", async () => {
+    const data = new Uint8Array([1, 2, 3, 4, 5]);
+    const at = Date.now();
+    const upload = {
+      data,
+      piece: {
+        schemaVersion: 2 as const,
+        id: `${String(at - 60_000)}-sess1`,
+        streamId,
+        sessionId: "sess1",
+        fromTs: at - 60_000,
+        toTs: at - 1000,
+        lines: 3,
+        minutes: 0,
+        bytes: data.length,
+        sha256: "b".repeat(64),
+        createdAt: at,
+      },
+    };
+    await owner.provider.setRecordingMode(streamId, "complete");
+    expect((await owner.provider.getStream(streamId))?.recording).toBe("complete");
+    expect(await owner.provider.putRawPiece(upload)).toBe("stored");
+    expect(await owner.provider.putRawPiece(upload)).toBe("duplicate");
+    expect([...(await owner.provider.getRawPieceData(streamId, upload.piece.id))]).toEqual([
+      ...data,
+    ]);
+    expect(await owner.provider.getStorageOverview()).toMatchObject({
+      bytes: 5,
+      limitBytes: v2.PERSON_SPACE_BYTES,
+      stations: [{ stationId: station.id, bytes: 5, trashBytes: 0 }],
+    });
+    await owner.provider.trashRawPiece(streamId, upload.piece.id);
+    expect(await owner.provider.getStorageOverview()).toMatchObject({
+      bytes: 0,
+      stations: [{ trashBytes: 5 }],
+    });
+    expect(await owner.provider.restoreRawPiece(streamId, upload.piece.id)).toBe("restored");
+    expect((await owner.provider.listRawPieces(streamId)).items).toEqual([upload.piece]);
+    await expect(stranger.provider.putRawPiece(upload)).rejects.toMatchObject({
+      code: "permission-denied",
+    });
+    await owner.provider.setRecordingMode(streamId, "simplified");
+    expect((await owner.provider.getStream(streamId))?.recording).toBeUndefined();
+  });
+
   it("offers, withdraws, declines and accepts a station; the former owner loses access", async () => {
     await owner.provider.offerOwnership(station.id, stranger.uid);
     await owner.provider.removeOwnershipOffer(station.id);
@@ -543,6 +588,8 @@ describeEmu("data layer v2 against the emulators", () => {
     expect((await stranger.provider.getTransfer(now?.transferId ?? ""))?.from).toBe(owner.uid);
     const devices = (await stranger.provider.listDevices(station.id)).items;
     expect(devices.every((d) => d.ownerUid === stranger.uid)).toBe(true);
+    expect((await stranger.provider.getStorageOverview()).bytes).toBe(5);
+    expect((await owner.provider.getStorageOverview()).bytes).toBe(0);
     await expect(
       owner.provider.updateStation(station.id, { name: "Hijack" }),
     ).rejects.toMatchObject({ code: "permission-denied" });
@@ -554,11 +601,13 @@ describeEmu("data layer v2 against the emulators", () => {
   it("deletes a station and restores it, private", async () => {
     await stranger.provider.deleteStation(station.id);
     expect((await stranger.provider.listMyStations()).items).toEqual([]);
+    expect((await stranger.provider.getStorageOverview()).bytes).toBe(0);
     expect((await stranger.provider.listDeletedStations()).items).toHaveLength(1);
     await stranger.provider.restoreStation(station.id);
     const back = await stranger.provider.getStation(station.id);
     expect(back?.deletedAt).toBeUndefined();
     expect(back?.visibility).toBe("private");
+    expect((await stranger.provider.getStorageOverview()).bytes).toBe(5);
   });
 });
 

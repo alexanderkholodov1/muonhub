@@ -133,4 +133,41 @@ describeEmu("purge job against the emulators (spec 0106 CA5)", () => {
     for (const kept of [recent, alive])
       expect(await present(kept)).toEqual([true, true, true, true, true]);
   });
+
+  it("removes old trash and recounts the space from what is stored (spec 0108 FR9)", async () => {
+    const fs = getFirestore(app!);
+    const now = Date.now();
+    const [station, stream, uid] = [dp.newStationId(), dp.newStationId(), `u${String(now)}`];
+    await fs.doc(`stations/${station}`).set({ name: "S", ownerUid: uid });
+    await fs.doc(`streams/${stream}`).set({ stationId: station });
+    const piece = async (id: string, trashedAt?: number) => {
+      const ref = fs.doc(`streams/${stream}/raw/${id}`);
+      await ref.set({
+        streamId: stream,
+        bytes: 100,
+        ...(trashedAt === undefined ? {} : { trashedAt }),
+      });
+      await ref
+        .collection("contents")
+        .doc("v1")
+        .set({ data: Buffer.from("x") });
+      return ref;
+    };
+    const live = await piece("live");
+    const recent = await piece("recent", now - 86_400_000);
+    const old = await piece("old", now - 31 * 86_400_000);
+    await fs
+      .doc(`stationStorage/${station}`)
+      .set({ payer: "someoneElse", bytes: 7, trashBytes: 200 });
+    await runPurge(adminStore(app!), { now, log: () => undefined, apply: true });
+    expect((await old.get()).exists).toBe(false);
+    expect((await old.collection("contents").get()).size).toBe(0);
+    expect((await live.get()).exists && (await recent.get()).exists).toBe(true);
+    expect((await fs.doc(`stationStorage/${station}`).get()).data()).toMatchObject({
+      payer: uid,
+      bytes: 100,
+      trashBytes: 100,
+    });
+    expect((await fs.doc(`storageUse/${uid}`).get()).get("bytes")).toBe(100);
+  });
 });

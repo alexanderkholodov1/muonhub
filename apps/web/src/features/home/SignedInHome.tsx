@@ -10,6 +10,7 @@ import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource, type Resource } from "@/lib/data/useResource";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { VerificationBanner } from "@/features/auth/VerificationBanner";
+import { SpaceNotice } from "@/features/recordings/Space";
 import { OwnershipNotice } from "@/features/stations/OwnershipNotice";
 import { DeletedStations } from "@/features/stations/OwnershipSections";
 import { t, type MessageKey } from "@/i18n/t";
@@ -160,6 +161,7 @@ export function SignedInHome(): ReactNode {
       </Link>
       <VerificationBanner />
       <OwnershipNotice onAccepted={owned.reload} />
+      <SpaceNotice />
       <div className="grid gap-8 md:grid-cols-2">
         <StationList
           titleKey="nav.myStations"

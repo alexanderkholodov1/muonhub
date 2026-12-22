@@ -14,6 +14,7 @@ import {
   type NewOutboxItem,
   type OutboxCounts,
   type OutboxItem,
+  type RawLineRow,
   type OutboxKind,
   type SessionRow,
 } from "./types.js";
@@ -181,6 +182,19 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 const str = (v: SqlValue | undefined): string => String(v ?? "");
 const num = (v: SqlValue | undefined): number => Number(v ?? 0);
 
+function toRawLine(r: Row): RawLineRow {
+  return {
+    deviceId: str(r["device_id"]),
+    sessionId: r["session_id"] === null ? null : str(r["session_id"]),
+    hostTs: num(r["host_ts"]),
+    monotonicNs: str(r["mono_ns"]),
+    text: str(r["text"]),
+    byteLength: num(r["byte_length"]),
+    ...(r["raw_bytes"] instanceof Uint8Array ? { rawBytes: r["raw_bytes"] } : {}),
+    flags: num(r["flags"]),
+  };
+}
+
 function toOutboxItem(r: Row): OutboxItem {
   return {
     id: num(r["id"]),
@@ -274,17 +288,16 @@ export function createSqliteStore(driver: SqlDriver, now: () => number = Date.no
           toTs,
           limit,
         ])
-        .map((r) => ({
-          deviceId: str(r["device_id"]),
-          sessionId: r["session_id"] === null ? null : str(r["session_id"]),
-          hostTs: num(r["host_ts"]),
-          monotonicNs: str(r["mono_ns"]),
-          text: str(r["text"]),
-          byteLength: num(r["byte_length"]),
-          ...(r["raw_bytes"] instanceof Uint8Array ? { rawBytes: r["raw_bytes"] } : {}),
-          flags: num(r["flags"]),
-        }));
+        .map(toRawLine);
     },
+    rawLinesAfter: (afterId, sinceTs, limit) =>
+      driver
+        .all(
+          `SELECT * FROM raw_lines
+           WHERE id > ? AND host_ts >= ? AND session_id IS NOT NULL ORDER BY id LIMIT ?`,
+          [afterId, sinceTs, limit],
+        )
+        .map((r) => ({ ...toRawLine(r), id: num(r["id"]) })),
 
     upsertSession(s) {
       const { id, streamId, startedAt, endedAt, endReason, lastRawTs, ...body } = s;

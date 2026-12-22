@@ -25,6 +25,7 @@ import { v2 } from "@muonhub/shared";
 import { DataProviderError, mapError } from "./errors.js";
 import type { StationsApi } from "./interface.js";
 import { isPublic, newTransferId } from "./public-station.js";
+import type { StorageApi } from "./storage.js";
 import type { ListResult } from "./quarantine.js";
 
 /** How long a deleted station can be restored before the purge job may remove it (FR5, FR6). */
@@ -65,6 +66,7 @@ const filtered = <T>(r: ListResult<T>, keep: (item: T) => boolean): ListResult<T
 // ── Memory ───────────────────────────────────────────────────────────────────────────────────
 
 export interface MemoryOwnershipHelpers {
+  stations(): Pick<StorageApi, "settleStationStorage">;
   requireUid(): string;
   now(): number;
   getDocOrNull<T>(path: string, schema: { parse(v: unknown): T }): T | null;
@@ -148,11 +150,13 @@ export function memoryOwnership(h: MemoryOwnershipHelpers): OwnershipApi {
       h.deleteDoc(`stations/${stationId}/members/${uid}`);
       for (const d of h.listDocs("devices", v2.DeviceSchema).items)
         if (d.stationId === stationId) h.updateDocFields(`devices/${d.id}`, { ownerUid: uid });
+      await h.stations().settleStationStorage(stationId);
     },
     async leaveToCustody(stationId) {
       const s = station(stationId);
       if (s.ownerUid !== h.requireUid()) throw new DataProviderError("permission-denied");
       move(s, v2.CUSTODY_UID);
+      await h.stations().settleStationStorage(stationId);
     },
     async listCustodyStations() {
       if (!isAdmin()) throw new DataProviderError("permission-denied");
@@ -172,12 +176,14 @@ export function memoryOwnership(h: MemoryOwnershipHelpers): OwnershipApi {
         visibility: "private",
         updatedAt: at,
       });
+      await h.stations().settleStationStorage(stationId);
     },
     async restoreStation(stationId) {
       const s = mine(stationId);
       const back: v2.Station = { ...s, updatedAt: h.now() };
       delete back.deletedAt;
       h.putDoc(`stations/${stationId}`, back);
+      await h.stations().settleStationStorage(stationId);
     },
     async listDeletedStations() {
       const uid = h.requireUid();
@@ -200,7 +206,7 @@ export interface FirebaseOwnershipHelpers {
   getParsed<T>(ref: DocumentReference, schema: { parse(value: unknown): T }): Promise<T | null>;
   listParsed<T>(q: Query, schema: { parse(value: unknown): T }): Promise<ListResult<T>>;
   createStrict(writes: readonly [ref: DocumentReference, data: object][]): Promise<void>;
-  stations(): Pick<StationsApi, "claimStationMirror">;
+  stations(): Pick<StationsApi & StorageApi, "claimStationMirror" | "settleStationStorage">;
 }
 
 /** A denied read of a document that may simply not exist (the rules read `resource.data`). */
@@ -350,6 +356,7 @@ export function firebaseOwnership(h: FirebaseOwnershipHelpers): OwnershipApi {
         );
         for (const d of devices.items)
           if (d.ownerUid !== uid) await updateDoc(doc(fs, "devices", d.id), { ownerUid: uid });
+        await h.stations().settleStationStorage(stationId);
       }),
     leaveToCustody: (stationId) =>
       guard(async () => {
@@ -364,6 +371,7 @@ export function firebaseOwnership(h: FirebaseOwnershipHelpers): OwnershipApi {
           await yieldMirror(stationId, { pendingOwner: null });
         }
         await move(stationId, v2.CUSTODY_UID);
+        await h.stations().settleStationStorage(stationId, v2.CUSTODY_UID);
       }),
     listCustodyStations: () => guard(() => byOwner(v2.CUSTODY_UID)),
     deleteStation: (stationId) =>
@@ -391,6 +399,7 @@ export function firebaseOwnership(h: FirebaseOwnershipHelpers): OwnershipApi {
         );
         if (offer !== null) batch.delete(offerRef(stationId));
         await batch.commit();
+        await h.stations().settleStationStorage(stationId);
       }),
     restoreStation: (stationId) =>
       guard(async () => {
@@ -398,6 +407,7 @@ export function firebaseOwnership(h: FirebaseOwnershipHelpers): OwnershipApi {
         await h.stations().claimStationMirror(stationId);
         if (s.deletedAt === undefined) return;
         await updateDoc(stationRef(stationId), { deletedAt: deleteField(), updatedAt: h.now() });
+        await h.stations().settleStationStorage(stationId);
       }),
     listDeletedStations: () =>
       guard(async () => filtered(await byOwner(h.requireUid()), (s) => s.deletedAt !== undefined)),

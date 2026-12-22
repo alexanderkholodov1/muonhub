@@ -44,6 +44,7 @@ import { memoryScience } from "./memory-science.js";
 import { memoryCatalogue } from "./catalogue.js";
 import { memoryOperations } from "./operations.js";
 import { memoryOwnership } from "./ownership.js";
+import { memoryStorage } from "./storage.js";
 import { defaultFlags } from "./flags.js";
 import { memoryNotifications } from "./notifications.js";
 
@@ -1009,6 +1010,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       deleteDoc: (path) => void store.docs.delete(path),
     }),
     ...memoryOwnership({
+      stations: () => provider,
       requireUid,
       now,
       getDocOrNull,
@@ -1018,6 +1020,16 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       deleteDoc: (path) => void store.docs.delete(path),
       hasDoc: (path) => store.docs.has(path),
       listDocs,
+    }),
+
+    ...memoryStorage({
+      requireUid,
+      now,
+      getDocOrNull,
+      putDoc: (path, value) => void store.docs.set(path, clone(value)),
+      hasDoc: (path) => store.docs.has(path),
+      listDocs,
+      stations: () => provider,
     }),
 
     ...memoryOperations({

@@ -98,7 +98,7 @@ streams, not under stations or profiles.
   values[] } for sampled devices (seismometer). M1 defines and tests the types; no cloud storage for
   them in M1.
 - **FR14 — Raw line (agent-local contract):** { deviceId, hostTs (wall ms), monotonicNs, text, bytes
-  length } — the layer-0 record stored only in the agent's SQLite (cloud raw upload is admin-gated,
+  length } — the layer-0 record stored only in the agent's SQLite (cloud raw upload is spec 0108,
   M4).
 
 ### Storage layout (implemented in step 6; rules in spec 0084)

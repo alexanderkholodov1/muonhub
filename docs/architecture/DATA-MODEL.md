@@ -6,8 +6,10 @@
 
 ## 1. Principles
 
-- **Layer 0 — raw lines** stay in the agent's local SQLite (`RawLine`), never modified; cloud raw
-  upload is an admin-gated option (M4).
+- **Layer 0 — raw lines** stay in the agent's local SQLite (`RawLine`), never modified.
+  Whoever records may also copy them to the cloud as compressed pieces, `streams/{id}/raw/{piece}`
+  (`RawPieceSchema`, spec 0108), within the space of the station's owner (`stationStorage`,
+  `storageUse`, `storageTotals`).
 - **Layer 1 — canonical records** (minute records, day summaries, sessions) are deterministic from
   layer 0 and versioned (agent version, device-type version). Minute records are written once per
   (stream, minute); a recomputation is written under a new session/version, never over the old one.

@@ -160,7 +160,7 @@ network cuts, plus the virtual detector.
 | B-M4-07 | **External data:** an `ExternalDataSource` interface; NMDB, NOAA SWPC, NASA DONKI (and Dst/Kp) adapters; untrusted input validated and never coerced; correlation physics (resampling, Pearson/Spearman, lagged cross-correlation, deterministic Forbush-decrease detector) with numeric tests; overlays on charts. | `archive/spec-0081`; archived 0027–0030 |
 | B-M4-08 | **Open data references:** HiSPARC, NMDB (Mexico City as the closest analogue), GMDN, Pierre Auger scalers; licences and citations honoured. | Session record A.7.5 |
 | B-M4-09 | **Offline collection** (e.g. Raspberry Pi): RTC as a minimum, GPS PPS recommended; sealed session bundles (data, manifest, checksums, clock log) uploaded later without duplicates and with their true timestamps. | Session record §3.10, A.7.6 |
-| B-M4-10 | **Raw cloud upload, admin-authorized** (it consumes a lot of space). Placement in M4 is **Proposed**. | Session record §2 |
+| B-M4-10 | **Complete recordings in the cloud**, chosen by whoever records, within a space per person (spec 0108). | Session record §2 |
 | B-M4-11 | **Bring Your Own DataBase — PoC (Proposed):** users connect their own storage for raw data. | Session record §2 |
 | B-M4-12 | **Admin area (Proposed scope):** device-type approvals, user roles, station/device reassignment, destructive confirmations with soft delete, append-only audit log, announcements, feature flags (Remote Config). "View as user" deferred pending a security design. | Archived 0031, 0035, 0059–0063 |
 | B-M4-13 | **Historical data import (Proposed placement):** CSV/ZIP files into a stream, deduplicated by key, invalid rows quarantined. | Archived 0034, 0070 |
@@ -269,7 +269,8 @@ So that neither instrument forces a rewrite later:
    `/about` (spec 0093).
 2. **Bring Your Own DataBase:** scope of the PoC, and whether it could ever become paid (decision D26
    says no billing in v6).
-3. **Raw cloud upload (admin-gated):** milestone placement and the quota it may use.
+3. ~~**Raw cloud upload:** placement and quota.~~ Answered 2026-12-22: never gated by an admin; a space
+   per person (spec 0108).
 4. **Staging environment:** a second Hosting site inside `muonhub` would share the production
    databases (inference), so a real staging environment needs a separate project or the emulator;
    decide in the M1 plan.

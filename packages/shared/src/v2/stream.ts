@@ -30,6 +30,10 @@ export const StreamSchema = z.strictObject({
    * predate its creation. Absent for live streams. Immutable.
    */
   origin: z.literal("import").optional(),
+  /** `complete`: every raw line is uploaded too (spec 0108). Absent: one row per minute. */
+  recording: z.literal("complete").optional(),
+  /** When `recording` was turned on; earlier lines stay on the recording computer. */
+  recordingSince: EpochMsSchema.optional(),
 });
 
 export const EndReasonSchema = z.enum([

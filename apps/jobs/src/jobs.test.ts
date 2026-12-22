@@ -47,6 +47,9 @@ function fakeStore(init: {
     addUsageReading: async (r) => void readings.push(r),
     deletedStations: async () => [],
     purgeStation: async () => false,
+    trashedPieces: async () => [],
+    purgePiece: async () => undefined,
+    recountStorage: async () => [],
   };
 }
 const quiet = { now: NOW, log: () => undefined };

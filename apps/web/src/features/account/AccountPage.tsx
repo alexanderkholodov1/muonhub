@@ -15,6 +15,7 @@ import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { DeleteAccount } from "./DeleteAccount";
+import { SpaceSection } from "@/features/recordings/Space";
 
 export function AccountPage(): ReactNode {
   const provider = useDataProvider();
@@ -82,6 +83,7 @@ export function AccountPage(): ReactNode {
           {message !== null && <p role={message.ok ? "status" : "alert"}>{message.text}</p>}
         </form>
       )}
+      {profile.status === "ready" && profile.data !== null && <SpaceSection />}
       {profile.status === "ready" && profile.data !== null && (
         <DeleteAccount username={profile.data.username} email={user?.email ?? null} />
       )}

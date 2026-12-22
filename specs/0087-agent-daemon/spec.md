@@ -30,7 +30,7 @@ decrease ends the session (reset) instead of being averaged through; the raw str
 forever instead of being discarded after parsing.
 
 It is **not**: a web dashboard (M2), the Bring Your Own Detector editor (M4), a Raspberry Pi/offline
-bundle packager (M4), or a cloud raw uploader (admin-gated, M4).
+bundle packager (M4), or a cloud raw uploader (spec 0108).
 
 ## Functional requirements
 
@@ -355,7 +355,7 @@ parallel, 72 h of the virtual detector on `muonhub-dev` with ground truth compar
 
 Web dashboards and the public live page (M2); public showcase writes until ADR-005 §6 is decided
 (step 10); Raspberry Pi/arm64 packaging, GPS/RTC timing, sealed offline bundles (M4); cloud raw
-upload (admin-gated, M4); Windows/macOS services (M4); multichannel and sampled devices beyond
+upload (spec 0108); Windows/macOS services (M4); multichannel and sampled devices beyond
 contracts (M5–M6); auto-update (Proposed for M4).
 
 ## Tasks

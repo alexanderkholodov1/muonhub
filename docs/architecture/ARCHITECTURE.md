@@ -50,7 +50,8 @@ cosmic-ray datasets.
    canonical (reproducible from raw, versioned parser) → layer 2 derived (recipe-versioned views,
    computed on read or materialised only on explicit request, always labelled).
 2. **The agent is the source of truth for raw data.** The cloud holds canonical per-minute records,
-   summaries, live windows, and metadata. Full raw upload to the cloud is an admin-gated option.
+   summaries, live windows, and metadata. Whoever records may also choose complete
+   recordings: every raw line, within each person's space (spec 0108).
 3. **Free-tier budget is a design input** (ADR-005): long time ranges read rollups; bundles stay
    lean; *(proposed, ADR-005 §6)* anonymous visitors do not hold persistent database connections.
 4. **One SDK boundary.** Only `packages/data-provider` talks to Firebase.

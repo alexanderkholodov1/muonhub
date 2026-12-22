@@ -4,10 +4,8 @@
  * admin published.
  */
 export const FEATURE_FLAG_DEFAULTS = {
-  /** B-M4-10 proof of concept: raw cloud upload, admin-authorized (D11). */
-  rawCloudUpload: false,
-  /** B-M4-11 proof of concept: Bring Your Own DataBase (D11). */
-  bringYourOwnDatabase: false,
+  /** Shows the pages that are proofs of concept (ledger group G). */
+  proofsOfConcept: false,
 } as const satisfies Record<string, boolean>;
 
 export type FeatureFlag = keyof typeof FEATURE_FLAG_DEFAULTS;

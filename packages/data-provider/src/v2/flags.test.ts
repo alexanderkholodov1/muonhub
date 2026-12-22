@@ -8,13 +8,13 @@ describe("feature flags", () => {
     const store = new MemoryStore();
     const provider = createMemoryProviderV2({ store });
     expect(await provider.getFeatureFlags()).toEqual({
-      flags: { rawCloudUpload: false, bringYourOwnDatabase: false },
+      flags: { proofsOfConcept: false },
       status: "defaults",
     });
-    store.flags = { rawCloudUpload: true };
+    store.flags = { proofsOfConcept: true };
     const published = await provider.getFeatureFlags();
     expect(published.status).toBe("remote");
-    expect(published.flags).toEqual({ rawCloudUpload: true, bringYourOwnDatabase: false });
+    expect(published.flags).toEqual({ proofsOfConcept: true });
   });
   it("reads only the exact strings true and false from Remote Config", () => {
     expect(v2.flagValue("true", false)).toBe(true);

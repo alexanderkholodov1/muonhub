@@ -136,6 +136,7 @@ import { firebaseCatalogue } from "./catalogue.js";
 import { firebaseOperations } from "./operations.js";
 import { restRange, rtdbBase } from "./rtdb-rest.js";
 import { firebaseOwnership } from "./ownership.js";
+import { firebaseStorage } from "./storage.js";
 import { firebaseFlags } from "./flags.js";
 import { firebaseNotifications } from "./notifications.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
@@ -1483,6 +1484,17 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       getParsed,
       listParsed,
       createStrict,
+      stations: () => provider,
+    }),
+
+    ...firebaseStorage({
+      fs,
+      guard,
+      requireUid,
+      now,
+      serverDoc,
+      getParsed,
+      listParsed,
       stations: () => provider,
     }),
 

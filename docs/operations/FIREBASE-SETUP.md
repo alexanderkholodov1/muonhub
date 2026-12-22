@@ -164,7 +164,7 @@ every existing notification subscription.
 **What it is:** settings that can change the website's behaviour without a redeploy (feature flags,
 an emergency switch for the public live page).
 **The flags MuonHub reads** (`packages/shared/src/v2/flags.ts`), all **off** unless published:
-`rawCloudUpload` (B-M4-10 proof of concept) and `bringYourOwnDatabase` (B-M4-11). To turn one on:
+`proofsOfConcept` (shows the pages that are proofs of concept). To turn it on:
 **Remote Config → Add parameter**, the flag's exact name, type **Boolean**, value `true`,
 **Publish changes**. The site fetches at most once an hour; the admin area (`/app/admin`, Feature
 flags) shows what it reads. **Do not publish** a flag before its proof of concept is built and he

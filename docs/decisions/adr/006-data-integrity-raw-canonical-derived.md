@@ -42,7 +42,7 @@ On cloud storage of raw data, he decided:
 
 | Layer | Content | Mutability |
 |---|---|---|
-| **0 — Raw** | Exactly what the device emitted: the line or bytes, plus the host's reception time | **Never modified.** Always kept by the agent locally. Cloud upload of the full raw stream is optional and admin-gated. |
+| **0 — Raw** | Exactly what the device emitted: the line or bytes, plus the host's reception time | **Never modified.** Always kept by the agent locally. Cloud upload of the full raw stream is optional: whoever records chooses it, within their space (amended 2026-12-22, spec 0108). |
 | **1 — Canonical** | Raw data parsed into standard quantities with units. Deterministic and reproducible from layer 0, and tagged with the device type and parser version that produced it | Only regenerated from layer 0, never edited |
 | **2 — Derived** | The result of a **recipe** (calibration + filters + corrections) applied to a stream, forming a **view** (ADR-004) | Computed on read by default. **Materialised only on an explicit user request**, with provenance (source stream, recipe version, calibration version) and a visible **"derived"** label |
 
@@ -94,7 +94,7 @@ On cloud storage of raw data, he decided:
   proposed thresholds.
 - **M1 data model:** it carries provenance on views and sessions (device type version, parser
   version, calibration version, recipe version, time quality).
-- **Quota cost:** materialised views and admin-approved raw uploads count against the free-tier
+- **Quota cost:** materialised views and complete recordings count against the free-tier
   budget (ADR-005); their specs state the expected cost.
 - **The agent's local store is the master copy of raw data**, which makes local durability and
   backups (M4) critical.
@@ -108,4 +108,4 @@ On cloud storage of raw data, he decided:
 - **Always store every derived result:** rejected. It multiplies storage against a 1 GB budget,
   and on-read computation suffices for most views.
 - **Raw data always uploaded to the cloud:** rejected for the free plan's capacity. It stays an
-  admin-gated option.
+  option of whoever records (amended 2026-12-22, spec 0108).

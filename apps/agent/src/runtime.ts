@@ -19,6 +19,7 @@ import { createSerialFactory } from "./sources/serial.js";
 import { createVirtualFactory } from "./sources/virtual.js";
 import { attachMuography } from "./muography/attach.js";
 import { sqliteOutbox } from "./muography/outbox.js";
+import { attachRawUpload } from "./raw/uploader.js";
 import type { SourceFactory } from "./sources/types.js";
 import { openLocalStore } from "./store/sqlite.js";
 import type { RefreshTokenSupport } from "./sync/auth.js";
@@ -151,6 +152,10 @@ export async function buildDaemon(
       outbox: await sqliteOutbox(stateFile(config, "muography.db")),
       provider,
     });
+  }
+  // Complete recordings (spec 0108): only when whoever records chose them for this stream.
+  if (provider !== null && binding?.streamId !== undefined) {
+    attachRawUpload(agent, { streamId: binding.streamId, provider });
   }
   const setup =
     provider !== null && agent.auth !== null

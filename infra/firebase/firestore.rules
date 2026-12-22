@@ -746,7 +746,9 @@ service cloud.firestore {
 
     function validStream(d, streamId) {
       return d.keys().hasAll(['schemaVersion', 'id', 'ownerUid', 'stationId', 'deviceId', 'status', 'createdAt'])
-        && d.keys().hasOnly(['schemaVersion', 'id', 'ownerUid', 'stationId', 'deviceId', 'status', 'createdAt', 'origin'])
+        && d.keys().hasOnly(['schemaVersion', 'id', 'ownerUid', 'stationId', 'deviceId', 'status', 'createdAt', 'origin',
+          'recording', 'recordingSince'])
+        && (!('recording' in d) || (d.recording == 'complete' && pastMs(d.recordingSince)))
         && (!('origin' in d) || d.origin == 'import')
         && d.schemaVersion == 2
         && d.id == streamId && isStreamId(streamId)
@@ -869,10 +871,10 @@ service cloud.firestore {
         && validStream(request.resource.data, streamId)
         && canWriteStation(request.resource.data.stationId)
         && validStreamBinding(request.resource.data, streamId);
-      // Links (stationId, deviceId, ownerUid) are immutable; only the status changes.
+      // Links (stationId, deviceId, ownerUid) are immutable; the status and the recording mode change.
       allow update: if signedIn()
         && validStream(request.resource.data, streamId)
-        && onlyChanged(['status'])
+        && onlyChanged(['status', 'recording', 'recordingSince'])
         && canWriteStation(resource.data.stationId);
       allow delete: if false;
 
@@ -904,6 +906,184 @@ service cloud.firestore {
           && canWriteStation(streamDoc(streamId).data.stationId);
         allow delete: if false;
       }
+    }
+
+    // ── Complete recordings and the space they use (spec 0108) ───────────────────────────────
+    //
+    // A change to a piece is one batch: the piece, its station's counters, the charged person's and
+    // the total. Each rule checks that its counter moves by exactly what the next document says, so
+    // no counter can be skipped, forged, or moved on its own.
+
+    function rawPath(streamId, pieceId) {
+      return /databases/$(database)/documents/streams/$(streamId)/raw/$(pieceId);
+    }
+    function stationStoragePath(sid) {
+      return /databases/$(database)/documents/stationStorage/$(sid);
+    }
+    function usePath(uid) {
+      return /databases/$(database)/documents/storageUse/$(uid);
+    }
+    function totalPath() {
+      return /databases/$(database)/documents/storageTotals/all;
+    }
+
+    function pieceBytes(d, inTrash) {
+      return d != null && ('trashedAt' in d) == inTrash ? d.bytes : 0;
+    }
+    // How much one change to a piece adds to the space in use, or to the trash.
+    function pieceChange(path, inTrash) {
+      return pieceBytes(getAfter(path) == null ? null : getAfter(path).data, inTrash)
+        - pieceBytes(get(path) == null ? null : get(path).data, inTrash);
+    }
+    function counter(d, field) {
+      return d == null ? 0 : d.data[field];
+    }
+
+    // Who pays for a station's pieces: its owner; custody once it is deleted (spec 0106).
+    function payerOf(sid) {
+      let s = get(stationPath(sid)).data;
+      return 'deletedAt' in s ? custodian() : s.ownerUid;
+    }
+
+    function validPiece(d, streamId, pieceId) {
+      return d.keys().hasAll(['schemaVersion', 'id', 'streamId', 'sessionId', 'fromTs', 'toTs', 'lines',
+          'minutes', 'bytes', 'sha256', 'createdAt'])
+        && d.keys().hasOnly(['schemaVersion', 'id', 'streamId', 'sessionId', 'fromTs', 'toTs', 'lines',
+          'minutes', 'bytes', 'sha256', 'createdAt'])
+        && d.schemaVersion == 2
+        && d.id == pieceId && pieceId.matches('^[0-9]{13}-[A-Za-z0-9_-]{1,64}$')
+        && d.streamId == streamId
+        && str(d.sessionId, 1, 64)
+        && pastMs(d.fromTs) && pastMs(d.toTs) && d.toTs >= d.fromTs
+        && count(d.lines) && d.lines > 0 && count(d.minutes)
+        && d.bytes is int && d.bytes > 0 && d.bytes <= 900000
+        && d.sha256 is string && d.sha256.matches('^[0-9a-f]{64}$')
+        && recentMs(d.createdAt);
+    }
+
+    // The station's counters move with this piece in the same batch.
+    function pieceCounted(sid, streamId, pieceId) {
+      let path = rawPath(streamId, pieceId);
+      let after = getAfter(stationStoragePath(sid)).data;
+      let before = get(stationStoragePath(sid));
+      return after.lastStream == streamId && after.lastPiece == pieceId
+        && after.bytes - counter(before, 'bytes') == pieceChange(path, false)
+        && after.trashBytes - counter(before, 'trashBytes') == pieceChange(path, true);
+    }
+
+    match /streams/{streamId}/raw/{pieceId} {
+      allow get, list: if signedIn() && canReadStation(streamDoc(streamId).data.stationId);
+      allow create: if signedIn()
+        && validPiece(request.resource.data, streamId, pieceId)
+        && canWriteStation(streamDoc(streamId).data.stationId)
+        && getAfter(/databases/$(database)/documents/streams/$(streamId)/raw/$(pieceId)/contents/v1)
+          .data.data.size() == request.resource.data.bytes
+        && pieceCounted(streamDoc(streamId).data.stationId, streamId, pieceId);
+      // To the trash and back, by the owner; the purge job removes it after 30 days.
+      allow update: if signedIn()
+        && onlyChanged(['trashedAt'])
+        && isStationOwner(streamDoc(streamId).data.stationId)
+        && (('trashedAt' in request.resource.data && !('trashedAt' in resource.data)
+              && recentMs(request.resource.data.trashedAt))
+          || (!('trashedAt' in request.resource.data)
+              && resource.data.trashedAt > request.time.toMillis() - 30 * 86400000))
+        && pieceCounted(streamDoc(streamId).data.stationId, streamId, pieceId);
+      allow delete: if false;
+
+      match /contents/{version} {
+        allow get: if signedIn() && canReadStation(streamDoc(streamId).data.stationId);
+        allow create: if signedIn()
+          && version == 'v1'
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is bytes
+          && !exists(rawPath(streamId, pieceId)) && existsAfter(rawPath(streamId, pieceId));
+        allow list, update, delete: if false;
+      }
+    }
+
+    // What a person is charged for one station.
+    function charged(d, uid) {
+      return d != null && d.data.payer == uid ? d.data.bytes : 0;
+    }
+    function chargeChange(sid, uid) {
+      return charged(getAfter(stationStoragePath(sid)), uid) - charged(get(stationStoragePath(sid)), uid);
+    }
+    function useMoves(sid, uid) {
+      return counter(getAfter(usePath(uid)), 'bytes') - counter(get(usePath(uid)), 'bytes')
+        == chargeChange(sid, uid);
+    }
+
+    match /stationStorage/{stationId} {
+      allow get: if signedIn()
+        && (resource == null || resource.data.payer == me() || canReadStation(stationId));
+      allow list: if false;
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['schemaVersion', 'stationId', 'payer', 'bytes', 'trashBytes',
+          'lastStream', 'lastPiece', 'updatedAt'])
+        && request.resource.data.schemaVersion == 2
+        && request.resource.data.stationId == stationId
+        && recentMs(request.resource.data.updatedAt)
+        && request.resource.data.payer == payerOf(stationId)
+        && useMoves(stationId, request.resource.data.payer)
+        && ((resource != null && request.resource.data.payer != resource.data.payer
+              // The station changed hands: only who pays changes.
+              && onlyChanged(['payer', 'updatedAt'])
+              && (resource.data.payer == me() || isStationOwner(stationId) || canWriteStation(stationId))
+              && useMoves(stationId, resource.data.payer))
+          || ((resource == null || request.resource.data.payer == resource.data.payer)
+              && canWriteStation(stationId)
+              && streamDoc(request.resource.data.lastStream).data.stationId == stationId
+              && request.resource.data.bytes - (resource == null ? 0 : resource.data.bytes)
+                == pieceChange(rawPath(request.resource.data.lastStream, request.resource.data.lastPiece), false)
+              && request.resource.data.trashBytes - (resource == null ? 0 : resource.data.trashBytes)
+                == pieceChange(rawPath(request.resource.data.lastStream, request.resource.data.lastPiece), true)));
+      allow delete: if false;
+    }
+
+    match /storageUse/{uid} {
+      // A size by random account id, no personal data: a station's recorder must know its owner's room.
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'bytes', 'limitBytes', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && count(request.resource.data.bytes)
+        && recentMs(request.resource.data.updatedAt)
+        && ((isAdmin() && request.resource.data.bytes == (resource == null ? 0 : resource.data.bytes)
+              && count(request.resource.data.limitBytes))
+          || validUse(uid, request.resource.data, resource, getAfter(totalPath()).data.stationId));
+      // Goes with the account, once its stations were settled.
+      allow delete: if signedIn() && uid == me() && resource.data.bytes == 0;
+    }
+
+    function validUse(uid, d, old, sid) {
+      let change = d.bytes - (old == null ? 0 : old.data.bytes);
+      let after = getAfter(stationStoragePath(sid)).data;
+      let before = get(stationStoragePath(sid));
+      return d.get('limitBytes', null) == (old == null ? null : old.data.get('limitBytes', null))
+        && change == chargeChange(sid, uid)
+        && (change <= 0 || uid == custodian()
+          || (before != null && before.data.payer != after.payer)
+          || d.bytes <= d.get('limitBytes', 100000000))
+        && getAfter(totalPath()).data.bytes - counter(get(totalPath()), 'bytes')
+          == after.bytes + after.trashBytes - counter(before, 'bytes') - counter(before, 'trashBytes');
+    }
+
+    match /storageTotals/{id} {
+      allow get: if signedIn();
+      allow list, delete: if false;
+      allow create, update: if signedIn() && id == 'all'
+        && request.resource.data.keys().hasOnly(['bytes', 'stationId', 'updatedAt'])
+        && recentMs(request.resource.data.updatedAt)
+        && validTotal(request.resource.data, resource == null ? 0 : resource.data.bytes);
+    }
+
+    function validTotal(d, old) {
+      let after = getAfter(stationStoragePath(d.stationId)).data;
+      let before = get(stationStoragePath(d.stationId));
+      return d.bytes - old
+          == after.bytes + after.trashBytes - counter(before, 'bytes') - counter(before, 'trashBytes')
+        && (d.bytes <= old || d.bytes <= 700000000);
     }
 
     // ── Recipes, views and derived series (spec 0095 FR11–FR13) ──────────────────────────────
