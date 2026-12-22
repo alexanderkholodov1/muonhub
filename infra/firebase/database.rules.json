@@ -47,7 +47,7 @@
     "streamStation": {
       "$streamId": {
         ".read": "auth != null && (root.child('stationAccess').child(data.child('stationId').val()).child('ownerUid').val() === auth.uid || root.child('stationAccess').child(data.child('stationId').val()).child('editors').child(auth.uid).val() === true || root.child('stationAccess').child(data.child('stationId').val()).child('viewers').child(auth.uid).val() === true)",
-        ".write": "auth != null && !data.exists() && (root.child('stationAccess').child(newData.child('stationId').val()).child('ownerUid').val() === auth.uid || root.child('stationAccess').child(newData.child('stationId').val()).child('editors').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((!data.exists() && (root.child('stationAccess').child(newData.child('stationId').val()).child('ownerUid').val() === auth.uid || root.child('stationAccess').child(newData.child('stationId').val()).child('editors').child(auth.uid).val() === true)) || (data.child('history').val() === true && newData.child('history').val() === true && newData.child('since').val() === data.child('since').val() && root.child('stationAccess').child(data.child('stationId').val()).child('ownerUid').val() === auth.uid && root.child('stationAccess').child(newData.child('stationId').val()).child('ownerUid').val() === auth.uid))",
         ".validate": "newData.hasChildren(['stationId', 'since']) && $streamId.matches(/^[A-Za-z0-9]{20,64}$/)",
         "stationId": {
           ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{20,64}$/)"

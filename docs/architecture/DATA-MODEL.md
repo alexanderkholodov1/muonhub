@@ -28,7 +28,7 @@
 | User | `UserSchema` | email private (owner-readable only) |
 | Username claim | `UsernameClaimSchema` | one username per user |
 | Institution | `InstitutionSchema` | optional grouping |
-| Station | `StationSchema` | random id (20 characters from a 62-character alphabet, no uid); exact `location` private; `visibility` required, no default; `publicPrecision` |
+| Station | `StationSchema` | random id (20 characters from a 62-character alphabet, no uid); exact `location` private; `visibility` required, no default; `publicPrecision`; `experiment` when the place is an experiment (spec 0110) |
 | Station member | `StationMemberSchema` | `editor` / `viewer` |
 | Ownership transfer | `OwnershipTransferSchema` | random id, immutable |
 | Public station | `PublicStationSchema` | projection for anonymous visitors; fields follow the precision; no personal data |

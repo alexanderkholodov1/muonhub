@@ -334,5 +334,8 @@ async function upload(
   }
   store.setMeta(META.state, "done");
   print(`done: ${String(report.minutes)} minutes in history stream ${streamId}`);
+  print(
+    "it is now in the station's history; if the detector moved or something was changed on purpose, open the recording on the website and move it to an experiment",
+  );
   return 0;
 }

@@ -272,11 +272,35 @@ service cloud.firestore {
       return isRandomId(v);
     }
 
+    // Spec 0110: a place that is an experiment. Rules cannot walk a list, so the points of the route
+    // are checked by the readers (an invalid document is set aside).
+    function validExperiment(e) {
+      return e is map
+        && e.keys().hasAll(['description'])
+        && e.keys().hasOnly(['description', 'startedAt', 'endedAt', 'route'])
+        && str(e.description, 1, 4000)
+        && (!('startedAt' in e) || pastMs(e.startedAt))
+        && (!('endedAt' in e) || (e.endedAt is int && e.endedAt >= 0))
+        && (!('route' in e) || (e.route is list && e.route.size() >= 2 && e.route.size() <= 100));
+    }
+
+    // The route tells where the detector really was: public only with the exact place.
+    function experimentMatches(p, s) {
+      return ('experiment' in p) == ('experiment' in s)
+        && (!('experiment' in s)
+          || p.experiment == s.experiment
+            && (s.publicPrecision == 'exact' || !('route' in s.experiment))
+          || s.publicPrecision != 'exact' && !('route' in p.experiment)
+            && s.experiment.diff(p.experiment).affectedKeys().hasOnly(['route']));
+    }
+
     function validStation(d, sid) {
       return d.keys().hasAll(['schemaVersion', 'id', 'ownerUid', 'name', 'location', 'publicPrecision',
           'visibility', 'timezone', 'createdAt', 'updatedAt'])
         && d.keys().hasOnly(['schemaVersion', 'id', 'ownerUid', 'name', 'location', 'publicPrecision',
-          'visibility', 'institutionId', 'timezone', 'transferId', 'deletedAt', 'createdAt', 'updatedAt'])
+          'visibility', 'institutionId', 'timezone', 'experiment', 'transferId', 'deletedAt', 'createdAt',
+          'updatedAt'])
+        && (!('experiment' in d) || validExperiment(d.experiment))
         && d.schemaVersion == 2
         && d.id == sid && isStationId(sid)
         && isUid(d.ownerUid)
@@ -315,6 +339,7 @@ service cloud.firestore {
     function projectionMatches(p, s) {
       return p.name == s.name
         && p.precision == s.publicPrecision
+        && experimentMatches(p, s)
         && ((s.publicPrecision == 'exact'
               && hasPoint(p) && p.point.lat == s.location.lat && p.point.lon == s.location.lon
               && p.get('city', null) == s.location.city && p.get('countryCode', null) == s.location.countryCode)
@@ -383,6 +408,7 @@ service cloud.firestore {
       allow update: if signedIn()
         && validStation(request.resource.data, stationId)
         && unchanged(['schemaVersion', 'id', 'createdAt'])
+        && ('experiment' in request.resource.data) == ('experiment' in resource.data)
         && projectionConsistent(stationId, request.resource.data)
         && (
           // Owner: everything except ownerUid / transferId / deletion.
@@ -440,7 +466,7 @@ service cloud.firestore {
     function validPublicStation(d, sid) {
       return d.keys().hasAll(['schemaVersion', 'id', 'name', 'precision', 'deviceCount', 'active', 'updatedAt'])
         && d.keys().hasOnly(['schemaVersion', 'id', 'name', 'precision', 'point', 'city', 'countryCode',
-          'deviceCount', 'active', 'streams', 'updatedAt'])
+          'deviceCount', 'active', 'streams', 'updatedAt', 'experiment'])
         && (!('streams' in d) || (d.streams is list && d.streams.size() <= 20))
         && d.schemaVersion == 2
         && d.id == sid
@@ -871,11 +897,17 @@ service cloud.firestore {
         && validStream(request.resource.data, streamId)
         && canWriteStation(request.resource.data.stationId)
         && validStreamBinding(request.resource.data, streamId);
-      // Links (stationId, deviceId, ownerUid) are immutable; the status and the recording mode change.
+      // Links (stationId, deviceId, ownerUid) are immutable, except for an imported recording, which
+      // its owner may move between their own places (spec 0110).
       allow update: if signedIn()
         && validStream(request.resource.data, streamId)
-        && onlyChanged(['status', 'recording', 'recordingSince'])
-        && canWriteStation(resource.data.stationId);
+        && ((onlyChanged(['status', 'recording', 'recordingSince'])
+            && canWriteStation(resource.data.stationId))
+          || (resource.data.get('origin', '') == 'import'
+            && onlyChanged(['stationId', 'deviceId'])
+            && isStationOwner(resource.data.stationId)
+            && isStationOwner(request.resource.data.stationId)
+            && deviceDoc(request.resource.data.deviceId).data.stationId == request.resource.data.stationId));
       allow delete: if false;
 
       match /sessions/{sessionId} {
@@ -975,6 +1007,8 @@ service cloud.firestore {
       allow get, list: if signedIn() && canReadStation(streamDoc(streamId).data.stationId);
       allow create: if signedIn()
         && validPiece(request.resource.data, streamId, pieceId)
+        // Imported recordings hold minutes only, so moving one never moves space.
+        && !('origin' in streamDoc(streamId).data)
         && canWriteStation(streamDoc(streamId).data.stationId)
         && getAfter(/databases/$(database)/documents/streams/$(streamId)/raw/$(pieceId)/contents/v1)
           .data.data.size() == request.resource.data.bytes

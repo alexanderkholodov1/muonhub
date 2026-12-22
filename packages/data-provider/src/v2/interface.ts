@@ -116,6 +116,8 @@ export interface StationOwnerPatch extends StationMetadataPatch {
   location?: v2.StationLocation;
   publicPrecision?: v2.PublicPrecision;
   visibility?: v2.Visibility;
+  /** Only for a place created as an experiment (spec 0110). */
+  experiment?: v2.Experiment;
 }
 
 export interface StationsApi {
@@ -247,6 +249,11 @@ export interface StreamsApi {
   createStream(stream: v2.Stream, options?: CreateStreamOptions): Promise<void>;
   getStream(streamId: string): Promise<v2.Stream | null>;
   listStreams(stationId: string): Promise<ListResult<v2.Stream>>;
+  /**
+   * Moves an imported recording to another station or experiment of the same owner (spec 0110). Only
+   * its link changes; the device it was recorded with is copied there. Can be repeated.
+   */
+  moveHistoryStream(streamId: string, toStationId: string): Promise<void>;
   setStreamStatus(streamId: string, status: v2.Stream["status"]): Promise<void>;
 
   startSession(session: v2.Session): Promise<void>;

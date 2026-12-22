@@ -573,6 +573,58 @@ describeEmu("data layer v2 against the emulators", () => {
     expect((await owner.provider.getStream(streamId))?.recording).toBeUndefined();
   });
 
+  it("moves an imported recording into a public experiment and back (spec 0110)", async () => {
+    const p = owner.provider;
+    const experiment: v2.Station = {
+      ...station,
+      id: newStationId(),
+      name: "Flight",
+      visibility: "public",
+      publicPrecision: "city",
+      experiment: {
+        description: "A detector on a plane",
+        route: [
+          { lat: 0, lon: -78, altitudeM: 2400 },
+          { lat: 4, lon: -74, altitudeM: 11_000 },
+        ],
+      },
+    };
+    await p.createStation(experiment);
+    const live = await p.getStream(streamId);
+    if (live === null) throw new Error("no stream");
+    const id = newStreamId();
+    const ts = Date.UTC(2021, 5, 1, 12, 0);
+    await p.createStream(
+      { ...live, id, status: "stopped", origin: "import", createdAt: Date.now() },
+      { since: ts },
+    );
+    await p.moveHistoryStream(id, experiment.id);
+    const moved = await p.getStream(id);
+    expect(moved).toMatchObject({ stationId: experiment.id });
+    expect((await p.getDevice(moved?.deviceId ?? ""))?.stationId).toBe(experiment.id);
+    const shown = await p.getPublicStation(experiment.id);
+    expect(shown?.experiment).toEqual({ description: "A detector on a plane" });
+    expect(shown?.streams).toMatchObject([{ id, history: true }]);
+    // A visitor reads it where it is now, and not in a private place.
+    const range = { fromTs: ts, toTs: ts + 3_600_000 };
+    expect((await stranger.provider.readPublicMinutes(id, range)).items).toEqual([]);
+    const hidden = { ...experiment, id: newStationId(), visibility: "private" as const };
+    await p.createStation(hidden);
+    await p.moveHistoryStream(id, hidden.id);
+    await expect(stranger.provider.readPublicMinutes(id, range)).rejects.toMatchObject({
+      code: "permission-denied",
+    });
+    expect((await p.getPublicStation(experiment.id))?.streams).toEqual([]);
+    // Back where it was recorded, with its own device and no second copy.
+    await p.moveHistoryStream(id, station.id);
+    expect((await p.getStream(id))?.deviceId).toBe(live.deviceId);
+    await expect(p.moveHistoryStream(streamId, experiment.id)).rejects.toMatchObject({
+      code: "invalid-argument",
+    });
+    await p.deleteStation(experiment.id);
+    await p.deleteStation(hidden.id);
+  });
+
   it("offers, withdraws, declines and accepts a station; the former owner loses access", async () => {
     await owner.provider.offerOwnership(station.id, stranger.uid);
     await owner.provider.removeOwnershipOffer(station.id);

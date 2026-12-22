@@ -11,6 +11,7 @@ import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Field, Fieldset, SelectField } from "./form-fields";
+import { ExperimentFields, readExperiment } from "./ExperimentFields";
 
 const VISIBILITY_OPTIONS: v2.Visibility[] = ["public", "institution", "private"];
 const PRECISION_OPTIONS: v2.PublicPrecision[] = [
@@ -25,8 +26,11 @@ export function StationForm({
   mode,
   stationId,
   initial,
+  experiment = initial?.experiment !== undefined,
   onSaved,
 }: {
+  /** The place is an experiment (spec 0110). */
+  experiment?: boolean;
   mode: "create" | "edit";
   stationId?: string;
   initial?: v2.Station;
@@ -60,8 +64,18 @@ export function StationForm({
       city: String(data.get("city")).trim(),
       countryCode: String(data.get("countryCode")).trim().toUpperCase(),
     };
+    let about: v2.Experiment | undefined;
+    if (experiment) {
+      const read = readExperiment(data);
+      if (typeof read === "string") {
+        setError(read);
+        return;
+      }
+      about = read;
+    }
     const at = Date.now();
     const base = {
+      ...(about === undefined ? {} : { experiment: about }),
       schemaVersion: 2 as const,
       name: String(data.get("name")).trim(),
       location,
@@ -102,6 +116,7 @@ export function StationForm({
           location: parsed.data.location,
           publicPrecision: parsed.data.publicPrecision,
           visibility: parsed.data.visibility,
+          ...(about === undefined ? {} : { experiment: about }),
         });
         if (onSaved) onSaved(parsed.data);
       }
@@ -130,6 +145,7 @@ export function StationForm({
         defaultValue={defaultName}
         required
       />
+      {experiment && <ExperimentFields initial={initial?.experiment} />}
       <div className="grid gap-6 md:grid-cols-2">
         <Field
           id="station-lat"
@@ -210,7 +226,9 @@ export function StationForm({
         ))}
       </SelectField>
       <Button size="lg" type="submit" disabled={busy || visibility === ""}>
-        {mode === "create" ? t("station.createSubmit") : t("station.saveChanges")}
+        {mode === "edit"
+          ? t("station.saveChanges")
+          : t(experiment ? "experiment.createSubmit" : "station.createSubmit")}
       </Button>
     </form>
   );

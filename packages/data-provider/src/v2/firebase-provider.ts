@@ -118,6 +118,8 @@ import {
 } from "./pagination.js";
 import {
   buildPublicStation,
+  deviceCopy,
+  sameDevice,
   buildStationAccess,
   isPublic,
   projectionStats,
@@ -773,9 +775,13 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
           stripUndefined({ ...changed, updatedAt: nextAt }),
         );
         const projectionRef = docRef("publicStations", stationId);
-        const affectsProjection = ["name", "location", "publicPrecision", "visibility"].some(
-          (k) => k in changed,
-        );
+        const affectsProjection = [
+          "name",
+          "location",
+          "publicPrecision",
+          "visibility",
+          "experiment",
+        ].some((k) => k in changed);
         if (isPublic(next)) {
           if (affectsProjection) {
             const stats = await stationStats(stationId);
@@ -1091,6 +1097,38 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
           v2.StreamSchema,
         ),
       ),
+    moveHistoryStream: (streamId, toStationId) =>
+      guard(async () => {
+        const [stream, to] = await Promise.all([
+          getParsed(docRef("streams", streamId), v2.StreamSchema),
+          getParsed(docRef("stations", toStationId), stationSchema),
+        ]);
+        if (stream === null || to === null) throw new DataProviderError("not-found");
+        if (stream.origin !== "import") throw invalid("Only imported recordings can be moved.");
+        const from = stream.stationId;
+        // The mirror decides who reads the minutes: first, so a failure half-way never leaves them
+        // readable in the place they were taken out of.
+        await rtSet(rtRef(rt, `streamStation/${streamId}/stationId`), toStationId);
+        if (from !== toStationId) {
+          const device = await getParsed(docRef("devices", stream.deviceId), v2.DeviceSchema);
+          if (device === null) throw new DataProviderError("not-found");
+          const there = await listParsed(
+            fsQuery(collection(fs, "devices"), where("stationId", "==", toStationId)),
+            v2.DeviceSchema,
+          );
+          let target = there.items.find(sameDevice(device));
+          if (target === undefined) {
+            target = deviceCopy(device, to, now());
+            await createStrict([[docRef("devices", target.id), target]]);
+          }
+          await updateDoc(docRef("streams", streamId), {
+            stationId: toStationId,
+            deviceId: target.id,
+          });
+          await refreshIfPublic(from);
+        }
+        await refreshIfPublic(toStationId);
+      }),
     setStreamStatus: (streamId, status) =>
       guard(async () => {
         if (status !== "active" && status !== "stopped") throw invalid("Invalid stream status.");

@@ -11,6 +11,7 @@ import { useResource } from "@/lib/data/useResource";
 import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { StationForm } from "./StationForm";
+import { ExperimentSummary } from "./ExperimentSummary";
 import { AssemblyEditor } from "@/features/science/AssemblyEditor";
 import { MembersSection } from "./MembersSection";
 import { DeleteStationSection, TransferSection } from "./OwnershipSections";
@@ -139,6 +140,9 @@ export function StationView({ stationId }: { stationId: string | null }): ReactN
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
+          {station.experiment !== undefined && (
+            <p className="text-secondary">{t("experiment.kind")}</p>
+          )}
           <h1 className="text-4xl font-semibold">{station.name}</h1>
           <p className="text-secondary">
             {role === "non-member"
@@ -150,6 +154,10 @@ export function StationView({ stationId }: { stationId: string | null }): ReactN
           {t("station.backHome")}
         </Link>
       </div>
+
+      {station.experiment !== undefined && !editing && (
+        <ExperimentSummary experiment={station.experiment} />
+      )}
 
       {canEditMeta && !editing && (
         <Button size="lg" variant="secondary" type="button" onClick={() => setEditing(true)}>
@@ -264,7 +272,9 @@ export function StationView({ stationId }: { stationId: string | null }): ReactN
                   {devices.find((d) => d.id === stream.deviceId)?.label ?? stream.id}
                 </Link>{" "}
                 <span className="text-secondary">
-                  {t("streams.statusLine", { status: t(`streams.status.${stream.status}`) })}
+                  {stream.origin === "import"
+                    ? t("streams.statusLine", { status: t("streams.imported") })
+                    : t("streams.statusLine", { status: t(`streams.status.${stream.status}`) })}
                 </span>
               </li>
             ))}

@@ -577,3 +577,52 @@ describeEmu("ownershipTransfers/{id}", () => {
     await assertFails(getDocs(collection(fs, "ownershipTransfers")));
   });
 });
+
+/** Spec 0110 FR1, FR2: a place that is an experiment. */
+describeEmu("experiments", () => {
+  const about = {
+    description: "A flight",
+    startedAt: 1_700_000_000_000,
+    route: [
+      { lat: 0, lon: -78, altitudeM: 2400 },
+      { lat: 4, lon: -74, altitudeM: 11_000 },
+    ],
+  };
+  const shown = { description: about.description, startedAt: about.startedAt };
+  const create = (
+    precision: v2.PublicPrecision,
+    published: object | null,
+    experiment: object = about,
+  ) => {
+    const s = { ...station(NEW_STATION, UID.owner, "public", precision), experiment };
+    const fs = fsAs(env, "owner");
+    const b = writeBatch(fs);
+    b.set(doc(fs, `stations/${NEW_STATION}`), s);
+    b.set(doc(fs, `publicStations/${NEW_STATION}`), {
+      ...projection(station(NEW_STATION, UID.owner, "public", precision)),
+      ...(published === null ? {} : { experiment: published }),
+    });
+    return b.commit();
+  };
+  it("publishes the route only with the exact place", async () => {
+    await assertFails(create("city", about));
+    await assertFails(create("city", null));
+    await assertFails(create("city", { ...shown, description: "Something else" }));
+    await assertFails(create("exact", shown));
+    await assertSucceeds(create("city", shown));
+  });
+  it("accepts the exact place with its route", async () => {
+    await assertSucceeds(create("exact", about));
+  });
+  it("refuses invalid experiments, and turning one kind of place into the other", async () => {
+    await assertFails(create("exact", { x: 1 }, { x: 1 }));
+    const bad = { ...about, route: Array.from({ length: 101 }, () => about.route[0]) };
+    await assertFails(create("exact", bad, bad));
+    await assertFails(
+      updateDoc(doc(fsAs(env, "owner"), `stations/${ST_PRIV}`), {
+        experiment: about,
+        updatedAt: Date.now(),
+      }),
+    );
+  });
+});

@@ -109,10 +109,15 @@ export function SpaceNotice(): ReactNode {
   const provider = useDataProvider();
   const space = useResource(provider === null ? null : "space-notice", async () => {
     if (provider === null) throw new dp.DataProviderError("unauthenticated");
-    return provider.getStorageOverview();
+    try {
+      return await provider.getStorageOverview();
+    } catch (cause) {
+      // The stations' list on the same page and the account page show this failure to the user.
+      console.warn("space not read", cause);
+      return null;
+    }
   });
-  if (space.status === "error") return <p role="alert">{space.error}</p>;
-  if (space.status !== "ready") return null;
+  if (space.status !== "ready" || space.data === null) return null;
   const l = level(space.data.bytes, space.data.limitBytes, null);
   if (l === null) return null;
   return (

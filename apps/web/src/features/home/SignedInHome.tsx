@@ -19,6 +19,7 @@ interface StationRow {
   id: string;
   name: string;
   role: "owner" | "editor" | "viewer";
+  experiment: boolean;
 }
 interface StationRows {
   items: StationRow[];
@@ -44,9 +45,14 @@ function StationList({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-2xl font-semibold">{t(titleKey)}</h2>
         {showNewLink && (
-          <Link className="underline" href="/app/station/new">
-            {t("station.newLink")}
-          </Link>
+          <span className="flex flex-wrap gap-4">
+            <Link className="underline" href="/app/station/new">
+              {t("station.newLink")}
+            </Link>
+            <Link className="underline" href="/app/station/new?kind=experiment">
+              {t("experiment.newLink")}
+            </Link>
+          </span>
         )}
       </div>
       {resource.status === "loading" && <p role="status">{t("state.loading")}</p>}
@@ -76,7 +82,15 @@ function StationList({
                   >
                     {station.name}
                   </Link>
-                  <span className="text-secondary">{t(`stations.role.${station.role}`)}</span>
+                  <span className="text-secondary">
+                    {station.experiment && (
+                      <>
+                        {t("experiment.kind")}
+                        {t("ui.separator")}
+                      </>
+                    )}
+                    {t(`stations.role.${station.role}`)}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -116,7 +130,12 @@ export function SignedInHome(): ReactNode {
     if (provider === null) throw new dp.DataProviderError("unauthenticated");
     const result = await provider.listMyStations();
     return {
-      items: result.items.map(({ id, name }) => ({ id, name, role: "owner" })),
+      items: result.items.map(({ id, name, experiment }) => ({
+        id,
+        name,
+        role: "owner",
+        experiment: experiment !== undefined,
+      })),
       invalid: result.quarantine.count,
     };
   });
@@ -128,6 +147,7 @@ export function SignedInHome(): ReactNode {
         id: station.id,
         name: station.name,
         role,
+        experiment: station.experiment !== undefined,
       })),
       invalid: result.quarantine.count,
     };

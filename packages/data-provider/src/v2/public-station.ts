@@ -43,6 +43,35 @@ export function projectionStats(
   };
 }
 
+/** The route shows where the detector really was, so it follows the owner's precision. */
+function publicExperiment(e: v2.Experiment, precision: v2.PublicPrecision): v2.Experiment {
+  if (precision === "exact") return e;
+  const shown = { ...e };
+  delete shown.route;
+  return shown;
+}
+
+/** The copy of a device in another place of the same owner (spec 0110). */
+export function deviceCopy(device: v2.Device, to: v2.Station, nowMs: number): v2.Device {
+  return {
+    ...device,
+    id: randomId(),
+    stationId: to.id,
+    ownerUid: to.ownerUid,
+    status: "inactive",
+    createdAt: nowMs,
+  };
+}
+
+/** The same detector, already present in the other place. */
+export const sameDevice =
+  (a: v2.Device) =>
+  (b: v2.Device): boolean =>
+    a.label === b.label &&
+    a.serial === b.serial &&
+    a.deviceType.id === b.deviceType.id &&
+    a.deviceType.version === b.deviceType.version;
+
 export function buildPublicStation(
   station: v2.Station,
   stats: ProjectionStats,
@@ -57,6 +86,9 @@ export function buildPublicStation(
     deviceCount: stats.deviceCount,
     active: stats.active,
     streams: stats.streams,
+    ...(station.experiment === undefined
+      ? {}
+      : { experiment: publicExperiment(station.experiment, precision) }),
     updatedAt: nowMs,
   };
   let projection: v2.PublicStation;

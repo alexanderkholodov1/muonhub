@@ -45,6 +45,18 @@ export const es: Partial<Record<MessageKey, string>> = {
   "network.station.detectorOption": "Detector {number} ({type})",
   "network.station.noStreams": "Esta estación todavía no registró nada.",
   "network.title": "Red",
+  "experiment.kind": "Experimento",
+  "experiment.dates": "Del {from} al {to}",
+  "experiment.since": "Desde el {from}",
+  "experiment.route": "Ruta",
+  "experiment.route.point": "{lat}, {lon} a {altitude} m",
+  "experiment.recording": "Grabación",
+  "experiment.recordingOption": "Grabación {number} ({type})",
+  "experiment.none": "Este experimento todavía no tiene grabaciones.",
+  "experiment.day.from": "Primer día mostrado",
+  "experiment.list.title": "Experimentos",
+  "experiment.list.lead":
+    "Grabaciones en las que el detector se movió o algo se cambió a propósito. No se mezclan con las estaciones.",
   "network.intro":
     "Cada estación pública de MuonHub y si está enviando datos ahora. Cada dueño elige con qué precisión se muestra la ubicación; las estaciones sin punto público se listan, pero no aparecen en el mapa.",
   "network.stats.stations": "Estaciones públicas",

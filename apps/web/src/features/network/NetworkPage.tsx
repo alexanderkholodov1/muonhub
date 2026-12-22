@@ -46,7 +46,10 @@ export function NetworkPage(): ReactNode {
   const list = detectors.status === "ready" ? detectors.data : [];
   const liveDetectors = list.filter((d) => d.live).length;
   const bridgeLive = feed.status === "live";
-  const v6 = useMemo(() => (stations.status === "ready" ? stations.data : []), [stations]);
+  const all = useMemo(() => (stations.status === "ready" ? stations.data : []), [stations]);
+  // Experiments are listed apart and stay off the map of the stations (spec 0110).
+  const v6 = useMemo(() => all.filter((s) => s.experiment === undefined), [all]);
+  const experiments = all.filter((s) => s.experiment !== undefined);
   // Once v6 publishes the station itself, the bridge's copy steps aside.
   const showBridge = !v6.some((s) => s.name === BRIDGE_STATION.name);
   const features = useMemo(() => {
@@ -209,6 +212,30 @@ export function NetworkPage(): ReactNode {
                     {t("state.retry")}
                   </button>
                 </div>
+              )}
+              {experiments.length > 0 && (
+                <>
+                  <h3 className="mt-10 text-xl font-semibold">{t("experiment.list.title")}</h3>
+                  <p className="mt-2 text-secondary">{t("experiment.list.lead")}</p>
+                  <ul className="mt-4 space-y-4">
+                    {experiments.map((s) => (
+                      <li
+                        key={s.id}
+                        className="rounded-xl border border-border bg-surface p-5 shadow-sm"
+                      >
+                        <p className="text-lg font-semibold">
+                          <Link
+                            className="underline-offset-4 hover:underline"
+                            href={`/network/station?id=${encodeURIComponent(s.id)}`}
+                          >
+                            {s.name}
+                          </Link>
+                        </p>
+                        <p className="text-secondary">{placeText(s) ?? t("network.hidden")}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
               <div className="mt-6 rounded-xl border border-border bg-surface p-5 shadow-sm">
                 <p className="text-secondary">{t("network.join")}</p>

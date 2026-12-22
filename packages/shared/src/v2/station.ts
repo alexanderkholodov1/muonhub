@@ -30,6 +30,32 @@ export const CUSTODY_UID = "muonhubCustody";
 /** How long a deleted station can be restored (spec 0106 FR5). */
 export const RESTORE_WINDOW_MS = 30 * 86_400_000;
 
+/** At most this many points describe the route of an experiment. */
+export const ROUTE_MAX_POINTS = 100;
+
+/**
+ * Present when the place is an experiment (spec 0110): the detector moved, or something changed on
+ * purpose. Its name is the title; `location` is where it started.
+ */
+export const ExperimentSchema = z.strictObject({
+  description: z.string().min(1).max(4000),
+  startedAt: EpochMsSchema.optional(),
+  endedAt: EpochMsSchema.optional(),
+  /** In order. Published only when the place is published exactly. */
+  route: z
+    .array(
+      z.strictObject({
+        lat: z.number().min(-90).max(90),
+        lon: z.number().min(-180).max(180),
+        altitudeM: z.number().min(-500).max(20_000),
+      }),
+    )
+    .min(2)
+    .max(ROUTE_MAX_POINTS)
+    .optional(),
+});
+export type Experiment = z.infer<typeof ExperimentSchema>;
+
 export const StationSchema = z.strictObject({
   schemaVersion: SchemaVersionSchema,
   id: StationIdSchema,
@@ -42,6 +68,8 @@ export const StationSchema = z.strictObject({
   institutionId: IdSchema.optional(),
   /** IANA time zone, e.g. "America/Guayaquil". */
   timezone: z.string().min(1).max(64),
+  /** Set at creation, or never (spec 0110). */
+  experiment: ExperimentSchema.optional(),
   /** Id of the last ownership transfer, when the station has changed owner. */
   transferId: RandomIdSchema.optional(),
   /** Set while the station is deleted and can still be restored (spec 0106 FR5). */
@@ -113,9 +141,18 @@ export const PublicStationSchema = z
     active: z.boolean(),
     /** Absent in projections written before spec 0107. */
     streams: z.array(PublicStreamSchema).max(PUBLIC_STREAMS_MAX).optional(),
+    /** Only for experiments; without the route unless the precision is `exact`. */
+    experiment: ExperimentSchema.optional(),
     updatedAt: EpochMsSchema,
   })
   .superRefine((p, ctx) => {
+    if (p.experiment?.route !== undefined && p.precision !== "exact") {
+      ctx.addIssue({
+        code: "custom",
+        message: "route needs exact precision",
+        path: ["experiment"],
+      });
+    }
     const has = {
       point: p.point !== undefined,
       city: p.city !== undefined,

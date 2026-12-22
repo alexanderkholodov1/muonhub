@@ -11,11 +11,15 @@ import {
 } from "@firebase/rules-unit-testing";
 import { doc, setDoc, updateDoc } from "firebase/firestore";
 import {
+  DEV_OTHER,
   DEV_PRIV,
+  DEV_PUB,
   NEW_STREAM_1,
   NEW_STREAM_2,
-  S_PRIV,
+  ST_OTHER,
   ST_PRIV,
+  ST_PUB,
+  S_PRIV,
   UID,
   dbAs,
   emulatorOn,
@@ -113,5 +117,46 @@ describeEmu("history streams — Firestore", () => {
       const id = `impBad${i}`;
       await assertFails(setDoc(ref(id), { ...session(S_PRIV, id), importOrigin }));
     }
+  });
+});
+
+/** Spec 0110 FR3: an imported recording moves between places of the same owner. */
+describeEmu("moving an imported recording", () => {
+  const S = NEW_STREAM_1;
+  const link = (who: Who, to: string) => dbAs(env, who).ref(`streamStation/${S}/stationId`).set(to);
+  const move = (who: Who, stationId: string, deviceId: string, id = S) =>
+    updateDoc(doc(fsAs(env, who), `streams/${id}`), { stationId, deviceId });
+  beforeEach(async () => {
+    await assertSucceeds(
+      mapping("owner", S, { stationId: ST_PRIV, since: YEAR_2021, history: true }),
+    );
+    await assertSucceeds(
+      setDoc(doc(fsAs(env, "owner"), `streams/${S}`), {
+        ...stream(S, ST_PRIV, DEV_PRIV, UID.owner),
+        origin: "import",
+      }),
+    );
+  });
+  it("the owner moves it between their places, with a device of the new place", async () => {
+    await assertSucceeds(link("owner", ST_PUB));
+    await assertFails(move("owner", ST_PUB, DEV_PRIV));
+    await assertSucceeds(move("owner", ST_PUB, DEV_PUB));
+  });
+  it("nobody else moves it, and it never goes to another person's place", async () => {
+    for (const who of ["agent", "viewer", "stranger", "anon"] as const) {
+      await assertFails(link(who, ST_PUB));
+      await assertFails(move(who, ST_PUB, DEV_PUB));
+    }
+    await assertFails(link("owner", ST_OTHER));
+    await assertFails(move("owner", ST_OTHER, DEV_OTHER));
+  });
+  it("a live stream never moves, and a move changes nothing else", async () => {
+    await assertFails(dbAs(env, "owner").ref(`streamStation/${S_PRIV}/stationId`).set(ST_PUB));
+    await assertFails(move("owner", ST_PUB, DEV_PUB, S_PRIV));
+    await assertFails(
+      mapping("owner", S, { stationId: ST_PUB, since: YEAR_2021 - 1, history: true }),
+    );
+    await assertFails(mapping("owner", S, { stationId: ST_PUB, since: YEAR_2021 }));
+    await assertFails(dbAs(env, "owner").ref(`streamStation/${S}`).remove());
   });
 });

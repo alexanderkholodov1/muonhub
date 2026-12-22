@@ -7,6 +7,7 @@
  */
 import React, { useState, type ReactNode } from "react";
 import Link from "next/link";
+import type { v2 } from "@muonhub/shared";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { t, type MessageKey } from "@/i18n/t";
@@ -16,6 +17,7 @@ import { MinuteCharts } from "./MinuteCharts";
 import { useStreamMinutes } from "./useStreamMinutes";
 import { StreamScienceSection } from "@/features/science/StreamScience";
 import { RecordingSection } from "@/features/recordings/RecordingSection";
+import { PlaceSection } from "@/features/recordings/PlaceSection";
 import { SampledDashboard } from "@/features/seismic/SampledDashboard";
 import { isSampledDeviceType } from "@/features/seismic/series";
 
@@ -43,6 +45,16 @@ const dayStart = (value: string): number | null => {
   return Number.isNaN(ms) ? null : ms;
 };
 
+/** The first week of an imported recording, from its sessions; null for a live one. */
+function importedDays(
+  meta: { stream: v2.Stream; sessions: readonly v2.Session[] } | null,
+): { from: string; to: string } | null {
+  if (meta === null || meta.stream.origin !== "import" || meta.sessions.length === 0) return null;
+  const from = Math.min(...meta.sessions.map((s) => s.startedAt));
+  const end = Math.max(...meta.sessions.map((s) => s.endedAt ?? s.startedAt));
+  return { from: dayInput(from), to: dayInput(Math.min(end, from + 6 * 86_400_000)) };
+}
+
 function downloadCsv(name: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
   const a = document.createElement("a");
@@ -57,20 +69,8 @@ const time = (ms: number): string => formatTime(ms);
 export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
   const provider = useDataProvider();
   const [hours, setHours] = useState(24);
-  const [custom, setCustom] = useState(false);
-  const [fromDay, setFromDay] = useState(() => dayInput(Date.now() - 7 * 86_400_000));
-  const [toDay, setToDay] = useState(() => dayInput(Date.now()));
-  const customFrom = dayStart(fromDay);
-  const customToStart = dayStart(toDay);
-  // The "to" day is included: the range ends at the start of the next day, never in the future.
-  const customTo =
-    customToStart === null
-      ? null
-      : Math.min(customToStart + 86_400_000, Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS);
-  const fixed =
-    custom && customFrom !== null && customTo !== null && customFrom < customTo
-      ? { fromTs: customFrom, toTs: customTo }
-      : null;
+  const [chosenCustom, setCustom] = useState<boolean | null>(null);
+  const [days, setDays] = useState<{ from: string; to: string } | null>(null);
   const meta = useResource(provider === null ? null : `stream:${streamId}`, async () => {
     if (provider === null) throw new Error("no provider");
     const stream = await provider.getStream(streamId);
@@ -82,6 +82,24 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
     ]);
     return { stream, station, device, sessions: sessions.items };
   });
+  // An imported recording lies in the past: its first days are shown, not the last hours.
+  const past = meta.status === "ready" ? importedDays(meta.data) : null;
+  const custom = chosenCustom ?? past !== null;
+  const fromDay = days?.from ?? past?.from ?? dayInput(Date.now() - 7 * 86_400_000);
+  const toDay = days?.to ?? past?.to ?? dayInput(Date.now());
+  const setFromDay = (from: string): void => setDays({ from, to: toDay });
+  const setToDay = (to: string): void => setDays({ from: fromDay, to });
+  const customFrom = dayStart(fromDay);
+  const customToStart = dayStart(toDay);
+  // The "to" day is included: the range ends at the start of the next day, never in the future.
+  const customTo =
+    customToStart === null
+      ? null
+      : Math.min(customToStart + 86_400_000, Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS);
+  const fixed =
+    custom && customFrom !== null && customTo !== null && customFrom < customTo
+      ? { fromTs: customFrom, toTs: customTo }
+      : null;
   const data = useStreamMinutes(provider, streamId, hours, MINUTE_MS, fixed);
 
   // Until the stream's name is known, a generic heading keeps the page navigable by heading.
@@ -245,7 +263,15 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
         <StreamScienceSection streamId={streamId} station={station} device={device} />
       )}
 
-      {station !== null && (
+      {station !== null && stream.origin === "import" && (
+        <PlaceSection
+          stream={stream}
+          station={station}
+          minutes={data.minutes}
+          onMoved={meta.reload}
+        />
+      )}
+      {station !== null && stream.origin !== "import" && (
         <RecordingSection stream={stream} station={station} onChanged={meta.reload} />
       )}
 

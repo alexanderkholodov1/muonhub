@@ -35,6 +35,8 @@ import { createSampledApi, sampledSessionOf } from "./sampled.js";
 import { buildMinutePage, planMinuteRange, planPublicRange } from "./pagination.js";
 import {
   buildPublicStation,
+  deviceCopy,
+  sameDevice,
   isPublic,
   projectionStats,
   type ProjectionStats,
@@ -589,7 +591,11 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       );
       store.docs.set(`stations/${stationId}`, clone(next));
       if (isPublic(next)) {
-        if (["name", "location", "publicPrecision", "visibility"].some((k) => k in changed)) {
+        if (
+          ["name", "location", "publicPrecision", "visibility", "experiment"].some(
+            (k) => k in changed,
+          )
+        ) {
           store.docs.set(
             `publicStations/${stationId}`,
             buildPublicStation(next, stationStats(stationId), at),
@@ -730,6 +736,25 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
     async listStreams(stationId) {
       const r = listDocs("streams", v2.StreamSchema);
       return { ...r, items: r.items.filter((s) => s.stationId === stationId) };
+    },
+    async moveHistoryStream(streamId, toStationId) {
+      const stream = getDocOrNull(`streams/${streamId}`, v2.StreamSchema);
+      const to = getDocOrNull(`stations/${toStationId}`, v2.StationSchema);
+      if (stream === null || to === null) throw new DataProviderError("not-found");
+      if (stream.origin !== "import") fail("Only imported recordings can be moved.");
+      if (stream.stationId === toStationId) return;
+      const device = getDocOrNull(`devices/${stream.deviceId}`, v2.DeviceSchema);
+      if (device === null) throw new DataProviderError("not-found");
+      let target = listDocs("devices", v2.DeviceSchema)
+        .items.filter((d) => d.stationId === toStationId)
+        .find(sameDevice(device));
+      if (target === undefined) {
+        target = deviceCopy(device, to, now());
+        createDoc(`devices/${target.id}`, target);
+      }
+      updateDocFields(`streams/${streamId}`, { stationId: toStationId, deviceId: target.id });
+      refreshIfPublic(stream.stationId);
+      refreshIfPublic(toStationId);
     },
     async setStreamStatus(streamId, status) {
       if (status !== "active" && status !== "stopped") fail("Invalid stream status.");
