@@ -28,8 +28,12 @@ that there is no rule. Re-check the terms before publishing anything built on th
 
 ## Which to compare with a station in Quito
 
-Quito (≈ 2800 m) has a high geomagnetic vertical cutoff rigidity — of order 12–13 GV, to be
-confirmed with a cutoff calculation for the station's coordinates. What matters for comparing
+Quito (≈ 2800 m) has a high geomagnetic vertical cutoff rigidity: **12.4 GV** for 0.20° S, 78.45° W in
+2026, from trajectories traced in the internal field IGRF-14 on a quiet day
+([`tools/analysis/cutoff.py`](../../tools/analysis/cutoff.py)). The same calculation gives 12.95 GV for
+Huancayo in 1980 (published for 1980: 12.95) and 8.6 GV for Mexico City in 1980 (published for that
+epoch: 8.5 to 8.7). Cutoffs fall as the Earth's field weakens: Huancayo is 12.05 GV in 2026, so a listed
+cutoff must be compared at its own epoch. What matters for comparing
 Forbush decreases and other modulation is a similar cutoff, not distance:
 
 - **NMDB Huancayo (HUAN, 12.92 GV) and Chacaltaya (CHAC, 11.80 GV)** are the closest in cutoff

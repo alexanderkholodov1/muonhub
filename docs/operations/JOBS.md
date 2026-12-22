@@ -49,4 +49,17 @@ Until these exist, a run stops at its first step and names what is missing.
 - **integrity:** for yesterday (UTC), every stream's minutes against its day summary, and every
   history mirror whose stream is not labelled imported; with `apply`, one notification per admin.
 
+## Backup (spec 0112)
+
+On a trusted machine, with an identity that can read the project (never on GitHub):
+
+```bash
+MUONHUB_BACKUP_RECIPIENTS="age1…" muonhub-jobs backup muonhub-2027-01-01.age
+MUONHUB_BACKUP_IDENTITY="…" muonhub-jobs check-backup muonhub-2027-01-01.age
+```
+
+The recipients are age public keys, one or more; keep a private key off every machine. The backup
+reads every document once: look first at how many of the day's 50 000 reads are left.
+`restore-backup <file>` works only into an empty project, and people then ask for a new password.
+
 Locally, against the emulators: `pnpm --filter @muonhub/jobs test:emulator`.

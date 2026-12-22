@@ -68,6 +68,16 @@ mixed.
 - The feasibility calculator gives, per direction, the open-sky rate, the transmission of a target
   and the live time needed for a chosen relative precision on T.
 
+## Density inside a target (offline, B-MU-06)
+
+[`tools/analysis/invert.py`](../../tools/analysis/invert.py) turns opacities along many lines into a
+density per voxel. Few directions never give a unique answer, so the prior is stated by whoever runs it
+(mean, spread, correlation length) and every voxel comes with an uncertainty and a `resolution`: near 0,
+the value is the prior and not a measurement. From one side only, the depth of a cavity cannot be known.
+In the planted test (three sides, 2 % opacities) the cavity is found and the errors match the declared
+uncertainty. It assumes independent Gaussian errors of the opacity; it does not treat scattering or the
+error of the flux model, and it has not been used on real data.
+
 ## Validation (FR17)
 
 Software-only, against the virtual muograph (`packages/simulator`), with the bounds committed before

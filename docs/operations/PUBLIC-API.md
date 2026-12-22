@@ -26,7 +26,8 @@ curl -G "DATABASE/minutes/STREAM_ID.json" \
 
 Keys are the start of each minute (Unix milliseconds). `limitToFirst` is required, 1441 at most; the
 next request starts one minute after the last key. `n` is the raw count and `lm` the live time in
-milliseconds: the rate is `n / lm`. A minute that was not recorded complete is absent, never zero.
+milliseconds: the rate is `n / lm`. When `l` is `n` the dead time was not measured and `lm` may be
+absent: take 60 000, and the rate is then a lower bound. A minute that was not recorded complete is absent, never zero.
 The other fields are described in [`DATA-MODEL.md`](../architecture/DATA-MODEL.md).
 
 ## A chart inside another page

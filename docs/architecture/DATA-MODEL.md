@@ -66,7 +66,7 @@
 | `streams/{streamId}` | Stream |
 | `streams/{streamId}/sessions/{sessionId}` | Session |
 | `streams/{streamId}/days/{YYYY-MM-DD}` | Day summary |
-| `publicStations/{stationId}` | Public station projection |
+| `publicStations/{stationId}` | Public station projection; `streams` lists the recordings whose minutes anybody may read (spec 0107) |
 | `admins/{uid}` | Admin entry |
 | `audit/{id}` | Audit entry |
 | `usageReadings/{id}` | Usage reading (quota monitor; admins only) |
@@ -145,10 +145,10 @@ are omitted. The round trip is lossless (property test over 10 000 generated rec
 |---|---|---|
 | `ts` | `ts` | v5 minute starts; only complete minutes were saved in v5 too |
 | `ec` (events in the minute) | `n` | count per minute |
-| `cc` (coincident events) | `coincidences` | only when the device has the flag |
-| `sm` / `sn` / `sx` (SiPM mV) | `amplitude.mean` / `.min` / `.max`, unit `mV` | absent when `ec = 0` |
-| `tp` (°C, average) | `temperatureC` | |
-| `pr` (Pa, average) | `pressureHpa` = `pr / 100` | |
+| `cc` (coincident events) | `coincidences` | only when the device has the flag; left out if not a whole number from 0 to `n` |
+| `sm` / `sn` / `sx` (SiPM mV) | `amplitude.mean` / `.min` / `.max`, unit `mV` | absent when `ec = 0`; a minute with events and no credible amplitude is refused whole and counted in the report; a mean up to 0.05 mV outside its range (rounding in v5) is brought back to it |
+| `tp` (°C, average) | `temperatureC` | left out if not credible; the minute stays |
+| `pr` (Pa, average) | `pressureHpa` = `pr / 100` | left out if not credible; the minute stays |
 | `d` / `dt` (average of the raw dead-time column) | — | not convertible to a counter increment; migrated minutes get `liveSource: "nominal"` (uncorrected) unless the raw lines exist |
 | `profiles/{id}` | station + device + stream | v5 profiles are split per ADR-004 |
 | `realtime/{ts}` | not migrated | ephemeral by design |

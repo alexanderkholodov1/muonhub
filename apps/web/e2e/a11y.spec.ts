@@ -60,6 +60,9 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expectAccessible(page, path);
       }
+      await page.goto(`/embed/station?id=${seed.station.id}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expectAccessible(page, "/embed/station");
     });
 
     test("signed-in pages have no axe violations", async ({ page, seed }) => {

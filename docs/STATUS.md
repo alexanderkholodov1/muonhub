@@ -1,6 +1,6 @@
 # MuonHub — Status
 
-_Last updated: 2026-12-20 · last release `v6.0.0-alpha.0.4.3` · next `v6.0.0-beta.1` · work branch
+_Last updated: 2026-12-22 · last release `v6.0.0-alpha.0.4.3` · next `v6.0.0-beta.1` · work branch
 `v6.0.0-alpha.0.4.3/toward-v6.0.0` (everything agreed for `v6.0.0`)_
 
 Versions, branches and releases follow ADR-010; the plan is
@@ -37,29 +37,25 @@ the network map, the landing page with the live laboratory detector; end-to-end 
 suites. Details: [`product/plans/M1-core-agent.md`](product/plans/M1-core-agent.md),
 [`product/plans/M2-web-platform.md`](product/plans/M2-web-platform.md).
 
-## Resume here (2026-12-20)
+## Resume here (2026-12-22)
 
-On branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`, his order: finish everything
-agreed for `v6.0.0`, no production, no pull request; priority E, G, A, F. Ledger and its execution
-log: [`product/plans/v6.0.0.md`](product/plans/v6.0.0.md). Session record:
-[`audit/2026-12-20-SESSION-RECORD.md`](audit/2026-12-20-SESSION-RECORD.md).
+On branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`, his order: finish everything agreed for `v6.0.0`, no
+production, no pull request. What is built and what waits, row by row:
+[`product/plans/v6.0.0.md`](product/plans/v6.0.0.md).
 
-1. **Built, waiting for his review on localhost** (`pnpm --filter @muonhub/web dev:local`): science
-   (`/app/compare`, `/app/coincidences`, `/app/device`), muography (`/app/muography`), seismic
-   channel (`/app/seismic`), device-type catalogue and terminal (`/app/device-types`, spec 0098),
-   space weather and neutron monitors (`/app/external`, spec 0100), the admin area (`/app/admin`:
-   usage and quotas, admins, audit log, review queue, announcements) and account deletion
-   (`/app/account`), spec 0099. Agent: offline bundles and
-   GPS/RTC time provenance (spec 0100); historical import `muonhub-agent import <file>` into
-   history streams (spec 0103). App Check and Remote Config flags (spec 0099 Part 2; the admin
-   area's Feature flags section). The agent on Windows and macOS with installers (spec 0104;
-   macOS is checked at the laboratory). Manual jobs (silence alerts, usage readings, integrity
-   checks) and the notification centre `/app/notifications` (spec 0105; the jobs' identity waits for
-   his console steps, `operations/JOBS.md`). Docs: `science/MUOGRAPHY.md`, `science/OPEN-DATA.md`.
-2. **Next, group E:** B-M4-05 vault tooling, B-M4-10/11 proofs of
-   concept. Proposed for him: D12 (account deletion refused while the user owns stations), D13
-   (flags in Remote Config), D14 (imported history in its own history stream). Then G (proofs of concept), A (v5 parity),
-   F (migration tooling, never executed).
+1. **Built, waiting for his review on localhost** (`pnpm --filter @muonhub/web dev:local`, Demo button on
+   `/signin`):
+   - Science, muography, seismic channel, device types, external data, admin area, notifications
+     (specs 0095–0100, 0105).
+   - Complete recordings with a space per person (0108), one's own storage service (0109), experiments
+     (0110), public minutes (0107), ownership, deletion and transfer (0106).
+   - What v5 had and v6 lacked (0094): live window, `/live`, chart options, export, help, privacy, terms.
+   - Proofs of concept in `/app/lab` (0102), hidden in production until an admin turns them on.
+   - Tools without a screen: the v5 migration (0111), encrypted backup and restore (0112), the dataset
+     (`tools/dataset.py`), density inversion and geomagnetic cutoff (`tools/analysis`).
+2. **Waits for him:** the words of `/privacy` and `/terms`; D7 (vault repository), D8 (Zenodo), D9 (the two
+   instruments); the console steps of [`operations/JOBS.md`](operations/JOBS.md); a real v5 export for the
+   migration's dry run; whether deleted recordings that can still be recovered count against a person's space.
 3. **Deep audit of the tests** (his words, 2026-12-20: "queda pendiente hacer auditoria profunda de
    las pruebas porque seguramente no todas son necesarias"): keep only the tests that guard real
    behaviour, remove the rest. Known case: `StreamDashboard.test.tsx` fakes a partial provider (the
@@ -82,7 +78,7 @@ he approves the functionality.
    time; public per-minute data for public stations; how people without Ubuntu record (agent for
    Windows); file import through the agent; deleting a station; the admin panel.
 3. **Laboratory, reached over Tailscale** (tailnet `muonhub@`, user `hs-516`, password in the
-   main checkout's `private/`): `ec11t1399` is the display case (main CosmicWatch on `/dev/ttyACM0`,
+   maintainer's encrypted secrets): `ec11t1399` is the display case (main CosmicWatch on `/dev/ttyACM0`,
    read by v5 in Chrome); `hs-516` the internal lab. Read the detector without interrupting v5 with
    usbmon; **every sudo use only with his explicit authorization, naming the action.** Captures and
    scripts: `private/captures/`.

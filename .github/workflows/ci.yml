@@ -91,6 +91,9 @@ jobs:
       - name: Agent writing through the security rules (emulator)
         run: pnpm --filter @muonhub/agent test:emulator
 
+      - name: Jobs and the restore drill (emulator)
+        run: pnpm --filter @muonhub/jobs test:emulator
+
   web-e2e:
     name: web · end-to-end
     if: github.event_name != 'push'

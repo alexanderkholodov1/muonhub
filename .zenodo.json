@@ -1,0 +1,28 @@
+{
+  "title": "MuonHub",
+  "description": "An open-science platform for acquiring, storing, visualizing, comparing and analysing data from low-cost cosmic-ray detectors and related instruments, built for a research network across Latin America. Started at the USFQ physics laboratory (Quito, Ecuador).",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Kholodov, Alexander",
+      "affiliation": "Universidad San Francisco de Quito (USFQ)"
+    }
+  ],
+  "keywords": [
+    "cosmic rays",
+    "scintillator",
+    "CosmicWatch",
+    "muography",
+    "open science",
+    "Ecuador"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/alexanderkholodov1/MuonHub",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}
