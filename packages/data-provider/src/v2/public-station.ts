@@ -15,9 +15,37 @@ function round6(value: number): number {
   return Math.round(value * 1e6) / 1e6;
 }
 
+export interface ProjectionStats {
+  deviceCount: number;
+  active: boolean;
+  streams: v2.PublicStream[];
+}
+
+/** What visitors learn about a station's devices and streams: running streams first, newest first. */
+export function projectionStats(
+  devices: readonly v2.Device[],
+  streams: readonly v2.Stream[],
+): ProjectionStats {
+  const types = new Map(devices.map((d) => [d.id, d.deviceType.id]));
+  const rank = (s: v2.Stream): number => (s.status === "active" ? 0 : 1);
+  return {
+    deviceCount: devices.length,
+    active: devices.some((d) => d.status === "active"),
+    streams: [...streams]
+      .sort((a, b) => rank(a) - rank(b) || b.createdAt - a.createdAt)
+      .flatMap((s) => {
+        const deviceType = types.get(s.deviceId);
+        return deviceType === undefined
+          ? []
+          : [{ id: s.id, deviceType, history: s.origin === "import" }];
+      })
+      .slice(0, v2.PUBLIC_STREAMS_MAX),
+  };
+}
+
 export function buildPublicStation(
   station: v2.Station,
-  stats: { deviceCount: number; active: boolean },
+  stats: ProjectionStats,
   nowMs: number,
 ): v2.PublicStation {
   const { location, publicPrecision: precision } = station;
@@ -28,6 +56,7 @@ export function buildPublicStation(
     precision,
     deviceCount: stats.deviceCount,
     active: stats.active,
+    streams: stats.streams,
     updatedAt: nowMs,
   };
   let projection: v2.PublicStation;

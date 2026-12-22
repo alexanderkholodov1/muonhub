@@ -32,7 +32,6 @@ import {
   deleteField,
   doc,
   documentId,
-  getCountFromServer,
   getDocFromServer,
   getDocsFromServer,
   getFirestore,
@@ -111,11 +110,18 @@ import {
 } from "./session-restore.js";
 import { writeMinutesChunked } from "./minute-writer.js";
 import { createSampledApi, sampledSessionOf } from "./sampled.js";
-import { buildMinutePage, planMinuteRange, type MinuteRangeQuery } from "./pagination.js";
+import {
+  buildMinutePage,
+  planMinuteRange,
+  planPublicRange,
+  type MinuteRangeQuery,
+} from "./pagination.js";
 import {
   buildPublicStation,
   buildStationAccess,
   isPublic,
+  projectionStats,
+  type ProjectionStats,
   stripUndefined,
 } from "./public-station.js";
 import {
@@ -128,6 +134,7 @@ import {
 import { firebaseScience } from "./firebase-science.js";
 import { firebaseCatalogue } from "./catalogue.js";
 import { firebaseOperations } from "./operations.js";
+import { restRange, rtdbBase } from "./rtdb-rest.js";
 import { firebaseOwnership } from "./ownership.js";
 import { firebaseFlags } from "./flags.js";
 import { firebaseNotifications } from "./notifications.js";
@@ -467,17 +474,30 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
     }
   }
 
-  async function countDevices(
-    stationId: string,
-  ): Promise<{ deviceCount: number; active: boolean }> {
-    const devices = collection(fs, "devices");
-    const [all, active] = await Promise.all([
-      getCountFromServer(fsQuery(devices, where("stationId", "==", stationId))),
-      getCountFromServer(
-        fsQuery(devices, where("stationId", "==", stationId), where("status", "==", "active")),
-      ),
+  async function stationStats(stationId: string): Promise<ProjectionStats> {
+    const at = (name: string) => fsQuery(collection(fs, name), where("stationId", "==", stationId));
+    const [devices, streams] = await Promise.all([
+      listParsed(at("devices"), v2.DeviceSchema),
+      listParsed(at("streams"), v2.StreamSchema),
     ]);
-    return { deviceCount: all.data().count, active: active.data().count > 0 };
+    return projectionStats(devices.items, streams.items);
+  }
+
+  /**
+   * Keeps a public station's device and stream list current after a change. The change itself is
+   * already stored, so a failure here is reported and the owner's next refresh repairs it.
+   */
+  async function refreshIfPublic(stationId: string): Promise<void> {
+    try {
+      const station = await getParsed(docRef("stations", stationId), stationSchema);
+      if (station === null || !isPublic(station)) return;
+      await setDoc(
+        docRef("publicStations", stationId),
+        stripUndefined(buildPublicStation(station, await stationStats(stationId), now())),
+      );
+    } catch (cause) {
+      console.warn("public projection not refreshed", stationId, cause);
+    }
   }
 
   const stationSchema = v2.StationSchema;
@@ -667,7 +687,11 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
             ? [
                 [
                   docRef("publicStations", station.id),
-                  buildPublicStation(station, { deviceCount: 0, active: false }, station.updatedAt),
+                  buildPublicStation(
+                    station,
+                    { deviceCount: 0, active: false, streams: [] },
+                    station.updatedAt,
+                  ),
                 ] as [ReturnType<typeof docRef>, object],
               ]
             : []),
@@ -753,7 +777,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         );
         if (isPublic(next)) {
           if (affectsProjection) {
-            const stats = await countDevices(stationId);
+            const stats = await stationStats(stationId);
             batch.set(projectionRef, stripUndefined(buildPublicStation(next, stats, nextAt)));
           }
         } else if (isPublic(current)) {
@@ -793,12 +817,14 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         const station = await getParsed(docRef("stations", stationId), stationSchema);
         if (station === null) throw new DataProviderError("not-found");
         if (!isPublic(station)) throw invalid("The station is not public; it has no projection.");
-        const stats = await countDevices(stationId);
+        const stats = await stationStats(stationId);
         await setDoc(
           docRef("publicStations", stationId),
           stripUndefined(buildPublicStation(station, stats, now())),
         );
       }),
+    getPublicStation: (stationId) =>
+      guard(() => getParsed(docRef("publicStations", stationId), v2.PublicStationSchema)),
     listPublicStations: (options) =>
       guard(async (): Promise<Page<v2.PublicStation>> => {
         const n = options?.limit ?? MAX_LIST_LIMIT;
@@ -940,6 +966,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       guard(async () => {
         const device = parseOrInvalid(v2.DeviceSchema, input, "device");
         await createStrict([[docRef("devices", device.id), device]]);
+        await refreshIfPublic(device.stationId);
       }),
     getDevice: (id) => guard(() => getParsed(docRef("devices", id), v2.DeviceSchema)),
     listDevices: (stationId) =>
@@ -1053,6 +1080,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
             (existing as { stationId?: unknown } | null)?.stationId === stream.stationId,
         );
         await createStrict([[docRef("streams", stream.id), stream]]);
+        await refreshIfPublic(stream.stationId);
       }),
     getStream: (id) => guard(() => getParsed(docRef("streams", id), v2.StreamSchema)),
     listStreams: (stationId) =>
@@ -1178,6 +1206,15 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
           entries.push([child.key, child.val()] as const);
         });
         return buildMinutePage(entries, plan);
+      }),
+
+    readPublicMinutes: (streamId, query) =>
+      guard(async () => {
+        const plan = planPublicRange(query);
+        return buildMinutePage(
+          await restRange(rtdbBase(config), `minutes/${streamId}`, plan),
+          plan,
+        );
       }),
 
     // Sampled streams (spec 0097) ------------------------------------------------------------

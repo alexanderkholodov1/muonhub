@@ -17,6 +17,7 @@ import {
   ST_PRIV,
   ST_PUB,
   S_PRIV,
+  S_PUB,
   UID,
   dbAs,
   emulatorOn,
@@ -255,5 +256,25 @@ describeEmu("streamStation/{streamId}", () => {
     await assertFails(dbAs(env, "anon").ref(`streamStation/${S_PRIV}`).once("value"));
     await assertFails(dbAs(env, "stranger").ref(`streamStation/${S_PRIV}`).once("value"));
     await assertFails(dbAs(env, "owner").ref("streamStation").once("value"));
+  });
+});
+
+describeEmu("minutes of public stations without an account (spec 0107)", () => {
+  const page = (who: Who, streamId: string, limit: number) =>
+    dbAs(env, who).ref(`minutes/${streamId}`).orderByKey().limitToFirst(limit).once("value");
+  it("anyone reads bounded pages of a public station", async () => {
+    await assertSucceeds(page("anon", S_PUB, 1441));
+    await assertSucceeds(page("stranger", S_PUB, 1441));
+  });
+  it("denies unbounded or larger reads", async () => {
+    await assertFails(page("anon", S_PUB, 1442));
+    await assertFails(dbAs(env, "anon").ref(`minutes/${S_PUB}`).once("value"));
+    await assertFails(dbAs(env, "anon").ref(`minutes/${S_PUB}`).orderByKey().once("value"));
+    await assertFails(dbAs(env, "anon").ref("minutes").once("value"));
+  });
+  it("denies a private station, and a public one from the moment it turns private", async () => {
+    await assertFails(page("anon", S_PRIV, 10));
+    await assertSucceeds(dbAs(env, "owner").ref(`stationAccess/${ST_PUB}/public`).set(false));
+    await assertFails(page("anon", S_PUB, 10));
   });
 });

@@ -259,6 +259,10 @@ export const en = {
   "unit.celsius": "°C",
   "unit.percent": "%",
   "nav.network": "Network",
+  "network.station.notPublic": "This station does not exist or is not public.",
+  "network.station.detector": "Detector",
+  "network.station.detectorOption": "Detector {number} ({type})",
+  "network.station.noStreams": "This station has not recorded anything yet.",
   "network.title": "Network",
   "network.intro":
     "Every public MuonHub station and whether it is sending data now. Each owner chooses how precisely the station's location is shown; stations without a public point are listed but not placed on the map.",

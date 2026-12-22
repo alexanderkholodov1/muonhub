@@ -11,6 +11,7 @@ import { disableNetwork, enableNetwork, getFirestore } from "firebase/firestore"
 import { v2 } from "@muonhub/shared";
 import { createFirebaseProviderV2 } from "./firebase-provider.js";
 import type { DataProviderV2 } from "./interface.js";
+import type { Page } from "./quarantine.js";
 import { daySummary, minute } from "./fixtures.js";
 
 const authHost = process.env["FIREBASE_AUTH_EMULATOR_HOST"];
@@ -352,13 +353,14 @@ describeEmu("data layer v2 against the emulators", () => {
     expect((await owner.provider.getSession(streamId, "session-1"))?.id).toBe("session-1");
   });
 
-  it("refuses a future minute and denies anonymous and stranger reads of minutes", async () => {
+  it("refuses a future minute and denies non-members a read larger than the public page", async () => {
     await expect(
       owner.provider.writeMinutes(streamId, [
         minute(0, { ts: minuteNow() + 10 * 60_000, sessionId: "session-1" }),
       ]),
     ).rejects.toMatchObject({ code: "permission-denied" });
-    const range = { fromTs: minuteNow() - 3_600_000, toTs: minuteNow() + 60_000 };
+    // Larger than a visitor's page of a public station (spec 0107): only members may read it.
+    const range = { fromTs: minuteNow() - 3_600_000, toTs: minuteNow() + 60_000, limit: 2000 };
     await expect(anonymous.readMinutes(streamId, range)).rejects.toMatchObject({
       code: "permission-denied",
     });
@@ -380,7 +382,8 @@ describeEmu("data layer v2 against the emulators", () => {
 
   it("shares with a viewer, who can read minutes but not write; removal revokes", async () => {
     await owner.provider.addMember(station.id, viewer.uid, "viewer");
-    const range = { fromTs: minuteNow() - 3_600_000, toTs: minuteNow() + 60_000 };
+    // Larger than a visitor's page of a public station (spec 0107): only members may read it.
+    const range = { fromTs: minuteNow() - 3_600_000, toTs: minuteNow() + 60_000, limit: 2000 };
     expect((await viewer.provider.readMinutes(streamId, range)).items.length).toBeGreaterThan(0);
     expect((await viewer.provider.listSharedWithMe()).items.map((s) => s.station.id)).toContain(
       station.id,
@@ -451,6 +454,37 @@ describeEmu("data layer v2 against the emulators", () => {
     expect((await owner.provider.getStatus(streamId))?.rawRatePerMin).toBe(12);
     expect((await anonymous.getStatusPublic(streamId))?.agentOnline).toBe(true);
     await expect(anonymous.getStatus(streamId)).rejects.toMatchObject({
+      code: "permission-denied",
+    });
+  });
+
+  it("a visitor without an account finds the streams of a public station and reads them", async () => {
+    await owner.provider.refreshPublicProjection(station.id);
+    const seen = await anonymous.getPublicStation(station.id);
+    expect(seen?.streams?.map((s) => s.id)).toContain(streamId);
+    expect(JSON.stringify(seen)).not.toContain(owner.uid);
+    const toTs = minuteNow() + 60_000;
+    const query = { fromTs: toTs - 7 * 86_400_000, toTs };
+    const mine = await owner.provider.readMinutes(streamId, query);
+    const theirs = await anonymous.readPublicMinutes(streamId, query);
+    expect(mine.items.length).toBeGreaterThan(0);
+    expect(theirs.items).toEqual(mine.items);
+    const paged: v2.MinuteRecord[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Page<v2.MinuteRecord> = await anonymous.readPublicMinutes(streamId, {
+        ...query,
+        limit: 7,
+        cursor,
+      });
+      paged.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    expect(paged).toEqual(mine.items);
+    await expect(
+      anonymous.readPublicMinutes(streamId, { ...query, fromTs: query.fromTs - 60_000 }),
+    ).rejects.toMatchObject({ code: "invalid-argument" });
+    await expect(anonymous.readPublicMinutes(newStreamId(), query)).rejects.toMatchObject({
       code: "permission-denied",
     });
   });

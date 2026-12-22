@@ -440,7 +440,8 @@ service cloud.firestore {
     function validPublicStation(d, sid) {
       return d.keys().hasAll(['schemaVersion', 'id', 'name', 'precision', 'deviceCount', 'active', 'updatedAt'])
         && d.keys().hasOnly(['schemaVersion', 'id', 'name', 'precision', 'point', 'city', 'countryCode',
-          'deviceCount', 'active', 'updatedAt'])
+          'deviceCount', 'active', 'streams', 'updatedAt'])
+        && (!('streams' in d) || (d.streams is list && d.streams.size() <= 20))
         && d.schemaVersion == 2
         && d.id == sid
         && str(d.name, 1, 120)
@@ -457,6 +458,11 @@ service cloud.firestore {
       // List queries must carry `limit <= 100` (paged; no single-query scrape of the collection).
       allow get: if true;
       allow list: if request.query.limit <= 100;
+      // Editors (the agent among them) keep the device and stream list current, nothing else.
+      allow update: if signedIn()
+        && isStationEditor(stationId)
+        && validPublicStation(request.resource.data, stationId)
+        && onlyChanged(['deviceCount', 'active', 'streams', 'updatedAt']);
       allow create, update: if signedIn()
         && (getAfter(stationPath(stationId)).data.ownerUid == me() || isAdmin())
         && validPublicStation(request.resource.data, stationId)

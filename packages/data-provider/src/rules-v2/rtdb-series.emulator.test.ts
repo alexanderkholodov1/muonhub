@@ -204,9 +204,6 @@ describeEmu("minutes/{streamId} — reads and range queries", () => {
       await assertFails(range(who, S_PRIV));
     });
   }
-  it("denies anonymous reads of minutes even for a public station (day summaries only)", async () => {
-    await assertFails(range("anon", S_PUB));
-  });
   it("denies reading the whole minutes tree", async () => {
     await assertFails(dbAs(env, "owner").ref("minutes").once("value"));
   });

@@ -22,8 +22,11 @@ export interface StreamMinutes {
   readonly lastOkAt: number | null;
 }
 
+/** Reads one page of minutes; a member's or a visitor's (spec 0107). */
+export type MinuteReader = Pick<dp.DataProviderV2, "readMinutes">;
+
 async function readRange(
-  provider: dp.DataProviderV2,
+  provider: MinuteReader,
   streamId: string,
   fromTs: number,
   toTs: number,
@@ -34,7 +37,7 @@ async function readRange(
     const page: dp.Page<v2.MinuteRecord> = await provider.readMinutes(streamId, {
       fromTs,
       toTs,
-      limit: 2000,
+      limit: 1440,
       cursor,
     });
     out.push(...page.items);
@@ -44,7 +47,7 @@ async function readRange(
 }
 
 export function useStreamMinutes(
-  provider: dp.DataProviderV2 | null,
+  provider: MinuteReader | null,
   streamId: string,
   hours: number,
   refreshMs = MINUTE_MS,

@@ -175,7 +175,14 @@ export function NetworkPage(): ReactNode {
                     key={s.id}
                     className="rounded-xl border border-border bg-surface p-5 shadow-sm"
                   >
-                    <p className="text-lg font-semibold">{s.name}</p>
+                    <p className="text-lg font-semibold">
+                      <Link
+                        className="underline-offset-4 hover:underline"
+                        href={`/network/station?id=${encodeURIComponent(s.id)}`}
+                      >
+                        {s.name}
+                      </Link>
+                    </p>
                     <p className="text-secondary">{placeText(s) ?? t("network.hidden")}</p>
                     <p className="mt-3 text-sm text-secondary">
                       {t("network.devices", { count: s.deviceCount })}

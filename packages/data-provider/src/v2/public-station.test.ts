@@ -10,7 +10,7 @@ import {
 } from "./public-station.js";
 import { station } from "./fixtures.js";
 
-const stats = { deviceCount: 2, active: true };
+const stats = { deviceCount: 2, active: true, streams: [] };
 
 describe("buildPublicStation", () => {
   it.each(["exact", "approximate", "city", "country", "hidden"] as const)(

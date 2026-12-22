@@ -40,6 +40,10 @@ export const es: Partial<Record<MessageKey, string>> = {
   "notFound.back": "Ir a la página de inicio",
   "state.loading": "Cargando…",
   "state.retry": "Reintentar",
+  "network.station.notPublic": "Esta estación no existe o no es pública.",
+  "network.station.detector": "Detector",
+  "network.station.detectorOption": "Detector {number} ({type})",
+  "network.station.noStreams": "Esta estación todavía no registró nada.",
   "network.title": "Red",
   "network.intro":
     "Cada estación pública de MuonHub y si está enviando datos ahora. Cada dueño elige con qué precisión se muestra la ubicación; las estaciones sin punto público se listan, pero no aparecen en el mapa.",

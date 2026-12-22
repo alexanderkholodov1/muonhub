@@ -142,6 +142,8 @@ export interface StationsApi {
    * Public projections, in id order. The rules require a page size of at most 100, so this is
    * paged: pass `nextCursor` back until it is `null`. A full page may be followed by an empty one.
    */
+  /** One public projection, or null. Readable without an account. */
+  getPublicStation(stationId: string): Promise<v2.PublicStation | null>;
   listPublicStations(options?: {
     limit?: number;
     cursor?: string | null;
@@ -288,6 +290,11 @@ export interface MinutesApi {
   writeMinutes(streamId: string, records: readonly v2.MinuteRecord[]): Promise<WriteMinutesResult>;
   /** Cursor-paginated range read, `fromTs` inclusive and `toTs` exclusive, oldest first. */
   readMinutes(streamId: string, query: MinuteRangeQuery): Promise<Page<v2.MinuteRecord>>;
+  /**
+   * The same read for a public station, without an account and without opening a Realtime Database
+   * connection (spec 0107): at most 7 days per query and 1440 minutes per page.
+   */
+  readPublicMinutes(streamId: string, query: MinuteRangeQuery): Promise<Page<v2.MinuteRecord>>;
 }
 
 export interface DaySummariesApi {

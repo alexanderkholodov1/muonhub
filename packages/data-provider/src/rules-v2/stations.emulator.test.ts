@@ -29,6 +29,7 @@ import {
   ST_OTHER,
   ST_PRIV,
   ST_PUB,
+  S_PUB,
   UID,
   emulatorOn,
   fsAs,
@@ -428,7 +429,15 @@ describeEmu("publicStations/{id}", () => {
       setDoc(doc(fsAs(env, "admin"), `publicStations/${ST_PUB}`), projection(stPub(), 2)),
     );
   });
-  for (const who of ["editor", "viewer", "stranger", "anon"] as const) {
+  it("an editor refreshes the device and stream list, never what the owner made public", async () => {
+    const ref = doc(fsAs(env, "editor"), `publicStations/${ST_PUB}`);
+    const streams = [{ id: S_PUB, deviceType: "cosmicwatch-v3x", history: false }];
+    await assertSucceeds(updateDoc(ref, { streams, deviceCount: 2, updatedAt: now() }));
+    await assertFails(updateDoc(ref, { name: "Renamed" }));
+    await assertFails(updateDoc(ref, { city: "Elsewhere" }));
+    await assertFails(updateDoc(ref, { streams: Array.from({ length: 21 }, () => streams[0]) }));
+  });
+  for (const who of ["viewer", "stranger", "anon"] as const) {
     it(`denies ${who} writing the projection`, async () => {
       await assertFails(
         setDoc(doc(fsAs(env, who), `publicStations/${ST_PUB}`), projection(stPub(), 5)),

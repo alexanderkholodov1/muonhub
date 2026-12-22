@@ -87,6 +87,16 @@ export const OwnershipTransferSchema = z.strictObject({
  * `publicStations/{stationId}` — what anonymous visitors may read. Location is already rounded to
  * the owner's precision; no email, uid list, or exact coordinates.
  */
+/** At most this many streams are listed in a public projection (spec 0107 FR2). */
+export const PUBLIC_STREAMS_MAX = 20;
+
+/** A stream as visitors see it: no label, name or account id. */
+export const PublicStreamSchema = z.strictObject({
+  id: RandomIdSchema,
+  deviceType: IdSchema,
+  history: z.boolean(),
+});
+
 export const PublicStationSchema = z
   .strictObject({
     schemaVersion: SchemaVersionSchema,
@@ -101,6 +111,8 @@ export const PublicStationSchema = z
     countryCode: CountryCodeSchema.optional(),
     deviceCount: z.number().int().nonnegative(),
     active: z.boolean(),
+    /** Absent in projections written before spec 0107. */
+    streams: z.array(PublicStreamSchema).max(PUBLIC_STREAMS_MAX).optional(),
     updatedAt: EpochMsSchema,
   })
   .superRefine((p, ctx) => {
@@ -135,4 +147,5 @@ export type MemberRole = z.infer<typeof MemberRoleSchema>;
 export type StationMember = z.infer<typeof StationMemberSchema>;
 export type OwnershipOffer = z.infer<typeof OwnershipOfferSchema>;
 export type OwnershipTransfer = z.infer<typeof OwnershipTransferSchema>;
+export type PublicStream = z.infer<typeof PublicStreamSchema>;
 export type PublicStation = z.infer<typeof PublicStationSchema>;

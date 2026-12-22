@@ -10,6 +10,22 @@ import { parseEntries, type Page } from "./quarantine.js";
 export const DEFAULT_PAGE_SIZE = 1000;
 export const MAX_PAGE_SIZE = 5000;
 
+/** Anonymous reads of public stations (spec 0107): the rules cap a query at one more than this. */
+export const PUBLIC_PAGE_SIZE = 1440;
+export const PUBLIC_RANGE_MS = 7 * 86_400_000;
+
+export function planPublicRange(query: MinuteRangeQuery): MinuteRangePlan {
+  if (query.toTs - query.fromTs > PUBLIC_RANGE_MS) {
+    throw new DataProviderError("invalid-argument", {
+      message: "Public data is read at most 7 days at a time.",
+    });
+  }
+  return planMinuteRange({
+    ...query,
+    limit: Math.min(query.limit ?? PUBLIC_PAGE_SIZE, PUBLIC_PAGE_SIZE),
+  });
+}
+
 export interface MinuteRangeQuery {
   /** Inclusive start (UTC ms). */
   fromTs: number;

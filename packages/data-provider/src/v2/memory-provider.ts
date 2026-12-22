@@ -32,8 +32,13 @@ import {
 } from "./live-window.js";
 import { writeMinutesChunked } from "./minute-writer.js";
 import { createSampledApi, sampledSessionOf } from "./sampled.js";
-import { buildMinutePage, planMinuteRange } from "./pagination.js";
-import { buildPublicStation, isPublic } from "./public-station.js";
+import { buildMinutePage, planMinuteRange, planPublicRange } from "./pagination.js";
+import {
+  buildPublicStation,
+  isPublic,
+  projectionStats,
+  type ProjectionStats,
+} from "./public-station.js";
 import { describeFailure, parseEntries, type ListResult, type Page } from "./quarantine.js";
 import { memoryScience } from "./memory-science.js";
 import { memoryCatalogue } from "./catalogue.js";
@@ -362,11 +367,22 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
         }
       }, handlers);
 
-  const countDevices = (stationId: string): { deviceCount: number; active: boolean } => {
-    const devices = listDocs("devices", v2.DeviceSchema).items.filter(
-      (d) => d.stationId === stationId,
+  const stationStats = (stationId: string): ProjectionStats => {
+    const at = <T extends { stationId: string }>(r: ListResult<T>): T[] =>
+      r.items.filter((i) => i.stationId === stationId);
+    return projectionStats(
+      at(listDocs("devices", v2.DeviceSchema)),
+      at(listDocs("streams", v2.StreamSchema)),
     );
-    return { deviceCount: devices.length, active: devices.some((d) => d.status === "active") };
+  };
+  const refreshIfPublic = (stationId: string): void => {
+    if (!store.docs.has(`publicStations/${stationId}`)) return;
+    const station = getDocOrNull(`stations/${stationId}`, v2.StationSchema);
+    if (station === null) return;
+    store.docs.set(
+      `publicStations/${stationId}`,
+      buildPublicStation(station, stationStats(stationId), now()),
+    );
   };
 
   const provider: DataProviderV2 = {
@@ -514,7 +530,11 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       if (isPublic(station)) {
         createDoc(
           `publicStations/${station.id}`,
-          buildPublicStation(station, { deviceCount: 0, active: false }, station.updatedAt),
+          buildPublicStation(
+            station,
+            { deviceCount: 0, active: false, streams: [] },
+            station.updatedAt,
+          ),
         );
       }
     },
@@ -571,7 +591,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
         if (["name", "location", "publicPrecision", "visibility"].some((k) => k in changed)) {
           store.docs.set(
             `publicStations/${stationId}`,
-            buildPublicStation(next, countDevices(stationId), at),
+            buildPublicStation(next, stationStats(stationId), at),
           );
         }
       } else store.docs.delete(`publicStations/${stationId}`);
@@ -582,8 +602,11 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       if (!isPublic(station)) fail("The station is not public; it has no projection.");
       store.docs.set(
         `publicStations/${stationId}`,
-        buildPublicStation(station, countDevices(stationId), now()),
+        buildPublicStation(station, stationStats(stationId), now()),
       );
+    },
+    async getPublicStation(stationId) {
+      return getDocOrNull(`publicStations/${stationId}`, v2.PublicStationSchema);
     },
     async listPublicStations(opts) {
       const n = opts?.limit ?? 100;
@@ -631,6 +654,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
     async createDevice(input) {
       const d = validate(v2.DeviceSchema, input, "device");
       createDoc(`devices/${d.id}`, d);
+      refreshIfPublic(d.stationId);
     },
     async getDevice(id) {
       return getDocOrNull(`devices/${id}`, v2.DeviceSchema);
@@ -697,6 +721,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       const s = validate(v2.StreamSchema, input, "stream");
       streamSince(s, options);
       createDoc(`streams/${s.id}`, s);
+      refreshIfPublic(s.stationId);
     },
     async getStream(id) {
       return getDocOrNull(`streams/${id}`, v2.StreamSchema);
@@ -784,6 +809,14 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
         entries.filter(([k]) => k < plan.endKey).slice(0, plan.fetchLimit),
         plan,
       );
+    },
+
+    async readPublicMinutes(streamId, query): Promise<Page<v2.MinuteRecord>> {
+      const plan = planPublicRange(query);
+      const stream = getDocOrNull(`streams/${streamId}`, v2.StreamSchema);
+      if (stream === null || !store.docs.has(`publicStations/${stream.stationId}`))
+        throw new DataProviderError("permission-denied");
+      return provider.readMinutes(streamId, { ...query, limit: plan.limit });
     },
 
     // Sampled streams (spec 0097): same write-once key-value layout as minutes.
