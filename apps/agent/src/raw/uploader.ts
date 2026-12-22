@@ -29,6 +29,7 @@ export interface RawUploadStatus {
 
 export interface RawUploaderDeps {
   store: Pick<LocalStore, "rawLinesAfter" | "getSession" | "getMeta" | "setMeta">;
+  /** `putRawPiece` goes to MuonHub or to the person's own project (spec 0109). */
   provider: Pick<dp.DataProviderV2, "getStream" | "putRawPiece">;
   reporter: Pick<Reporter, "report" | "raise" | "clear">;
   isSignedIn: () => boolean;

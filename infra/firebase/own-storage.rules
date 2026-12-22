@@ -1,0 +1,14 @@
+// Rules for YOUR OWN Firebase project, when it keeps your complete recordings (MuonHub spec 0109).
+// Replace YOUR_USER_ID with the User UID shown in Authentication > Users of your project. Add more
+// accounts to the list if other people or computers need access.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /muonhubRaw/{path=**} {
+      allow read, write: if request.auth != null && request.auth.uid in ['YOUR_USER_ID'];
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

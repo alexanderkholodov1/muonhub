@@ -243,3 +243,26 @@ describeEmu("recording mode", () => {
     await assertFails(set("owner", { recording: "other" }));
   });
 });
+
+/** Spec 0109 FR2. */
+describeEmu("own project", () => {
+  const link = (over: object = {}) => ({
+    uid: UID.owner,
+    kind: "firebase",
+    apiKey: "AIzaSyExample0123456789",
+    projectId: "my-muons",
+    updatedAt: now(),
+    ...over,
+  });
+  const at = (who: Who) => doc(fsAs(env, who), `ownStorage/${UID.owner}`);
+  it("only its person reads and writes it, and it holds no password", async () => {
+    await assertFails(setDoc(at("owner"), link({ password: "x" })));
+    await assertFails(setDoc(at("owner"), link({ projectId: "https://evil.example" })));
+    await assertSucceeds(setDoc(at("owner"), link()));
+    for (const who of ["stranger", "agent", "admin", "anon"] as const) {
+      await assertFails(getDoc(at(who)));
+      await assertFails(setDoc(at(who), link()));
+    }
+    await assertSucceeds(deleteDoc(at("owner")));
+  });
+});

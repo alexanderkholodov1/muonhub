@@ -8,6 +8,7 @@ import React from "react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { v2 as dp } from "@muonhub/data-provider";
 import type { PublicConfig } from "@/lib/config";
+import { OwnStorageRoot } from "@/features/recordings/OwnStorageContext";
 
 const Context = createContext<dp.DataProviderV2 | null>(null);
 
@@ -49,7 +50,11 @@ export function DataProviderRoot(props: {
     browserProvider.current ??= createBrowserProvider(props.config);
     setProvider(browserProvider.current);
   }, [props.provider, props.config]);
-  return <Context.Provider value={provider}>{props.children}</Context.Provider>;
+  return (
+    <Context.Provider value={provider}>
+      <OwnStorageRoot>{props.children}</OwnStorageRoot>
+    </Context.Provider>
+  );
 }
 
 /** The provider, or null while the static page has not hydrated in the browser yet. */

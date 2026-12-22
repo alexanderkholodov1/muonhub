@@ -10,11 +10,11 @@ import {
   openSync,
   readFileSync,
   renameSync,
-  statSync,
   unlinkSync,
   writeSync,
 } from "node:fs";
 import { dirname } from "node:path";
+import { openToOthers } from "../platform/private-file.js";
 
 export interface CredentialStore {
   /** The stored refresh token, or null when absent. Throws when the file is not private. */
@@ -27,10 +27,10 @@ export function createFileCredentialStore(path: string): CredentialStore {
   return {
     read() {
       if (!existsSync(path)) return null;
-      const mode = statSync(path).mode & 0o777;
-      if ((mode & 0o077) !== 0) {
+      const mode = openToOthers(path);
+      if (mode !== null) {
         throw new Error(
-          `credential file ${path} has mode ${mode.toString(8)}; refusing to use it (must be 0600)`,
+          `credential file ${path} has mode ${mode}; refusing to use it (must be 0600)`,
         );
       }
       const text = readFileSync(path, "utf8").trim();

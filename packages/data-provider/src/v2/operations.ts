@@ -303,6 +303,7 @@ export function memoryOperations(h: MemoryOperationsHelpers): OperationsApi {
             if (user !== null) h.deleteDoc(`usernames/${user.username}`);
             h.deleteDoc(`publicProfiles/${uid}`);
             h.deleteDoc(`storageUse/${uid}`);
+            h.deleteDoc(`ownStorage/${uid}`);
             h.deleteDoc(`users/${uid}`);
           },
           async removeSignIn() {
@@ -470,6 +471,7 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
               }
               batch.delete(doc(fs, "publicProfiles", uid));
               batch.delete(doc(fs, "users", uid));
+              batch.delete(doc(fs, "ownStorage", uid));
               // The space counter goes too, unless a station still charged to it could not be
               // settled; the purge job corrects that one (spec 0108 FR9).
               await deleteDoc(doc(fs, "storageUse", uid)).catch((error: unknown) => {

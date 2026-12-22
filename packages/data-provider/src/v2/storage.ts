@@ -5,12 +5,14 @@
 import {
   Bytes,
   collection,
+  deleteDoc,
   deleteField,
   doc,
   increment,
   orderBy,
   query,
   runTransaction,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -60,6 +62,10 @@ export interface StorageApi {
    * owner, who can no longer read the station.
    */
   settleStationStorage(stationId: string, payer?: string): Promise<void>;
+  /** The user's own project (spec 0109), or null. */
+  getOwnStorage(): Promise<v2.OwnStorageLink | null>;
+  /** Saves it, or forgets it with null; the recordings already there are not touched. */
+  setOwnStorage(link: Pick<v2.OwnStorageLink, "apiKey" | "projectId"> | null): Promise<void>;
   /** Admins only. */
   setStorageLimit(uid: string, limitBytes: number): Promise<void>;
 }
@@ -87,6 +93,16 @@ function overview(
   };
 }
 
+function ownLink(
+  uid: string,
+  link: Pick<v2.OwnStorageLink, "apiKey" | "projectId">,
+  updatedAt: number,
+): v2.OwnStorageLink {
+  const r = v2.OwnStorageLinkSchema.safeParse({ uid, kind: "firebase", ...link, updatedAt });
+  if (!r.success) throw new DataProviderError("invalid-argument", { cause: r.error });
+  return r.data;
+}
+
 const fits = (
   payer: string,
   bytes: number,
@@ -110,13 +126,15 @@ export interface MemoryStorageHelpers {
   getDocOrNull<T>(path: string, schema: { parse(v: unknown): T }): T | null;
   putDoc(path: string, value: unknown): void;
   hasDoc(path: string): boolean;
+  deleteDoc(path: string): void;
   listDocs<T>(prefix: string, schema: { parse(v: unknown): T }): ListResult<T>;
   stations(): Pick<StationsApi, "listMyStations">;
 }
 
 const BytesSchema = {
   parse(v: unknown): Uint8Array {
-    if (v instanceof Uint8Array) return v;
+    // `isView`, not `instanceof`: a cloned array can come from another realm (jsdom).
+    if (ArrayBuffer.isView(v)) return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
     throw new Error("not bytes");
   },
 };
@@ -252,6 +270,14 @@ export function memoryStorage(h: MemoryStorageHelpers): StorageApi {
     },
     async settleStationStorage(stationId) {
       settle(stationId);
+    },
+    async getOwnStorage() {
+      return h.getDocOrNull(`ownStorage/${h.requireUid()}`, v2.OwnStorageLinkSchema);
+    },
+    async setOwnStorage(link) {
+      const uid = h.requireUid();
+      if (link === null) h.deleteDoc(`ownStorage/${uid}`);
+      else h.putDoc(`ownStorage/${uid}`, ownLink(uid, link, h.now()));
     },
     async setStorageLimit(uid, limitBytes) {
       if (!h.hasDoc(`admins/${h.requireUid()}`)) throw new DataProviderError("permission-denied");
@@ -465,6 +491,15 @@ export function firebaseStorage(h: FirebaseStorageHelpers): StorageApi {
         const station = await h.getParsed(at.station(stationId), v2.StationSchema);
         if (station === null) throw new DataProviderError("not-found");
         await settle(stationId, payerOf(station));
+      }),
+    getOwnStorage: () =>
+      guard(() => h.getParsed(doc(fs, "ownStorage", h.requireUid()), v2.OwnStorageLinkSchema)),
+    setOwnStorage: (link) =>
+      guard(async () => {
+        const uid = h.requireUid();
+        const ref = doc(fs, "ownStorage", uid);
+        if (link === null) await deleteDoc(ref);
+        else await setDoc(ref, ownLink(uid, link, h.now()));
       }),
     setStorageLimit: (uid, limitBytes) =>
       guard(async () => {

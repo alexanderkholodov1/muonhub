@@ -1103,6 +1103,21 @@ service cloud.firestore {
           == after.bytes + after.trashBytes - counter(before, 'bytes') - counter(before, 'trashBytes');
     }
 
+    // How to reach the person's own project (spec 0109): public values of Firebase, never a password.
+    match /ownStorage/{uid} {
+      allow get, delete: if signedIn() && uid == me();
+      allow list: if false;
+      allow create, update: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['uid', 'kind', 'apiKey', 'projectId', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.kind == 'firebase'
+        && request.resource.data.apiKey is string
+        && request.resource.data.apiKey.matches('^[A-Za-z0-9_-]{10,100}$')
+        && request.resource.data.projectId is string
+        && request.resource.data.projectId.matches('^[a-z][a-z0-9-]{4,29}$')
+        && recentMs(request.resource.data.updatedAt);
+    }
+
     match /storageTotals/{id} {
       allow get: if signedIn();
       allow list, delete: if false;

@@ -12,6 +12,8 @@ import { DataProviderRoot } from "@/lib/data/DataProviderContext";
 import { t } from "@/i18n/t";
 import { RecordingSection } from "./RecordingSection";
 import { SpaceNotice, SpaceSection } from "./Space";
+import { readFirebaseConfig } from "./own-link";
+import { OwnRecordings } from "./OwnStorage";
 import { piecesToRows } from "./pieces";
 
 afterEach(cleanup);
@@ -75,6 +77,80 @@ async function world() {
     );
   return { store, provider, me, station, stream, from, text, bytes: data.length, show };
 }
+
+/** A person's own project, in memory. */
+function fakeOwn(password: string, corrupt = false): dp.OwnStorage {
+  const kept = new Map<string, dp.RawPieceUpload>();
+  let uid: string | null = null;
+  return {
+    projectId: "my-muons",
+    uid: () => uid,
+    signIn: async (_email, typed) => {
+      if (typed !== password) throw new dp.DataProviderError("invalid-credentials");
+      uid = "me";
+      return { uid };
+    },
+    signOut: async () => undefined,
+    getRefreshToken: () => null,
+    restore: async () => undefined,
+    putRawPiece: async (u) => {
+      kept.set(u.piece.id, u);
+      return "stored";
+    },
+    listRawPieces: async () => ({
+      items: [...kept.values()].map((u) => u.piece),
+      quarantine: { count: 0, samples: [] },
+    }),
+    getRawPieceData: async (_s, id) =>
+      corrupt ? new Uint8Array([0]) : (kept.get(id)?.data ?? new Uint8Array()),
+  };
+}
+
+describe("the person's own project (spec 0109)", () => {
+  const open = async (w: Awaited<ReturnType<typeof world>>, own: dp.OwnStorage) => {
+    const user = userEvent.setup();
+    await w.provider.setOwnStorage({ apiKey: "AIzaSyExample0123", projectId: "my-muons" });
+    const live = (await w.provider.listRawPieces(w.stream.id)).items;
+    const results: { ok: boolean; text: string }[] = [];
+    w.show(
+      <OwnRecordings
+        streamId={w.stream.id}
+        live={live}
+        canMove
+        onMoved={(m) => void results.push(m)}
+        connect={() => own}
+      />,
+    );
+    await user.type(await screen.findByLabelText(t("own.email")), "me@example.org");
+    await user.type(screen.getByLabelText(t("own.password")), "secret1");
+    await user.click(screen.getByRole("button", { name: t("own.open") }));
+    await user.click(await screen.findByRole("button", { name: /Move .* from MuonHub/ }));
+    await waitFor(() => expect(results).toHaveLength(1));
+    return results[0];
+  };
+  it("moves the recordings there and frees the space in MuonHub", async () => {
+    const w = await world();
+    const own = fakeOwn("secret1");
+    expect(await open(w, own)).toMatchObject({ ok: true });
+    expect((await own.listRawPieces(w.stream.id)).items).toHaveLength(1);
+    expect((await w.provider.getStorageOverview()).bytes).toBe(0);
+  });
+  it("keeps MuonHub's copy when what comes back is not the same", async () => {
+    const w = await world();
+    expect(await open(w, fakeOwn("secret1", true))).toMatchObject({ ok: false });
+    expect((await w.provider.getStorageOverview()).bytes).toBe(w.bytes);
+  });
+  it("reads the configuration as Firebase shows it", () => {
+    const want = { apiKey: "AIzaSy-x_1", projectId: "my-muons" };
+    expect(
+      readFirebaseConfig(
+        'const firebaseConfig = {\n apiKey: "AIzaSy-x_1",\n projectId: "my-muons" };',
+      ),
+    ).toEqual(want);
+    expect(readFirebaseConfig(JSON.stringify(want))).toEqual(want);
+    expect(readFirebaseConfig("hello")).toBeNull();
+  });
+});
 
 describe("complete recordings on the web", () => {
   it("lets the owner choose, says what a conversion loses, converts and restores", async () => {

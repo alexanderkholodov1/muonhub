@@ -23,6 +23,7 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
+import type { v2 } from "@muonhub/shared";
 import {
   NEW_STATION,
   OLD_TRANSFER,

@@ -325,6 +325,37 @@ export const en = {
   "recording.restore": "Bring the complete recordings back",
   "recording.restored": "The complete recordings are back.",
   "recording.restore.full": "They do not fit in the space of the station's owner.",
+  "own.title": "Your own storage service",
+  "own.lead":
+    "Keep the complete recordings in your own Firebase project instead of in MuonHub. It is free up to 1 GB, and only you control it.",
+  "own.current": "Connected project: {project}",
+  "own.forget": "Disconnect",
+  "own.forgotten": "Disconnected. What is already in your project stays there.",
+  "own.saved":
+    "Saved. Open a detector to see or move its recordings. For new ones, connect the recording computer too: muonhub-agent own-storage connect.",
+  "own.step.project":
+    "At console.firebase.google.com create a project (free plan) with a Firestore database.",
+  "own.step.account": "In Authentication, turn on email and password and add a user for yourself.",
+  "own.step.rules":
+    "In Firestore, Rules, paste these rules with the User UID of that user in place of YOUR_USER_ID:",
+  "own.step.rulesLink": "rules to paste",
+  "own.step.config": "In Project settings add a web app and copy its configuration here.",
+  "own.config": "Configuration of the web app",
+  "own.config.invalid": "The configuration needs apiKey and projectId.",
+  "own.save": "Connect",
+  "own.connectLink": "Keep the complete recordings in your own service",
+  "own.recordings": "In your project {project}",
+  "own.email": "Email in your project",
+  "own.password": "Password in your project",
+  "own.passwordHelp":
+    "The password goes only to your project. MuonHub does not receive it, and it is asked again when you reload the page.",
+  "own.open": "Open",
+  "own.refused": "Your project refuses this account. Add the user {uid} to its Firestore rules.",
+  "own.empty": "No recordings of this detector there yet.",
+  "own.stored": "{size} saved there.",
+  "own.move": "Move {size} from MuonHub to your project",
+  "own.moved": "Moved. {size} freed in MuonHub.",
+  "own.progress": "{done} of {total}",
   "space.title": "Space for complete recordings",
   "space.used": "{used} in use of {limit}",
   "space.left": "At the pace of the last 7 days it lasts about {days} more days.",
@@ -333,7 +364,8 @@ export const en = {
   "space.full": "Your space for complete recordings is full.",
   "space.safe":
     "Nothing is lost: the rows per minute keep uploading, and the complete recording stays on the recording computer until there is room.",
-  "space.free": "To free space, open a detector and convert its recordings to simplified.",
+  "space.free":
+    "To free space, open a detector and convert its recordings to simplified, or move them to your own service.",
   "space.manage": "See the space",
   "space.station": "{size} in use",
   "dashboard.session.active": "recording",

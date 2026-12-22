@@ -15,7 +15,8 @@ import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { formatTime } from "@/features/dashboard/format";
-import { DAY_MS, downloadPieces, formatSize, minutesWithoutRow, sizeOf } from "./pieces";
+import { OwnRecordings } from "./OwnStorage";
+import { DAY_MS, downloadPieces, formatSize, minutesWithoutRow, saveBlob, sizeOf } from "./pieces";
 
 const AGES = [0, 7, 30] as const;
 
@@ -86,12 +87,10 @@ export function RecordingSection({
   const download = (): Promise<void> =>
     run(async () => {
       setProgress(0);
-      const url = URL.createObjectURL(await downloadPieces(provider, stream.id, live, setProgress));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `muonhub-${stream.id}-complete.tsv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      saveBlob(
+        await downloadPieces(provider, stream.id, live, setProgress),
+        `muonhub-${stream.id}-complete.tsv`,
+      );
       return null;
     });
 
@@ -233,6 +232,17 @@ export function RecordingSection({
             {t("recording.restore")}
           </Button>
         </div>
+      )}
+      {state.status === "ready" && canChoose && (
+        <OwnRecordings
+          streamId={stream.id}
+          live={live}
+          canMove={role === "owner"}
+          onMoved={(result) => {
+            setMessage(result);
+            state.reload();
+          }}
+        />
       )}
       {message !== null && <p role={message.ok ? "status" : "alert"}>{message.text}</p>}
     </section>

@@ -218,3 +218,16 @@ Database; about 24 day-summary updates and a few session writes on Firestore; on
 connection per agent. The live window is bounded at 10 minutes. Live batches and heartbeats are best
 effort and are not queued: a failed one is dropped and counted (`droppedLiveBatches`,
 `droppedHeartbeats`).
+
+## Complete recordings in your own project (spec 0109)
+
+Connect the project first on the website (Account, Your own storage service). Then, on the recording
+computer, as the service user:
+
+```bash
+sudo -u muonhub muonhub-agent own-storage connect --project my-project --api-key AIza... --email me@example.org
+sudo systemctl restart muonhub-agent
+```
+
+The password is asked for and never stored. `own-storage status` says where the recordings go, and
+`own-storage disconnect` sends the new ones back to MuonHub.

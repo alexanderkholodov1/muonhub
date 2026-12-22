@@ -1053,6 +1053,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       getDocOrNull,
       putDoc: (path, value) => void store.docs.set(path, clone(value)),
       hasDoc: (path) => store.docs.has(path),
+      deleteDoc: (path) => void store.docs.delete(path),
       listDocs,
       stations: () => provider,
     }),

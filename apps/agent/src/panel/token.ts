@@ -4,22 +4,15 @@
  * call with mode 0600; a file others can read is refused.
  */
 import { randomBytes } from "node:crypto";
-import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  statSync,
-  writeSync,
-} from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
+import { openToOthers } from "../platform/private-file.js";
 
 export function loadOrCreatePanelToken(path: string): string {
   if (existsSync(path)) {
-    const mode = statSync(path).mode & 0o777;
-    if ((mode & 0o077) !== 0) {
-      throw new Error(`panel token file ${path} has mode ${mode.toString(8)}; it must be 0600`);
+    const mode = openToOthers(path);
+    if (mode !== null) {
+      throw new Error(`panel token file ${path} has mode ${mode}; it must be 0600`);
     }
     const token = readFileSync(path, "utf8").trim();
     if (token.length >= 32) return token;
@@ -42,8 +35,7 @@ export function readPanelToken(path: string): string {
       `no panel token at ${path}: start the service once (sudo systemctl start muonhub-agent)`,
     );
   }
-  const mode = statSync(path).mode & 0o777;
-  if ((mode & 0o077) !== 0)
-    throw new Error(`panel token file ${path} has mode ${mode.toString(8)}; it must be 0600`);
+  const mode = openToOthers(path);
+  if (mode !== null) throw new Error(`panel token file ${path} has mode ${mode}; it must be 0600`);
   return readFileSync(path, "utf8").trim();
 }

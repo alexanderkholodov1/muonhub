@@ -83,6 +83,16 @@ export const StorageTotalSchema = z.strictObject({
 });
 export type StorageTotal = z.infer<typeof StorageTotalSchema>;
 
+/** `ownStorage/{uid}`: how to reach the person's own project (public values, never a password). */
+export const OwnStorageLinkSchema = z.strictObject({
+  uid: UidSchema,
+  kind: z.literal("firebase"),
+  apiKey: z.string().regex(/^[A-Za-z0-9_-]{10,100}$/),
+  projectId: z.string().regex(/^[a-z][a-z0-9-]{4,29}$/),
+  updatedAt: EpochMsSchema,
+});
+export type OwnStorageLink = z.infer<typeof OwnStorageLinkSchema>;
+
 export interface RawLineText {
   readonly ts: number;
   readonly text: string;

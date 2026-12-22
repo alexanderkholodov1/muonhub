@@ -161,7 +161,7 @@ network cuts, plus the virtual detector.
 | B-M4-08 | **Open data references:** HiSPARC, NMDB (Mexico City as the closest analogue), GMDN, Pierre Auger scalers; licences and citations honoured. | Session record A.7.5 |
 | B-M4-09 | **Offline collection** (e.g. Raspberry Pi): RTC as a minimum, GPS PPS recommended; sealed session bundles (data, manifest, checksums, clock log) uploaded later without duplicates and with their true timestamps. | Session record §3.10, A.7.6 |
 | B-M4-10 | **Complete recordings in the cloud**, chosen by whoever records, within a space per person (spec 0108). | Session record §2 |
-| B-M4-11 | **Bring Your Own DataBase — PoC (Proposed):** users connect their own storage for raw data. | Session record §2 |
+| B-M4-11 | **Own storage service:** anyone keeps complete recordings in their own Firebase project (spec 0109); other services later. | Session record §2 |
 | B-M4-12 | **Admin area (Proposed scope):** device-type approvals, user roles, station/device reassignment, destructive confirmations with soft delete, append-only audit log, announcements, feature flags (Remote Config). "View as user" deferred pending a security design. | Archived 0031, 0035, 0059–0063 |
 | B-M4-13 | **Historical data import (Proposed placement):** CSV/ZIP files into a stream, deduplicated by key, invalid rows quarantined. | Archived 0034, 0070 |
 

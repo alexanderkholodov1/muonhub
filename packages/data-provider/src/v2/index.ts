@@ -63,6 +63,7 @@ export {
 } from "./operations.js";
 export type { OperationsApi, AuditQuery, StationFate } from "./operations.js";
 export { RESTORE_WINDOW_MS, type OwnershipApi } from "./ownership.js";
+export { connectOwnStorage, type OwnStorage, type OwnStorageConfig } from "./own-storage.js";
 export type { RawPieceResult, RawPieceUpload, StorageApi, StorageOverview } from "./storage.js";
 export type { FlagsApi, FlagsSnapshot } from "./flags.js";
 export type { NotificationsApi } from "./notifications.js";

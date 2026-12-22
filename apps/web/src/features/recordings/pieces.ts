@@ -61,3 +61,12 @@ export async function downloadPieces(
   }
   return new Blob(parts, { type: "text/tab-separated-values" });
 }
+
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}

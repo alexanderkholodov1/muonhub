@@ -8,6 +8,7 @@
  *   outbox list|retry|export   inspect parked items
  *   sampled               run a sampled device (seismic sensor, spec 0097): local samples, features
  *   import <file>         import a historical detector file into a history stream (spec 0103)
+ *   own-storage ...       keep complete recordings in the person's own project (spec 0109)
  *   ports                 list serial ports with their USB serial numbers (for `usb-serial:`)
  *   version
  */
@@ -23,6 +24,7 @@ import { BundleError, exportBundle, importBundle } from "./bundle/bundle.js";
 import { openLocalStore } from "./store/sqlite.js";
 import { runSampledCommand } from "./sampled/cli.js";
 import { socketAddress } from "./platform/paths.js";
+import { runOwnStorage } from "./raw/own.js";
 import { IMPORT_USAGE, parseImportArgs, runImport } from "./import/cli.js";
 import { ImportError } from "./import/formats.js";
 
@@ -203,6 +205,8 @@ async function main(argv: string[]): Promise<number> {
         store.close();
       }
     }
+    case "own-storage":
+      return runOwnStorage(args, { config: await loadConfig(configPath(args)), print: out });
     case "ports": {
       // Spec 0104 FR4: the serial number to configure as `usb-serial:<number>`.
       const { SerialPort } = await import("serialport");
@@ -228,7 +232,7 @@ async function main(argv: string[]): Promise<number> {
     }
     default:
       out(
-        "usage: muonhub-agent <run|capture|panel-url|status|outbox|bundle|import|ports|version> [--config path]",
+        "usage: muonhub-agent <run|capture|panel-url|status|outbox|bundle|import|own-storage|ports|version> [--config path]",
       );
       return cmd === undefined || cmd === "help" ? 0 : 2;
   }
