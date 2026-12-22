@@ -184,7 +184,8 @@ muonhub-agent import export.json --v5-profile <name> --until <ISO with zone> --d
 
 `--until` is the moment v6 began to record that detector. The report counts every minute that is
 imported, repeated, refused or left out. A history over the daily limit goes in parts, with `--from`
-and `--until`, each into its own history stream or, from the second on, with `--stream <id>`.
+and `--until`, each into its own history stream or, from the second on, with `--stream <id>`. Cut it at the start
+of a UTC hour.
 
 ## Revoke a machine
 

@@ -51,6 +51,11 @@ describe.skipIf(!on)("restore drill", () => {
     void writer.create(fs.doc("stations/a/members/u1"), { uid: "u1" });
     void writer.create(fs.doc("streams/s1/raw/p1/contents/v1"), { data: Buffer.from([0, 255, 7]) });
     await writer.close();
+    // Recordings of the largest size, back to back: more than one request can carry.
+    for (let i = 0; i < 15; i++)
+      await fs
+        .doc(`streams/s1/raw/big${String(i)}/contents/v1`)
+        .set({ data: Buffer.alloc(900_000, i) });
     await db.ref("streamStation/s1").set({ stationId: "a", since: 5 });
     await db
       .ref("minutes/s1")
@@ -67,7 +72,7 @@ describe.skipIf(!on)("restore drill", () => {
     const key = await generateX25519Identity();
     const file = join(dir, "backup.age");
     const counts = await writeBackup(readAll(from, "p", 1), [await identityToRecipient(key)], file);
-    expect(counts).toMatchObject({ user: 1, "fs/days": 620, "fs/contents": 1, "rt/minutes": 2 });
+    expect(counts).toMatchObject({ user: 1, "fs/days": 620, "fs/contents": 16, "rt/minutes": 2 });
 
     await restoreBackup(to, file, key);
     expect(await all(to)).toEqual(await all(from));

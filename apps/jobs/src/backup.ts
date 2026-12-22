@@ -191,6 +191,8 @@ export async function writeBackup(
   try {
     const gzip = createGzip();
     const packed = pipeline(Readable.from(text()), gzip);
+    // Handled below; without this, a failure while `encrypt` starts would end the process.
+    packed.catch(() => undefined);
     const sealed = await age.encrypt(Readable.toWeb(gzip) as ReadableStream<Uint8Array>);
     await Promise.all([
       packed,
@@ -261,6 +263,7 @@ export async function restoreBackup(app: App, file: string, identity: string): P
     throw new Error("the project is not empty: a backup is restored only into an empty one");
   const writer = fs.bulkWriter();
   const failed: string[] = [];
+  let queued = 0;
   for await (const line of readBackup(file, identity)) {
     if (line.k === "user") {
       const r = await getAuth(app).importUsers([line.d as { uid: string }]);
@@ -268,7 +271,13 @@ export async function restoreBackup(app: App, file: string, identity: string): P
     } else if (line.k === "fs") {
       const d = { ...line.d };
       for (const f of line.b ?? []) d[f] = Buffer.from(String(d[f]), "base64");
-      writer.create(fs.doc(line.p), d).catch(() => failed.push(line.p));
+      const done = (
+        line.b === undefined ? writer.create(fs.doc(line.p), d) : fs.doc(line.p).create(d)
+      ).catch(() => failed.push(line.p));
+      // Recordings go one by one: twenty together, as the writer groups them, exceed the 10 MB
+      // Firestore takes in a request. The others are waited for now and then, to bound the memory.
+      if (line.b !== undefined) await done;
+      else if (++queued % 2000 === 0) await writer.flush();
     } else if (line.k === "rt") await db.ref(line.p).update(line.d);
   }
   await writer.close();

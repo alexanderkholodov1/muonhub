@@ -70,4 +70,3 @@ coverage/
 
 # Personal Claude Code settings (machine-local permissions; never shared)
 .claude/settings.local.json
-__pycache__/

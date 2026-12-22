@@ -207,16 +207,16 @@ describe("upload (CA3)", () => {
     writeFileSync(file, files.mirror());
     const out: string[] = [];
     /** `elsewhere`: another machine (an empty state directory) importing the gzip copy. */
-    const run = (elsewhere = false) => {
+    const run = (elsewhere = false, dryRun = false, online = true) => {
       const dir = elsewhere ? tempDir() : stateDir;
       const target = elsewhere ? join(dir, "lab.log.gz") : file;
       if (elsewhere) writeFileSync(target, gzipSync(files.mirror()));
       return runImport(
-        { file: target, dryRun: false },
+        { file: target, dryRun },
         {
           config: { ...config, stateDir: dir },
           print: (l) => out.push(l),
-          provider,
+          provider: online ? provider : null,
           auth,
           sleep: () => Promise.resolve(),
         },
@@ -242,5 +242,26 @@ describe("upload (CA3)", () => {
     expect(w.out.at(-1)).toMatch(/already imported into history stream/);
     expect(w.memory.rtdb.size).toBe(rtdbSize);
     expect([...w.memory.docs.keys()].filter((k) => /^streams\/[^/]+$/.test(k))).toHaveLength(1);
+  });
+
+  it("a dry run in the middle of an import does not lose its place", async () => {
+    const w = await world();
+    expect(await w.run(false, false, false)).toBe(1); // staged, not uploaded
+    expect(await w.run(false, true)).toBe(0);
+    expect(await w.run()).toBe(0);
+    expect(w.out).toContain("resuming an import staged earlier");
+    expect(w.out.at(-3)).not.toMatch(/already/);
+  });
+
+  it("a half imported file is never called imported", async () => {
+    const w = await world();
+    expect(await w.run()).toBe(0);
+    const last = [...w.memory.rtdb.keys()]
+      .filter((k) => k.startsWith("minutes/"))
+      .sort()
+      .at(-1)!;
+    w.memory.rtdb.delete(last);
+    expect(await w.run(true)).toBe(1);
+    expect(w.out.at(-1)).toMatch(/only a part/);
   });
 });

@@ -183,6 +183,36 @@ describe("complete recordings", () => {
     expect(up.status()).toMatchObject({ mode: "simplified", state: "off" });
   });
 
+  it("complete, simplified and complete again keeps what was still waiting for room", async () => {
+    const w = await world();
+    await w.provider.setRecordingMode(w.streamId, "complete");
+    w.store.plantDoc(`storageUse/${w.me.uid}`, {
+      uid: w.me.uid,
+      bytes: v2.PERSON_SPACE_BYTES,
+      updatedAt: 1,
+    });
+    const up = w.make();
+    w.local.appendRawLines([line(T0 + 1000, "s1")]);
+    w.at(T0 + 7 * HOUR);
+    await up.tick();
+    await w.provider.setRecordingMode(w.streamId, "simplified");
+    w.at(T0 + 9 * HOUR);
+    await up.tick();
+    w.store.plantDoc(`storageUse/${w.me.uid}`, { uid: w.me.uid, bytes: 0, updatedAt: 1 });
+    w.at(T0 + 10 * HOUR);
+    await w.provider.setRecordingMode(w.streamId, "complete");
+    w.local.appendRawLines([line(T0 + 10 * HOUR + 1000, "s2")]);
+    for (const h of [11, 13, 19, 21]) {
+      w.at(T0 + h * HOUR);
+      await up.tick();
+    }
+    expect((await cloudLines(w)).lines.map((l) => l.ts)).toEqual([
+      T0 + 1000,
+      T0 + 10 * HOUR + 1000,
+    ]);
+    expect(up.status()).toMatchObject({ mode: "complete", state: "ok" });
+  });
+
   it("cuts a piece at the session, the window and the line limit", () => {
     const rows = [T0, T0 + 1, T0 + 2].map((ts, i) => ({ ...line(ts, "s1"), id: i + 1 }));
     expect(firstPiece(rows, 2)).toMatchObject({ closed: true, lines: [{ id: 1 }, { id: 2 }] });

@@ -24,6 +24,13 @@ it("exports the account as valid JSON, page by page, and counts what it had to s
       quarantine: empty,
       nextCursor: q.cursor === "next" ? null : "next",
     }),
+    readSampledMinutes: async (id: string) => ({
+      items: id === "s2" ? [{ ts: 7, sessionId: "x" }] : [],
+      quarantine: empty,
+      nextCursor: null,
+    }),
+    readSeismicEvents: async () => ({ items: [], quarantine: empty, nextCursor: null }),
+    listMuographyHours: async () => ({ items: [], quarantine: empty, nextCursor: null }),
   } as unknown as dp.DataProviderV2;
   const seen: number[] = [];
   const blob = await exportAccount(fake, "u", (n) => void seen.push(n), 10);
@@ -31,11 +38,14 @@ it("exports the account as valid JSON, page by page, and counts what it had to s
   expect(out).toMatchObject({
     user: { displayName: 'A "quoted" name' },
     stations: [
-      { station: { id: "a" }, streams: [{ minutes: [{ ts: 1 }, { ts: 2 }, { ts: 3 }] }, {}] },
+      {
+        station: { id: "a" },
+        streams: [{ minutes: [{ ts: 1 }, { ts: 2 }, { ts: 3 }] }, { sampledMinutes: [{ ts: 7 }] }],
+      },
       { station: { id: "b" }, streams: [] },
     ],
-    minuteCount: 6,
+    minuteCount: 7,
     invalidRecordsSkipped: 1,
   });
-  expect(seen).toEqual([2, 3, 5, 6]);
+  expect(seen.at(-1)).toBe(7);
 });

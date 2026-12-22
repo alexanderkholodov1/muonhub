@@ -16,6 +16,9 @@ type Provider = Pick<
   | "listSessions"
   | "getSession"
   | "readMinutes"
+  | "readSampledMinutes"
+  | "readSeismicEvents"
+  | "listMuographyHours"
 >;
 
 export async function exportAccount(
@@ -47,25 +50,42 @@ export async function exportAccount(
       skipped += sessions.quarantine.count;
       parts.push(`${j === 0 ? "" : ","}{"stream":${JSON.stringify(stream)},"minutes":[`);
       const sessionIds = new Set<string>();
-      let cursor: string | null = null;
-      let first = true;
-      do {
-        const page: dp.Page<v2.MinuteRecord> = await provider.readMinutes(stream.id, {
-          fromTs: 0,
-          toTs: now,
-          limit: 1440,
-          cursor,
-        });
-        for (const m of page.items) {
-          sessionIds.add(m.sessionId);
-          parts.push(`${first ? "" : ","}${JSON.stringify(m)}`);
-          first = false;
-        }
-        minutes += page.items.length;
-        skipped += page.quarantine.count;
-        onProgress(minutes);
-        cursor = page.nextCursor;
-      } while (cursor !== null);
+      const all = async <T>(
+        read: (cursor: string | null) => Promise<dp.Page<T>>,
+        each: (item: T) => void = () => undefined,
+      ): Promise<void> => {
+        let cursor: string | null = null;
+        let first = true;
+        do {
+          const page: dp.Page<T> = await read(cursor);
+          for (const item of page.items) {
+            each(item);
+            parts.push(`${first ? "" : ","}${JSON.stringify(item)}`);
+            first = false;
+          }
+          skipped += page.quarantine.count;
+          onProgress(minutes);
+          cursor = page.nextCursor;
+        } while (cursor !== null);
+      };
+      const range = (cursor: string | null) => ({ fromTs: 0, toTs: now, limit: 1440, cursor });
+      const row = (m: { sessionId: string }): void => {
+        sessionIds.add(m.sessionId);
+        minutes += 1;
+      };
+      await all<v2.MinuteRecord>((c) => provider.readMinutes(stream.id, range(c)), row);
+      // Seismic sensors and muographs keep their data apart; for other detectors these are empty.
+      parts.push(`],"sampledMinutes":[`);
+      await all<v2.SampledMinuteRecord>(
+        (c) => provider.readSampledMinutes(stream.id, range(c)),
+        row,
+      );
+      parts.push(`],"seismicEvents":[`);
+      await all<v2.SeismicEvent>((c) => provider.readSeismicEvents(stream.id, range(c)));
+      parts.push(`],"muographyHours":[`);
+      await all<v2.MuographyHour>((cursor) =>
+        provider.listMuographyHours(stream.id, 0, now, { limit: 200, cursor }),
+      );
       // The list stops at the newest 500; an older session is read by the id its minutes carry.
       const known = new Map(sessions.items.map((x) => [x.id, x]));
       if (sessions.items.length + sessions.quarantine.count >= SESSION_LIMIT) {

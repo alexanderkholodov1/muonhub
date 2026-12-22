@@ -163,7 +163,8 @@ export class RawUploader {
     this.modeReadAt = this.now();
     if (stream?.recording === "complete") {
       const since = stream.recordingSince ?? this.now();
-      if (this.range === null || this.range.until !== null) this.setRange({ since, until: null });
+      // An earlier range still waiting for room goes first; this one opens when it is finished.
+      if (this.range === null) this.setRange({ since, until: null });
       this.s.mode = "complete";
       if (this.s.state === "off") this.s.state = "ok";
       return;

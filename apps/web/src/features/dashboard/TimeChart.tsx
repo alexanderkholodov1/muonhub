@@ -50,6 +50,9 @@ export function TimeChart(props: {
       : [kept.map((_, k) => k), kept.map((i) => props.y[i] ?? null)];
   const real = useRef(times);
   real.current = times;
+  // What the chart starts with once its library has loaded: the newest data, not the first.
+  const latest = useRef(data);
+  latest.current = data;
 
   useEffect(() => {
     let disposed = false;
@@ -95,7 +98,7 @@ export function TimeChart(props: {
           ],
           legend: { show: true },
         },
-        data,
+        latest.current,
         el,
       ) as unknown as UPlotInstance;
       plot.current = instance;

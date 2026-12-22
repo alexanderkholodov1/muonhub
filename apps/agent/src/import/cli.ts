@@ -37,7 +37,10 @@ import {
 import { describeV5, listV5Profiles, stageV5, type V5Report } from "./v5.js";
 
 /** Internal: the file is already on the server (the staging is discarded, exit 0). */
+const HOUR_MS = 3_600_000;
 const ALREADY = -1;
+/** The same file is half imported, by another machine or by a staging that is gone. */
+const UNFINISHED = -2;
 
 export const IMPORT_USAGE =
   "usage: muonhub-agent import <file> [--format agent-mirror|v5-bridge|detector-log] [--utc-offset ±HH:MM] [--start ISO-with-zone] [--stream history-stream-id] [--dry-run] [--config path]\n       muonhub-agent import <v5-export.json> [--v5-profile name [--from ISO-with-zone] [--until ISO-with-zone]] [--stream id] [--dry-run]";
@@ -222,13 +225,14 @@ export async function runImport(args: ImportArgs, d: ImportDeps): Promise<number
     }
     if (args.dryRun) {
       print("dry run: nothing uploaded");
-      discard();
+      // An import already under way keeps its place: without it, the rest could never be uploaded.
+      if (state === null) discard();
       return 0;
     }
     const code = await upload(store, streamId, sha, report, binding, d, now);
-    if (code === ALREADY) {
+    if (code === ALREADY || code === UNFINISHED) {
       discard();
-      return 0;
+      return code === ALREADY ? 0 : 1;
     }
     return code;
   } catch (e) {
@@ -287,6 +291,13 @@ async function upload(
       for (const s of streams.items) {
         if (s.origin !== "import" || s.id === streamId) continue;
         if ((await provider.getSession(s.id, firstSession)) !== null) {
+          const end = await provider.readMinutes(s.id, { fromTs: last, toTs: last + 1, limit: 1 });
+          if (end.items.length === 0) {
+            print(
+              `history stream ${s.id} holds only a part of this file: run the same command on the computer that started it; nothing uploaded`,
+            );
+            return UNFINISHED;
+          }
           print(`this file was already imported into history stream ${s.id}: nothing uploaded`);
           return ALREADY;
         }
@@ -327,14 +338,15 @@ async function upload(
       }
       // Into an existing history stream only where it holds nothing yet: its hour summaries would
       // otherwise be replaced by partial ones.
+      // Whole hours, because the summary of an hour is written from this import alone.
       const overlap = await provider.readMinutes(streamId, {
-        fromTs: first,
-        toTs: last + 1,
+        fromTs: Math.floor(first / HOUR_MS) * HOUR_MS,
+        toTs: (Math.floor(last / HOUR_MS) + 1) * HOUR_MS,
         limit: 1,
       });
       if (overlap.items.length > 0) {
         print(
-          `stream ${streamId} already holds minutes between ${new Date(first).toISOString()} and ${new Date(last).toISOString()}: import refused`,
+          `stream ${streamId} already holds minutes in the hours between ${new Date(first).toISOString()} and ${new Date(last).toISOString()}: import refused. The parts of one history must meet at the start of an hour`,
         );
         return 1;
       }

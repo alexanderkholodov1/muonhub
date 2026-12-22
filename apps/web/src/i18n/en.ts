@@ -469,7 +469,7 @@ export const en = {
   "dashboard.session.download": "Download the session of {time} as {format}",
   "export.title": "Download your data",
   "export.lead":
-    "Your account, stations, detectors, sessions and every row per minute, in one JSON file. Complete recordings are downloaded on each detector's page.",
+    "Your account, stations, detectors, sessions, every row per minute and the seismic and muography data, in one JSON file. Complete recordings are downloaded on each detector's page.",
   "export.button": "Download everything",
   "export.progress": "{count} minutes read",
   "embed.title": "{station}: charged particles per minute",
