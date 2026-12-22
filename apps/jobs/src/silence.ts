@@ -12,6 +12,8 @@ export const DEFAULT_SILENCE_MS = 15 * 60_000;
 
 export interface SilenceInput {
   streams: readonly v2.Stream[];
+  /** Who owns each station now; a stream keeps the owner it was created with. */
+  owners: ReadonlyMap<string, string>;
   /** The newest complete minute of each stream, or undefined when it never produced one. */
   lastMinute: ReadonlyMap<string, number | undefined>;
   now: number;
@@ -31,6 +33,8 @@ export function silenceDeliveries(input: SilenceInput): Delivery[] {
     if (stream.status !== "active" || stream.origin === "import") continue;
     const seen = input.lastMinute.get(stream.id);
     if (seen === undefined || input.now - seen < threshold) continue;
+    const uid = input.owners.get(stream.stationId);
+    if (uid === undefined) continue;
     const notification = v2.NotificationSchema.parse({
       schemaVersion: 2,
       id: `silence-${stream.id}-${String(seen)}`,
@@ -40,7 +44,7 @@ export function silenceDeliveries(input: SilenceInput): Delivery[] {
       since: seen,
       createdAt: input.now,
     });
-    out.push({ uid: stream.ownerUid, notification });
+    out.push({ uid, notification });
   }
   return out;
 }

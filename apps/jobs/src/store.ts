@@ -6,6 +6,7 @@
  * `purgeStation`, which removes stations their owner deleted (spec 0106 FR6). The Admin SDK honours the emulator variables
  * (`FIRESTORE_EMULATOR_HOST`, `FIREBASE_DATABASE_EMULATOR_HOST`), which the tests use.
  */
+import { isDeepStrictEqual } from "node:util";
 import { applicationDefault, initializeApp, type App } from "firebase-admin/app";
 import { getDatabase, type Database } from "firebase-admin/database";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
@@ -23,12 +24,16 @@ export interface JobsStore {
   mirrors(): Promise<{ streamId: string; history: boolean }[]>;
   addUsageReading(reading: v2.UsageReading): Promise<void>;
   /** Stations deleted at or before `cutoff` (spec 0106 FR6). */
-  deletedStations(cutoff: number): Promise<{ id: string; name: string; deletedAt: number }[]>;
+  deletedStations(cutoff: number): Promise<{ id: string; deletedAt: number }[]>;
   /** Pieces of complete recordings in the trash since `cutoff` or before (spec 0108 FR9). */
   trashedPieces(cutoff: number): Promise<{ path: string; bytes: number }[]>;
   purgePiece(path: string): Promise<void>;
   /** Recounts the space of every station and person from the pieces; returns what it corrected. */
   recountStorage(apply: boolean): Promise<string[]>;
+  /** The owner of every station that is not deleted nor in custody. */
+  stationOwners(): Promise<Map<string, string>>;
+  /** Realtime Database access that differs from Firestore, by station; corrected with `apply`. */
+  repairAccess(apply: boolean): Promise<string[]>;
   /** Removes a deleted station with everything recorded under it; false if it is not due. */
   purgeStation(stationId: string, cutoff: number): Promise<boolean>;
 }
@@ -133,7 +138,6 @@ export function adminStore(app: App): JobsStore {
       const snap = await fs.collection("stations").where("deletedAt", "<=", cutoff).get();
       return snap.docs.map((d) => ({
         id: d.id,
-        name: String(d.get("name")),
         deletedAt: Number(d.get("deletedAt")),
       }));
     },
@@ -143,6 +147,59 @@ export function adminStore(app: App): JobsStore {
     },
     async purgePiece(path) {
       await fs.recursiveDelete(fs.doc(path));
+    },
+    async stationOwners() {
+      const snap = await fs.collection("stations").select("ownerUid", "deletedAt").get();
+      return new Map(
+        snap.docs
+          .filter((d) => d.get("deletedAt") === undefined && d.get("ownerUid") !== v2.CUSTODY_UID)
+          .map((d) => [d.id, String(d.get("ownerUid"))]),
+      );
+    },
+    async repairAccess(apply) {
+      const [stations, members, offers, current] = await Promise.all([
+        fs.collection("stations").select("ownerUid", "deletedAt", "visibility").get(),
+        fs.collectionGroup("members").select("uid", "role").get(),
+        fs.collection("ownershipOffers").select("to").get(),
+        db.ref("stationAccess").get(),
+      ]);
+      const offeredTo = new Map(offers.docs.map((d) => [d.id, String(d.get("to"))]));
+      const wrong: string[] = [];
+      for (const s of stations.docs) {
+        const owner = String(s.get("ownerUid"));
+        const deleted = s.get("deletedAt") !== undefined;
+        // A deleted station is closed for everyone; its owner may only claim it back (spec 0106).
+        const pending = deleted
+          ? owner === v2.CUSTODY_UID
+            ? undefined
+            : owner
+          : offeredTo.get(s.id);
+        const role = (name: string): Record<string, true> | undefined => {
+          const uids = members.docs
+            .filter((m) => m.ref.parent.parent?.id === s.id && m.get("role") === name)
+            .map((m) => String(m.get("uid")))
+            .filter((uid) => uid !== owner);
+          return deleted || uids.length === 0
+            ? undefined
+            : Object.fromEntries(uids.sort().map((uid) => [uid, true as const]));
+        };
+        const right: Record<string, unknown> = {
+          ownerUid: deleted ? v2.CUSTODY_UID : owner,
+          public: !deleted && s.get("visibility") === "public",
+          pendingOwner: pending,
+          editors: role("editor"),
+          viewers: role("viewer"),
+        };
+        const now = current.child(s.id);
+        const differ = Object.keys(right).filter(
+          (k) => !isDeepStrictEqual(now.child(k).val() ?? undefined, right[k]),
+        );
+        if (differ.length === 0) continue;
+        wrong.push(`station ${s.id}: ${differ.join(", ")}`);
+        if (apply)
+          await now.ref.update(Object.fromEntries(differ.map((k) => [k, right[k] ?? null])));
+      }
+      return wrong;
     },
     async recountStorage(apply) {
       // Metadata only: the contents live in their own documents (spec 0108).
@@ -196,7 +253,8 @@ export function adminStore(app: App): JobsStore {
         const before: unknown = uses.docs.find((d) => d.id === uid)?.get("bytes") ?? 0;
         const bytes = perPerson.get(uid) ?? 0;
         if (before === bytes) continue;
-        wrong.push(`person ${uid}: ${String(before)} -> ${String(bytes)} bytes`);
+        // No account id: these lines end in a public log.
+        wrong.push(`one person: ${String(before)} -> ${String(bytes)} bytes`);
         if (apply)
           await fs.doc(`storageUse/${uid}`).set({ uid, bytes, updatedAt }, { merge: true });
       }

@@ -419,6 +419,8 @@ export const en = {
     "In Firebase, a service of Google, on servers in the United States. Google also handles sign-in and, like any web server, sees the address your device connects from.",
   "privacy.where.p2":
     "Your browser keeps your session, the language and how you like the charts. MuonHub uses no analytics and no advertising cookies.",
+  "privacy.where.p3":
+    "The map comes from OpenFreeMap, and the space-weather data from public scientific services. Your browser asks them directly, so they also see its address.",
   "privacy.rights.title": "What you can do",
   "privacy.rights.p1":
     "Download everything from your account page, correct your name, and delete the account. When you delete it, your personal data is erased and you decide what happens to each station.",

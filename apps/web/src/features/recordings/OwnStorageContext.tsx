@@ -6,18 +6,38 @@
  */
 import React, { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { v2 as dp } from "@muonhub/data-provider";
+import { useAuth } from "@/features/auth/AuthProvider";
+
+interface Opened {
+  own: dp.OwnStorage;
+  /** The MuonHub account that opened it. */
+  by: string;
+}
 
 interface OwnStorageState {
   own: dp.OwnStorage | null;
   setOwn: (own: dp.OwnStorage | null) => void;
 }
 
-const Context = createContext<OwnStorageState>({ own: null, setOwn: () => undefined });
+const Context = createContext<[Opened | null, (opened: Opened | null) => void]>([
+  null,
+  () => undefined,
+]);
 
 export function OwnStorageRoot({ children }: { children: ReactNode }): ReactNode {
-  const [own, setOwn] = useState<dp.OwnStorage | null>(null);
-  const value = useMemo(() => ({ own, setOwn }), [own]);
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  const state = useState<Opened | null>(null);
+  return <Context.Provider value={state}>{children}</Context.Provider>;
 }
 
-export const useOwnStorage = (): OwnStorageState => useContext(Context);
+/** Another person who signs in on the same tab never finds the connection of the one before. */
+export function useOwnStorage(): OwnStorageState {
+  const [opened, setOpened] = useContext(Context);
+  const uid = useAuth().user?.uid;
+  return useMemo(
+    () => ({
+      own: opened !== null && opened.by === uid ? opened.own : null,
+      setOwn: (own) => setOpened(own === null || uid === undefined ? null : { own, by: uid }),
+    }),
+    [opened, uid, setOpened],
+  );
+}

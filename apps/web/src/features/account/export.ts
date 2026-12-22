@@ -3,10 +3,19 @@
  * at a time, so the whole of it is never held as one text.
  */
 import type { v2 as dp } from "@muonhub/data-provider";
+import type { v2 } from "@muonhub/shared";
+
+const SESSION_LIMIT = 500;
 
 type Provider = Pick<
   dp.DataProviderV2,
-  "getUser" | "listMyStations" | "listDevices" | "listStreams" | "listSessions" | "readMinutes"
+  | "getUser"
+  | "listMyStations"
+  | "listDevices"
+  | "listStreams"
+  | "listSessions"
+  | "getSession"
+  | "readMinutes"
 >;
 
 export async function exportAccount(
@@ -34,21 +43,21 @@ export async function exportAccount(
       `${i === 0 ? "" : ","}{"station":${JSON.stringify(station)},"devices":${JSON.stringify(devices.items)},"streams":[`,
     );
     for (const [j, stream] of streams.items.entries()) {
-      const sessions = await provider.listSessions(stream.id, { limit: 500 });
+      const sessions = await provider.listSessions(stream.id, { limit: SESSION_LIMIT });
       skipped += sessions.quarantine.count;
-      parts.push(
-        `${j === 0 ? "" : ","}{"stream":${JSON.stringify(stream)},"sessions":${JSON.stringify(sessions.items)},"minutes":[`,
-      );
+      parts.push(`${j === 0 ? "" : ","}{"stream":${JSON.stringify(stream)},"minutes":[`);
+      const sessionIds = new Set<string>();
       let cursor: string | null = null;
       let first = true;
       do {
-        const page: dp.Page<unknown> = await provider.readMinutes(stream.id, {
+        const page: dp.Page<v2.MinuteRecord> = await provider.readMinutes(stream.id, {
           fromTs: 0,
           toTs: now,
           limit: 1440,
           cursor,
         });
         for (const m of page.items) {
+          sessionIds.add(m.sessionId);
           parts.push(`${first ? "" : ","}${JSON.stringify(m)}`);
           first = false;
         }
@@ -57,7 +66,16 @@ export async function exportAccount(
         onProgress(minutes);
         cursor = page.nextCursor;
       } while (cursor !== null);
-      parts.push("]}");
+      // The list stops at the newest 500; an older session is read by the id its minutes carry.
+      const known = new Map(sessions.items.map((x) => [x.id, x]));
+      if (sessions.items.length + sessions.quarantine.count >= SESSION_LIMIT) {
+        for (const id of sessionIds) {
+          if (known.has(id)) continue;
+          const older = await provider.getSession(stream.id, id);
+          if (older !== null) known.set(id, older);
+        }
+      }
+      parts.push(`],"sessions":${JSON.stringify([...known.values()])}}`);
     }
     parts.push("]}");
   }

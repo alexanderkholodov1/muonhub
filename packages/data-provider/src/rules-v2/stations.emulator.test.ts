@@ -306,6 +306,8 @@ describeEmu("stations/{id} — delete", () => {
   it("a public station is deleted only together with its projection", async () => {
     const fs = fsAs(env, "owner");
     const gone = { deletedAt: now(), visibility: "private", updatedAt: now() };
+    // An old date would skip the 30 days in which it can be restored.
+    await assertFails(updateDoc(doc(fs, `stations/${ST_PRIV}`), { ...gone, deletedAt: 5 }));
     await assertFails(updateDoc(doc(fs, `stations/${ST_PUB}`), gone));
     const b = writeBatch(fs);
     b.update(doc(fs, `stations/${ST_PUB}`), gone);

@@ -32,7 +32,27 @@ describe("mapMinute", () => {
     expect(mapMinute("1793931781", real, "s")).toEqual({ ok: false, reason: "not a minute start" });
     expect(mapMinute("abc", real, "s").ok).toBe(false);
     expect(mapMinute("1793931780", { ec: -1 }, "s").ok).toBe(false);
-    expect(mapMinute("1793931780", { ...real, sn: 5, sm: 2 }, "s").ok).toBe(false);
+  });
+
+  it("keeps the count when a value beside it is not credible, and says which was left out", () => {
+    const r = mapMinute("1793931780", { ...real, tp: 900, cc: 200 }, "s", {
+      coincidences: true,
+    });
+    expect(r).toMatchObject({
+      ok: true,
+      record: { n: 132 },
+      dropped: ["temperature", "coincidences"],
+    });
+    expect(mapMinute("1793931780", real, "s", { coincidences: true })).toMatchObject({
+      record: { coincidences: 0 },
+      dropped: [],
+    });
+  });
+
+  it("allows for the rounding of the mean only", () => {
+    const at = (sn: number, sm: number) => mapMinute("1793931780", { ...real, sn, sm }, "s");
+    expect(at(0.94, 0.9)).toMatchObject({ ok: true, record: { amplitude: { mean: 0.94 } } });
+    expect(at(5, 2)).toEqual({ ok: false, reason: "amplitude mean outside its range" });
   });
 
   it("derives session ids and start times from v5 keys", () => {

@@ -59,6 +59,13 @@ async function seedRtdb(path: string, value: unknown): Promise<void> {
   if (!res.ok) throw new Error(`seed failed: ${res.status}`);
 }
 
+async function readRtdb(path: string): Promise<unknown> {
+  const res = await fetch(`http://${databaseHost}/${path}.json?ns=${DB_NS}`, {
+    headers: { Authorization: "Bearer owner" },
+  });
+  return (await res.json()) as unknown;
+}
+
 /** Firestore REST value encoding, for admin-bypass seeding of a document. */
 function firestoreValue(value: unknown): unknown {
   if (value === null) return { nullValue: null };
@@ -633,7 +640,18 @@ describeEmu("data layer v2 against the emulators", () => {
     await stranger.provider.removeOwnershipOffer(station.id);
     await owner.provider.offerOwnership(station.id, stranger.uid);
     expect((await stranger.provider.listOffersToMe()).items).toHaveLength(1);
+    // The former owner writes its access in the Realtime Database until the hand-over: without the
+    // right to take it over nothing is accepted, and a false `public` does not survive.
+    await seedRtdb(`stationAccess/${station.id}/pendingOwner`, null);
+    await expect(stranger.provider.acceptOwnership(station.id)).rejects.toMatchObject({
+      code: "permission-denied",
+    });
+    expect((await owner.provider.getStation(station.id))?.ownerUid).toBe(owner.uid);
+    await seedRtdb(`stationAccess/${station.id}/pendingOwner`, stranger.uid);
+    const wasPublic = (await owner.provider.getStation(station.id))?.visibility === "public";
+    await seedRtdb(`stationAccess/${station.id}/public`, !wasPublic);
     await stranger.provider.acceptOwnership(station.id);
+    expect(await readRtdb(`stationAccess/${station.id}/public`)).toBe(wasPublic);
     await stranger.provider.acceptOwnership(station.id); // a repeat changes nothing
     const now = await stranger.provider.getStation(station.id);
     expect(now?.ownerUid).toBe(stranger.uid);

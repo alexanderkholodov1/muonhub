@@ -420,6 +420,7 @@ service cloud.firestore {
           // Deletion, with no offer left behind, and its undo (spec 0106 FR5).
           || (ownsStation(resource.data) && !('deletedAt' in resource.data)
             && 'deletedAt' in request.resource.data
+            && recentMs(request.resource.data.deletedAt)
             && onlyChanged(['deletedAt', 'visibility', 'updatedAt'])
             && !existsAfter(offerPath(stationId)))
           || (ownsStation(resource.data) && 'deletedAt' in resource.data
@@ -724,7 +725,10 @@ service cloud.firestore {
         && validDevice(request.resource.data, deviceId)
         && unchanged(['schemaVersion', 'id', 'createdAt'])
         && canWriteStation(resource.data.stationId)
-        && canWriteStation(request.resource.data.stationId)
+        // Out of a station only by who owns both: an editor could otherwise take it.
+        && (request.resource.data.stationId == resource.data.stationId
+          || isStationOwner(resource.data.stationId)
+            && isStationOwner(request.resource.data.stationId))
         && request.resource.data.ownerUid == get(stationPath(request.resource.data.stationId)).data.ownerUid;
       allow delete: if signedIn() && isStationOwner(resource.data.stationId);
 
@@ -801,9 +805,9 @@ service cloud.firestore {
       return o is map
         && o.keys().hasAll(['format', 'fileSha256', 'anchor'])
         && o.keys().hasOnly(['format', 'fileSha256', 'anchor'])
-        && o.format in ['agent-mirror', 'v5-bridge', 'detector-log']
+        && o.format in ['agent-mirror', 'v5-bridge', 'detector-log', 'v5-export']
         && o.fileSha256 is string && o.fileSha256.matches('^[0-9a-f]{64}$')
-        && o.anchor in ['line', 'header', 'given'];
+        && o.anchor in ['line', 'header', 'given', 'unknown'];
     }
 
     function validSession(d, streamId, sessionId) {
@@ -1058,6 +1062,8 @@ service cloud.firestore {
         && request.resource.data.stationId == stationId
         && recentMs(request.resource.data.updatedAt)
         && request.resource.data.payer == payerOf(stationId)
+        // One station per batch: the person's use and the total are checked against this one only.
+        && getAfter(totalPath()).data.stationId == stationId
         && useMoves(stationId, request.resource.data.payer)
         && ((resource != null && request.resource.data.payer != resource.data.payer
               // The station changed hands: only who pays changes.

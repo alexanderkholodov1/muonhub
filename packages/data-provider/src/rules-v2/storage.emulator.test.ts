@@ -15,6 +15,7 @@ import {
   updateDoc,
   writeBatch,
   type Firestore,
+  type WriteBatch,
 } from "firebase/firestore";
 import { v2 } from "@muonhub/shared";
 import {
@@ -60,6 +61,9 @@ interface Options {
   streamId?: string;
   sid?: string;
   skip?: "station" | "person" | "total" | "contents";
+  /** Adds the writes to this batch instead of sending them. */
+  into?: WriteBatch;
+  fs?: Firestore;
 }
 
 function put(o: Options = {}): Promise<void> {
@@ -69,9 +73,9 @@ function put(o: Options = {}): Promise<void> {
   const sid = o.sid ?? ST_PRIV;
   const payer = o.payer ?? UID.owner;
   const id = o.id ?? PIECE;
-  const fs = fsAs(env, o.who ?? "agent");
+  const fs = o.fs ?? fsAs(env, o.who ?? "agent");
   const updatedAt = now();
-  const b = writeBatch(fs);
+  const b = o.into ?? writeBatch(fs);
   const piece: v2.RawPiece = {
     schemaVersion: 2,
     id,
@@ -117,7 +121,7 @@ function put(o: Options = {}): Promise<void> {
       { bytes: increment(o.total ?? declared), stationId: sid, updatedAt },
       { merge: true },
     );
-  return b.commit();
+  return o.into === undefined ? b.commit() : Promise.resolve();
 }
 
 async function plant(path: string, data: object): Promise<void> {
@@ -181,6 +185,18 @@ describeEmu("raw pieces and counters", () => {
     await assertFails(put({ payer: UID.stranger }));
     await assertFails(put({ sid: ST_OTHER, payer: UID.stranger }));
     await assertFails(put({ streamId: S_OTHER, sid: ST_PRIV }));
+  });
+  it("denies two stations in one batch, which would count only one of them", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(`stations/${ST_OTHER}`).update({ ownerUid: UID.owner });
+    });
+    const fs = fsAs(env, "owner");
+    const both = writeBatch(fs);
+    await put({ fs, into: both });
+    await put({ fs, into: both, sid: ST_OTHER, streamId: S_OTHER, skip: "person" });
+    await assertFails(both.commit());
+    await assertSucceeds(put({ who: "owner" }));
+    await assertSucceeds(put({ who: "owner", sid: ST_OTHER, streamId: S_OTHER }));
   });
   it("denies overwriting or deleting a piece", async () => {
     await assertSucceeds(put());

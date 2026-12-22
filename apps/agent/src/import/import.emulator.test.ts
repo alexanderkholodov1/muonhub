@@ -3,7 +3,7 @@
  * under the real security rules: the stream and its mirror, old minutes, sessions with their
  * import origin, their ends and the day summary are written, and nothing is refused.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -147,5 +147,80 @@ describeEmu("historical import against the emulators (spec 0103 CA4)", () => {
     const session = await owner.provider.getSession(id, sessionId);
     expect(session?.importOrigin).toMatchObject({ format: "agent-mirror", anchor: "line" });
     expect(session?.endedAt).toBeDefined();
-  });
+
+    // Spec 0111: a v5 export through the same command; interrupted, resumed, then repeated.
+    const m0 = Date.UTC(2025, 0, 10, 12, 0) / 1000;
+    const v5 = join(dir, "v5.json");
+    const minutesOf = (n: number, ec: number): object =>
+      Object.fromEntries(
+        Array.from({ length: n }, (_, i) => [
+          String(m0 + i * 60),
+          { ec, cc: 0, sm: 2.4, sn: 0.3, sx: 90, tp: 21.5, pr: 76719 },
+        ]),
+      );
+    writeFileSync(
+      v5,
+      JSON.stringify({
+        profiles: {
+          lab: {
+            sessions: {
+              [`session_${String(m0 * 1000 - 20_000)}`]: { minutes: minutesOf(70, 90) },
+              "20250110_070000": { minutes: minutesOf(75, 50), status: "completed" },
+            },
+          },
+        },
+      }),
+    );
+    const again = async (provider: dp.DataProviderV2): Promise<{ code: number; text: string }> => {
+      const lines: string[] = [];
+      const result = await runImport(
+        { file: v5, dryRun: false, v5Profile: "lab" },
+        {
+          config: parseConfig({
+            stateDir: dir,
+            source: { kind: "virtual", preset: "munra" },
+            binding: { streamId: dp.newStreamId(), stationId, deviceId: "device-import-1" },
+          }),
+          print: (l) => lines.push(l),
+          provider,
+          auth,
+          sleep: () => {
+            throw new Error("interrupted");
+          },
+        },
+      ).catch((e: unknown) => {
+        lines.push(String(e));
+        return -9;
+      });
+      return { code: result, text: lines.join("\n") };
+    };
+    // Every pass that leaves something pending is cut; each run resumes the same staging.
+    let last = await again(machine.provider);
+    for (let i = 0; i < 10 && last.code === -9; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      last = await again(machine.provider);
+    }
+    expect(last).toMatchObject({ code: 0 });
+    const v5Stream = (await owner.provider.listStreams(stationId)).items.find(
+      (s) => s.origin === "import" && s.id !== id,
+    )!.id;
+    const copied = await owner.provider.readMinutes(v5Stream, { fromTs: 0, toTs: now });
+    // 70 recorded live, and 71-74 of the uploaded file: 70-73 (the last one touches the end).
+    expect(copied.items.map((m) => m.n)).toEqual([
+      ...(Array(70).fill(90) as number[]),
+      ...(Array(4).fill(50) as number[]),
+    ]);
+    expect(copied.items[0]).toMatchObject({ pressureHpa: 767.19, liveSource: "nominal" });
+    const day = await owner.provider.getDaySummary(v5Stream, "2025-01-10");
+    expect(v2.hourOf(day!, 12)).toMatchObject({ completeMinutes: 60, n: 5400 });
+    const uploaded = await owner.provider.getSession(v5Stream, copied.items.at(-1)!.sessionId);
+    expect(uploaded?.importOrigin).toMatchObject({ format: "v5-export", anchor: "unknown" });
+    // The same history in a later export, on a machine that never saw the first one.
+    rmSync(join(dir, "imports"), { recursive: true, force: true });
+    writeFileSync(v5, `${readFileSync(v5, "utf8")}\n`);
+    expect((await again(machine.provider)).text).toMatch(/already imported/);
+    expect((await owner.provider.listStreams(stationId)).items).toHaveLength(
+      streams.items.length + 1,
+    );
+  }, 60_000);
 });

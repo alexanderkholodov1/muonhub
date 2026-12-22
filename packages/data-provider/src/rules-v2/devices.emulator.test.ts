@@ -203,6 +203,16 @@ describeEmu("devices/{id}", () => {
     await assertFails(updateDoc(ref("editor"), { createdAt: 5 }));
     await assertFails(updateDoc(ref("editor"), { stationId: ST_OTHER }));
   });
+  it("an editor cannot take a device to a station of their own; its owner may move it", async () => {
+    const own = async (uid: string) =>
+      env.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().doc(`stations/${ST_OTHER}`).update({ ownerUid: uid });
+      });
+    await own(UID.editor);
+    await assertFails(updateDoc(ref("editor"), { stationId: ST_OTHER, ownerUid: UID.editor }));
+    await own(UID.owner);
+    await assertSucceeds(updateDoc(ref("owner"), { stationId: ST_OTHER }));
+  });
   it("only the station owner deletes a device", async () => {
     await assertFails(deleteDoc(ref("editor")));
     await assertSucceeds(deleteDoc(ref("owner")));

@@ -3,6 +3,7 @@
  * history stream and upload it. Every step can be run again: the import's store lives in
  * `<stateDir>/imports/<file sha>/` and remembers where it got to.
  */
+import { createHash } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { v2 as dp } from "@muonhub/data-provider";
@@ -27,17 +28,19 @@ import {
 import {
   describeStage,
   hashFile,
+  isJson,
   importSessionIds,
   refusal,
   stageFile,
   type StageReport,
 } from "./importer.js";
+import { describeV5, listV5Profiles, stageV5, type V5Report } from "./v5.js";
 
 /** Internal: the file is already on the server (the staging is discarded, exit 0). */
 const ALREADY = -1;
 
 export const IMPORT_USAGE =
-  "usage: muonhub-agent import <file> [--format agent-mirror|v5-bridge|detector-log] [--utc-offset ±HH:MM] [--start ISO-with-zone] [--stream history-stream-id] [--dry-run] [--config path]";
+  "usage: muonhub-agent import <file> [--format agent-mirror|v5-bridge|detector-log] [--utc-offset ±HH:MM] [--start ISO-with-zone] [--stream history-stream-id] [--dry-run] [--config path]\n       muonhub-agent import <v5-export.json> [--v5-profile name [--from ISO-with-zone] [--until ISO-with-zone]] [--stream id] [--dry-run]";
 
 /** Without progress for this long the upload stops; running the command again resumes it. */
 const STALL_MS = 5 * 60_000;
@@ -49,6 +52,10 @@ export interface ImportArgs {
   start?: number;
   stream?: string;
   dryRun: boolean;
+  /** A profile of a v5 database export (spec 0111). */
+  v5Profile?: string;
+  from?: number;
+  until?: number;
 }
 
 export function parseImportArgs(args: readonly string[]): ImportArgs {
@@ -68,6 +75,12 @@ export function parseImportArgs(args: readonly string[]): ImportArgs {
   const offset = valueOf("--utc-offset");
   const start = valueOf("--start");
   const stream = valueOf("--stream");
+  const v5Profile = valueOf("--v5-profile");
+  const from = valueOf("--from");
+  const until = valueOf("--until");
+  if (v5Profile === undefined && (from !== undefined || until !== undefined)) {
+    throw new ImportError("--from and --until go with --v5-profile");
+  }
   if (stream !== undefined && !/^[A-Za-z0-9]{20,64}$/.test(stream)) {
     throw new ImportError("--stream must be a stream id");
   }
@@ -77,6 +90,9 @@ export function parseImportArgs(args: readonly string[]): ImportArgs {
     ...(offset === undefined ? {} : { utcOffsetMin: parseUtcOffset(offset) }),
     ...(start === undefined ? {} : { start: parseZonedInstant(start, "--start") }),
     ...(stream === undefined ? {} : { stream }),
+    ...(v5Profile === undefined ? {} : { v5Profile }),
+    ...(from === undefined ? {} : { from: parseZonedInstant(from, "--from") }),
+    ...(until === undefined ? {} : { until: parseZonedInstant(until, "--until") }),
     dryRun: args.includes("--dry-run"),
   };
 }
@@ -112,7 +128,21 @@ export async function runImport(args: ImportArgs, d: ImportDeps): Promise<number
     ...v2.BUILTIN_DEVICE_TYPES,
     v2.MUOGRAPH_ASSUMED,
   ]);
-  const sha = await hashFile(args.file);
+  if (args.v5Profile === undefined && (args.format === "v5-export" || (await isJson(args.file)))) {
+    print("this is a v5 database export: choose what to import with --v5-profile");
+    for (const [name, minutes] of await listV5Profiles(args.file)) {
+      print(`  ${name}: ${String(minutes)} minutes`);
+    }
+    return 2;
+  }
+  const fileSha = await hashFile(args.file);
+  // One staging per profile and range of an export, one per file otherwise.
+  const sha =
+    args.v5Profile === undefined
+      ? fileSha
+      : createHash("sha256")
+          .update(JSON.stringify([fileSha, args.v5Profile, args.from ?? null, args.until ?? null]))
+          .digest("hex");
   const dir = join(config.stateDir, "imports", sha.slice(0, 16));
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const reporter = new Reporter(createLogger({ level: config.logLevel }));
@@ -144,20 +174,33 @@ export async function runImport(args: ImportArgs, d: ImportDeps): Promise<number
       store.setMeta(META.stream, streamId);
       if (staged === null && args.stream === undefined) store.setMeta(META.created, "1");
       try {
-        report = await stageFile({
-          file: args.file,
-          fileSha256: sha,
-          store,
-          reporter,
-          deviceType,
-          deviceId: binding.deviceId,
-          streamId,
-          agentVersion: AGENT_VERSION,
-          gapMs: config.silenceWindowSec * 1000,
-          ...(args.format === undefined ? {} : { format: args.format }),
-          ...(args.utcOffsetMin === undefined ? {} : { utcOffsetMin: args.utcOffsetMin }),
-          ...(args.start === undefined ? {} : { start: args.start }),
-        });
+        report =
+          args.v5Profile !== undefined
+            ? await stageV5({
+                file: args.file,
+                fileSha256: fileSha,
+                profile: args.v5Profile,
+                ...(args.from === undefined ? {} : { from: args.from }),
+                ...(args.until === undefined ? {} : { until: args.until }),
+                store,
+                deviceType,
+                streamId,
+                agentVersion: AGENT_VERSION,
+              })
+            : await stageFile({
+                file: args.file,
+                fileSha256: sha,
+                store,
+                reporter,
+                deviceType,
+                deviceId: binding.deviceId,
+                streamId,
+                agentVersion: AGENT_VERSION,
+                gapMs: config.silenceWindowSec * 1000,
+                ...(args.format === undefined ? {} : { format: args.format }),
+                ...(args.utcOffsetMin === undefined ? {} : { utcOffsetMin: args.utcOffsetMin }),
+                ...(args.start === undefined ? {} : { start: args.start }),
+              });
       } catch (e) {
         discard();
         throw e;
@@ -168,7 +211,9 @@ export async function runImport(args: ImportArgs, d: ImportDeps): Promise<number
       report = JSON.parse(store.getMeta(META.report) ?? "null") as StageReport;
       print("resuming an import staged earlier");
     }
-    for (const line of describeStage(report)) print(line);
+    const lines =
+      report.format === "v5-export" ? describeV5(report as V5Report) : describeStage(report);
+    for (const line of lines) print(line);
     const refused = refusal(report);
     if (refused !== null) {
       print(`import refused: ${refused}`);
@@ -237,7 +282,7 @@ async function upload(
     if (store.getMeta(META.created) === "1") {
       // The same file imported before, from any machine: its first session id is derived from the
       // file, so a history stream of the station holding it already has this file's data.
-      const firstSession = importSessionIds(sha)();
+      const firstSession = report.firstSession ?? importSessionIds(sha)();
       const streams = await provider.listStreams(binding.stationId);
       for (const s of streams.items) {
         if (s.origin !== "import" || s.id === streamId) continue;

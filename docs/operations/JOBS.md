@@ -39,6 +39,10 @@ Until these exist, a run stops at its first step and names what is missing.
   every client), so neither a rerun nor a deleted notification repeats it.
 - **purge:** run it dry first and read the list. It needs write access to the Realtime Database
   (**Firebase Realtime Database Admin** instead of Viewer). What it removes cannot be recovered.
+- **access:** compares who may read each station's data in the Realtime Database with Firestore, which
+  decides; with `apply` it corrects the difference. Run it after a transfer that stopped halfway, or
+  when somebody reports a station they cannot reach. It needs the same write access as purge.
+- The lines a job prints are public (public repository): only ids of stations and streams.
 - **usage:** Realtime Database storage, download (month) and connections (peak), Firestore reads,
   writes and deletes (since midnight Pacific time). Firestore storage and egress, Hosting and
   Auth's monthly active users have no metric: keep typing them in the admin area.

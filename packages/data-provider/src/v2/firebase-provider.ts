@@ -947,6 +947,9 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
           editors: null,
           viewers: null,
         });
+        // Closed before anything that can fail, so a private station is never left readable.
+        if (!isPublic(station))
+          await rtUpdate(rtRef(rt, `stationAccess/${stationId}`), { public: false });
         const members = await listParsed(
           collection(fs, "stations", stationId, "members"),
           v2.StationMemberSchema,
@@ -956,14 +959,13 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
             message: "Some memberships are invalid; the mirror was not fully restored.",
           });
         }
-        const grants: Record<string, true> = {};
+        // The former owner controlled `public` until now: it is always set again from Firestore.
+        const grants: Record<string, boolean> = { public: isPublic(station) };
         for (const m of members.items) {
           if (m.uid !== me)
             grants[`${m.role === "editor" ? "editors" : "viewers"}/${m.uid}`] = true;
         }
-        if (Object.keys(grants).length > 0) {
-          await rtUpdate(rtRef(rt, `stationAccess/${stationId}`), grants);
-        }
+        await rtUpdate(rtRef(rt, `stationAccess/${stationId}`), grants);
       }),
     getTransfer: (id) =>
       guard(() => getParsed(docRef("ownershipTransfers", id), v2.OwnershipTransferSchema)),

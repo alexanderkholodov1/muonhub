@@ -50,8 +50,11 @@ function fakeStore(init: {
     trashedPieces: async () => [],
     purgePiece: async () => undefined,
     recountStorage: async () => [],
+    repairAccess: async () => [],
+    stationOwners: async () => OWNERS,
   };
 }
+const OWNERS = new Map([["station0000000000000", "newOwner"]]);
 const quiet = { now: NOW, log: () => undefined };
 
 describe("silence job", () => {
@@ -66,10 +69,15 @@ describe("silence job", () => {
     [stopped.id, NOW - 86_400_000],
   ]);
 
-  it("tells the owner of a live stream whose newest minute is older than the threshold", () => {
-    const d = silenceDeliveries({ streams: [live, fresh, old, stopped], lastMinute, now: NOW });
+  it("tells who owns the station now of a live stream whose newest minute is older than the threshold", () => {
+    const d = silenceDeliveries({
+      streams: [live, fresh, old, stopped, { ...live, stationId: "deleted" }],
+      owners: OWNERS,
+      lastMinute,
+      now: NOW,
+    });
     expect(d.map((x) => [x.uid, x.notification.id])).toEqual([
-      ["ownerA", `silence-${live.id}-${String(NOW - 20 * 60_000)}`],
+      ["newOwner", `silence-${live.id}-${String(NOW - 20 * 60_000)}`],
     ]);
   });
   it("never tells one silence twice, even after the notification was deleted", async () => {

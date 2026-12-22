@@ -171,7 +171,20 @@ station, only where that stream holds no minutes yet. Each file is staged in
 `<stateDir>/imports/<hash>/`; the same command resumes an interrupted upload or does nothing once
 done, and a file already imported from another machine is found on the server and not uploaded
 again. If the server refuses items the command lists them and exits 1. With `--stream`, a file older
-than that stream's first minute is refused item by item: import it into a new history stream. v5 JSON session and profile files are converted by the migration tool, not here.
+than that stream's first minute is refused item by item: import it into a new history stream.
+
+### The history of a v5 profile (spec 0111)
+
+`muonhub-agent import <export.json>` lists the profiles of a v5 database export (Firebase console,
+Realtime Database, "Export JSON"). Then, first as a dry run:
+
+```bash
+muonhub-agent import export.json --v5-profile <name> --until <ISO with zone> --dry-run
+```
+
+`--until` is the moment v6 began to record that detector. The report counts every minute that is
+imported, repeated, refused or left out. A history over the daily limit goes in parts, with `--from`
+and `--until`, each into its own history stream or, from the second on, with `--stream <id>`.
 
 ## Revoke a machine
 

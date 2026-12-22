@@ -47,7 +47,7 @@ export interface PipelineOptions {
   importOrigin?: v2.ImportOrigin;
 }
 
-function zeroCounters(restarts: number): FullSessionCounters {
+export function zeroCounters(restarts: number): FullSessionCounters {
   return {
     completeMinutes: 0,
     discardedPartialMinutes: 0,

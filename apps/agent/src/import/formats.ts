@@ -15,6 +15,7 @@ export const IMPORT_FORMATS: readonly ImportFormat[] = [
   "agent-mirror",
   "v5-bridge",
   "detector-log",
+  "v5-export",
 ];
 
 export class ImportError extends Error {
@@ -146,6 +147,8 @@ export class LineTimer {
       }
       case "detector-log":
         return this.deviceTimed(text);
+      case "v5-export":
+        throw new ImportError("a v5 export holds minutes, not lines: give --v5-profile");
     }
   }
 

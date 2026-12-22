@@ -21,3 +21,4 @@ export * from "./operations.js";
 export * from "./flags.js";
 export * from "./storage.js";
 export * from "./notifications.js";
+export * from "./v5.js";

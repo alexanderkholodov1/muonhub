@@ -131,7 +131,8 @@ test("station shows its device, labelled stream and healthy members section", as
     has: page.getByRole("heading", { name: t("devices.title"), exact: true }),
   });
   await expect(devices.getByText(seed.device.label, { exact: true })).toBeVisible();
-  const stream = page.getByRole("link", { name: seed.device.label, exact: true });
+  // The device's own page has a link with the same name in the list above.
+  const stream = page.locator(`a[href^="/app/stream"]`, { hasText: seed.device.label });
   await expect(stream).toBeVisible();
   await expect(stream).toHaveAttribute("href", `/app/stream?id=${seed.streamId}`);
   const members = page.getByRole("region", { name: t("station.membersTitle"), exact: true });

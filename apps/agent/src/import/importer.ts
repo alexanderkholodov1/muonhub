@@ -68,6 +68,8 @@ export interface StageReport {
   hours: number;
   /** Firestore writes the upload costs: the stream, three per session, one per hour. */
   firestoreWrites: number;
+  /** The first session's id, by which a later run recognises what is already imported. */
+  firstSession?: string;
 }
 
 /** SHA-256 of the file's content (decompressed), so a file and its gzip copy are the same file. */
@@ -77,7 +79,7 @@ export async function hashFile(path: string): Promise<string> {
   return hash.digest("hex");
 }
 
-function openText(path: string): Readable {
+export function openText(path: string): Readable {
   const head = Buffer.alloc(2);
   const fd = openSync(path, "r");
   try {
@@ -88,6 +90,15 @@ function openText(path: string): Readable {
   const raw = createReadStream(path);
   // gzip by its magic bytes, whatever the file is called.
   return head[0] === 0x1f && head[1] === 0x8b ? raw.pipe(createGunzip()) : raw;
+}
+
+/** Whether the file is JSON (a v5 database export), by its first character. */
+export async function isJson(path: string): Promise<boolean> {
+  for await (const chunk of openText(path)) {
+    const text = (chunk as Buffer).toString("utf8").trimStart();
+    if (text !== "") return text.startsWith("{");
+  }
+  return false;
 }
 
 /** Session ids of an import: derived from the file, so a second run writes the same ids. */
@@ -223,14 +234,14 @@ export async function stageFile(o: StageOptions): Promise<StageReport> {
 
 /** Why a staged file must not be uploaded, or null. */
 export function refusal(r: StageReport): string | null {
-  if (r.dataLines === 0) return "the file has no detector lines";
+  if (r.dataLines === 0) return "it holds no detector data";
   const share = r.parsedLines / r.dataLines;
   if (share < MIN_PARSED_SHARE) {
     return `only ${(share * 100).toFixed(1)} % of the lines parse with this device type (at least 80 % needed): check --format and the agent's device type`;
   }
   if (r.minutes === 0) return "the file holds no complete minute";
   if (r.firestoreWrites > MAX_FIRESTORE_WRITES) {
-    return `uploading it costs about ${String(r.firestoreWrites)} Firestore writes, over the ${String(MAX_FIRESTORE_WRITES)} allowed per day: split the file`;
+    return `uploading it costs about ${String(r.firestoreWrites)} Firestore writes, over the ${String(MAX_FIRESTORE_WRITES)} allowed per day: ${r.format === "v5-export" ? "import it in parts with --from and --until" : "split the file"}`;
   }
   return null;
 }

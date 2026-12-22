@@ -53,7 +53,8 @@ describeEmu("silence job against the emulators (spec 0105 CA3)", () => {
     const stream = v2.StreamSchema.parse({
       schemaVersion: 2,
       id: streamId,
-      ownerUid: owner.uid,
+      // Who created it; the station changed hands since.
+      ownerUid: "formerOwner",
       stationId: dp.newStationId(),
       deviceId: "dev1",
       status: "active",
@@ -61,6 +62,7 @@ describeEmu("silence job against the emulators (spec 0105 CA3)", () => {
     });
     // Seeded with the jobs' own identity (the rules do not apply to it).
     await getFirestore(app!).doc(`streams/${streamId}`).set(stream);
+    await getFirestore(app!).doc(`stations/${stream.stationId}`).set({ ownerUid: owner.uid });
     const lastMinute = Math.floor((now - 30 * 60_000) / 60_000) * 60_000;
     await getDatabase(app!)
       .ref(`status/${streamId}`)
@@ -132,6 +134,42 @@ describeEmu("purge job against the emulators (spec 0106 CA5)", () => {
     expect((await db.ref(`stationAccess/${due.station}`).get()).exists()).toBe(true);
     for (const kept of [recent, alive])
       expect(await present(kept)).toEqual([true, true, true, true, true]);
+  });
+
+  it("gives back the access that Firestore says, and touches nothing that is right", async () => {
+    const fs = getFirestore(app!);
+    const db = getDatabase(app!);
+    const [stolen, right, deleted] = [dp.newStationId(), dp.newStationId(), dp.newStationId()];
+    const set = async (id: string, extra: object, access: object) => {
+      await fs.doc(`stations/${id}`).set({ ownerUid: "owner1", visibility: "private", ...extra });
+      await db.ref(`stationAccess/${id}`).set(access);
+    };
+    await set(stolen, {}, { ownerUid: "thief", public: true });
+    await fs.doc(`stations/${stolen}/members/e1`).set({ uid: "e1", role: "editor" });
+    await set(right, { visibility: "public" }, { ownerUid: "owner1", public: true });
+    await set(deleted, { deletedAt: 5 }, { ownerUid: "owner1", public: false });
+    const store = adminStore(app!);
+    const mine = (lines: string[]) =>
+      lines.filter((l) => [stolen, right, deleted].some((id) => l.includes(id))).sort();
+    const found = mine(await store.repairAccess(false));
+    expect(found).toEqual(
+      [
+        `station ${stolen}: ownerUid, public, editors`,
+        `station ${deleted}: ownerUid, pendingOwner`,
+      ].sort(),
+    );
+    expect(mine(await store.repairAccess(true))).toEqual(found);
+    expect((await db.ref(`stationAccess/${stolen}`).get()).val()).toEqual({
+      ownerUid: "owner1",
+      public: false,
+      editors: { e1: true },
+    });
+    expect((await db.ref(`stationAccess/${deleted}`).get()).val()).toEqual({
+      ownerUid: v2.CUSTODY_UID,
+      pendingOwner: "owner1",
+      public: false,
+    });
+    expect(mine(await store.repairAccess(false))).toEqual([]);
   });
 
   it("removes old trash and recounts the space from what is stored (spec 0108 FR9)", async () => {

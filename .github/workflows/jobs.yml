@@ -13,7 +13,7 @@ on:
       job:
         description: Which job
         type: choice
-        options: [silence, usage, integrity, purge]
+        options: [silence, usage, integrity, access, purge]
         required: true
       apply:
         description: Write the results (unticked, the job only prints them)

@@ -319,7 +319,7 @@ export function PrivacyPage(): ReactNode {
         {
           id: "where",
           title: "privacy.where.title",
-          paragraphs: ["privacy.where.p1", "privacy.where.p2"],
+          paragraphs: ["privacy.where.p1", "privacy.where.p2", "privacy.where.p3"],
         },
         {
           id: "rights",

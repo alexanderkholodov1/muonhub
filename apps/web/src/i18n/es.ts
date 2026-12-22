@@ -107,6 +107,8 @@ export const es: Partial<Record<MessageKey, string>> = {
     "En Firebase, un servicio de Google, en servidores de Estados Unidos. Google también gestiona el inicio de sesión y, como cualquier servidor web, ve la dirección desde la que se conecta tu dispositivo.",
   "privacy.where.p2":
     "Tu navegador guarda tu sesión, el idioma y cómo prefieres las gráficas. MuonHub no usa analítica ni cookies de publicidad.",
+  "privacy.where.p3":
+    "El mapa viene de OpenFreeMap y los datos de clima espacial de servicios científicos públicos. Tu navegador se los pide directamente, así que también ven su dirección.",
   "privacy.rights.title": "Qué puedes hacer",
   "privacy.rights.p1":
     "Descargar todo desde la página de tu cuenta, corregir tu nombre y eliminar la cuenta. Al eliminarla se borran tus datos personales y tú decides qué pasa con cada estación.",

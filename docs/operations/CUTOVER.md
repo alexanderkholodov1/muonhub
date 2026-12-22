@@ -18,7 +18,8 @@
    device type's fixture.
 3. Rehearsal on the emulators with the virtual detector through the bridge: v5's page connected to the bridge
    shows events (`pnpm --filter @muonhub/agent test` covers the bridge protocol).
-4. The migration dry run (`tools/migration`) reconciles counts against the `munra-1` cold dump.
+4. The dry run of the v5 import (`muonhub-agent import … --v5-profile … --dry-run`, `AGENT.md`) on an
+   export of the database agrees with the minutes v5 shows.
 
 ## The switch (with him present or on the line; about five minutes without recording)
 | # | Step | Undo |
@@ -34,7 +35,7 @@ The minutes around the switch are partial in both systems and are discarded by b
 
 ## After
 - 72 hours side by side; compare v5 and v6 minute counts daily (the agent's reconciliation report).
-- Then the v5 → v6 migration of history (`tools/migration`, idempotent, resumable) brings every older v5 minute
+- Then the v5 → v6 migration of history (`muonhub-agent import --v5-profile`, spec 0111) brings every older v5 minute
   into its v6 stream, marked with its v5 provenance.
 - v6 goes live at `muonhub.web.app` with the maintainer's merge of `v6.0.0`; v5 remains readable.
 

@@ -20,7 +20,7 @@ import {
   type Firestore,
   type Query,
 } from "firebase/firestore";
-import { ref as rtRef, update as rtUpdate, type Database } from "firebase/database";
+import { get as rtGet, ref as rtRef, update as rtUpdate, type Database } from "firebase/database";
 import { v2 } from "@muonhub/shared";
 import { DataProviderError, mapError } from "./errors.js";
 import type { StationsApi } from "./interface.js";
@@ -321,6 +321,11 @@ export function firebaseOwnership(h: FirebaseOwnershipHelpers): OwnershipApi {
         // The recipient of an offer cannot read the station yet, so the new owner is written from
         // the offer; a repeat after the batch finds no offer and only finishes the later steps.
         if (offer !== null) {
+          // Without this, the station would be theirs while its data stayed with the former owner.
+          const pending = await rtGet(rtRef(rt, `stationAccess/${stationId}`)).then(
+            (snap) => snap.child("pendingOwner").val() as unknown,
+          );
+          if (pending !== uid) throw new DataProviderError("permission-denied");
           const id = newTransferId();
           const at = h.now();
           const commit = async (from: string): Promise<void> => {

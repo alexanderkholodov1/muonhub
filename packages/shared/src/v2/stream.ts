@@ -56,10 +56,11 @@ export const TimeProvenanceSchema = z.strictObject({
 
 /** Where an imported session came from (spec 0103 FR6); never the file name. */
 export const ImportOriginSchema = z.strictObject({
-  format: z.enum(["agent-mirror", "v5-bridge", "detector-log"]),
+  format: z.enum(["agent-mirror", "v5-bridge", "detector-log", "v5-export"]),
   fileSha256: z.string().regex(/^[0-9a-f]{64}$/),
-  /** `line`: each line carried its time; `header`/`given`: device time from an anchor. */
-  anchor: z.enum(["line", "header", "given"]),
+  /** `line`: each line carried its time; `header`/`given`: device time from an anchor; `unknown`: v5
+   * did not record where the time of an uploaded file came from. */
+  anchor: z.enum(["line", "header", "given", "unknown"]),
 });
 
 export const SessionCountersSchema = z.strictObject({
