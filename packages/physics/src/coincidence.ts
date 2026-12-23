@@ -6,13 +6,21 @@
  *   the dead time);
  * - the first required channel of a hit pattern is the reference; a reference event is a
  *   coincidence when every other required channel, at least `anyOf.min` of `anyOf.channels`, and
- *   none of `veto` has an event within ±τc. Each reference event counts at most once (reference
- *   based counting, with a sorted two-pointer pass, O(N));
- * - expected accidentals for a 2-fold pattern: N_acc = 2·τc·N₁·N₂ / T (equivalently 2·τc·R₁·R₂
- *   as a rate), valid when 2·τc·R ≪ 1; the net uses its exact Poisson form N₁·(1 − e^(−2·τc·R₂)); for any pattern, the empirical offset method shifts the
- *   non-reference channels cyclically by offsets ≫ τc and counts again;
- * - net = (N_obs − N_acc)/(1 − N_acc/N_ref), σ = √(N_obs + σ_acc²)/(1 − N_acc/N_ref): a reference
- *   event with a true partner cannot also be an accidental (for 2·τc·R ≪ 1, net = N_obs − N_acc).
+ *   none of `veto` has an event within ±τc. Each reference event counts at most once;
+ * - only time when every channel was recording counts (`intervals`, or found from the data: a
+ *   silence that a Poisson process at the channel's own rate would show less than once in 10⁹ is
+ *   an interruption, not a quiet period);
+ * - timestamps on a grid g (whole milliseconds) accept a whole number of steps, so the window that
+ *   gathers accidentals is W = g·#{k : |k·g + phase| ≤ τc} (2·τc + g for integer τc), not 2·τc;
+ * - 2-fold: N_acc = Σ over the intervals of N₁·(1 − e^(−W·R₂)). When the offset method disagrees by
+ *   more than 3σ (rates that drift), the offset method is used and `accidentalMethod` says so;
+ * - any pattern: the offset method shifts the REFERENCE cyclically by offsets ≫ τc and leaves the
+ *   other channels together, so real pairs among them stay in the background. For each reference
+ *   event the observed hits are G ∪ H (genuine partners G, random hits H, independent), hence
+ *   P(no hit in U) = P(no G in U)·P(no H in U) for every set U of channels. Dividing the measured
+ *   probabilities gives the distribution of G, and the net count is N_ref·P(G fulfils the pattern).
+ *   A real pair with a random third is therefore background. For two channels this is
+ *   net = (N_obs − N_acc)/(1 − N_acc/N_ref).
  *
  * Software coincidences between devices on ONE host are limited by the USB-serial latency
  * (can exceed 10 ms), so the window is chosen from the delay histogram; devices on different
@@ -40,12 +48,31 @@ export interface ObservationWindow {
   readonly end: number;
 }
 
+/** Tolerance of the comparisons with ±τc (ms): far below any clock, above rounding of the sums. */
+const EPS = 1e-6;
+/** 2^n hit sets are tabulated. */
+const MAX_OTHERS = 10;
+
+interface Interval {
+  readonly live: number;
+  readonly nRef: number;
+  /** Events per other channel. */
+  readonly n: readonly number[];
+}
+
+/** The channels on the live-time axis: the recorded intervals one after another. */
 interface Prepared {
   readonly ref: readonly number[];
-  readonly required: (readonly number[])[];
-  readonly anyOf: (readonly number[])[];
-  readonly veto: (readonly number[])[];
-  readonly anyMin: number;
+  readonly others: readonly (readonly number[])[];
+  /** Phase of t_other − t_ref on the timestamp grid, per other channel. */
+  readonly phases: readonly number[];
+  readonly gridMs: number;
+  readonly intervals: readonly Interval[];
+  readonly liveMs: number;
+  /** Length of the axis, with the guards between intervals. */
+  readonly span: number;
+  /** Whether a set of hits (bit k = other channel k) fulfils the pattern. */
+  readonly fulfils: readonly boolean[];
   readonly window: ObservationWindow;
   readonly singles: Readonly<Record<string, number>>;
 }
@@ -89,81 +116,194 @@ function overlapOf(chans: readonly EventChannel[]): ObservationWindow {
   return { start, end };
 }
 
+/** Greatest common step of all the times (0 when any is fractional): 1 for whole milliseconds. */
+function timestampGrid(chans: readonly EventChannel[]): number {
+  const t0 = chans.find((c) => c.times.length > 0)?.times[0] ?? 0;
+  let g = 0;
+  for (const c of chans)
+    for (const t of c.times) {
+      if (!Number.isInteger(t)) return 0;
+      let a = Math.abs(t - t0);
+      while (a !== 0) [g, a] = [a, g % a];
+      if (g === 1) break;
+    }
+  if (g !== 1) return g;
+  return chans.every((c) => c.times.every(Number.isInteger)) ? 1 : 0;
+}
+
+/** Spans in which a channel was recording: cut at silences its own rate cannot explain. */
+function recordedSpans(times: readonly number[], w: ObservationWindow): ObservationWindow[] {
+  const inside = times.filter((t) => t >= w.start && t <= w.end);
+  if (inside.length < 2) return [w];
+  const longest = (Math.log(inside.length * 1e9) * (w.end - w.start)) / inside.length;
+  const out: ObservationWindow[] = [];
+  let start = w.start;
+  let prev = w.start;
+  for (const t of [...inside, w.end]) {
+    if (t - prev > longest) {
+      out.push({ start, end: prev });
+      start = t;
+    }
+    prev = t;
+  }
+  out.push({ start, end: w.end });
+  return out;
+}
+
+function intersect(
+  a: readonly ObservationWindow[],
+  b: readonly ObservationWindow[],
+): ObservationWindow[] {
+  const out: ObservationWindow[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const x = a[i] as ObservationWindow;
+    const y = b[j] as ObservationWindow;
+    const start = Math.max(x.start, y.start);
+    const end = Math.min(x.end, y.end);
+    if (end > start) out.push({ start, end });
+    if (x.end < y.end) i++;
+    else j++;
+  }
+  return out;
+}
+
 function prepare(
   channels: readonly EventChannel[],
   pattern: HitPattern,
-  window?: ObservationWindow,
+  tauMax: number,
+  opts: CoincidenceOptions,
 ): Prepared {
   const byId = new Map(channels.map((c) => [c.id, c]));
   validatePattern(pattern, new Set(byId.keys()));
   const used = patternChannels(pattern).map((id) => byId.get(id) as EventChannel);
+  if (used.length - 1 > MAX_OTHERS)
+    throw new RangeError(`a hit pattern takes at most ${MAX_OTHERS + 1} channels`);
   for (const c of used)
     if (!isAscending(c.times)) throw new RangeError(`times of ${c.id} are not ascending`);
   const firing = [...pattern.require, ...(pattern.anyOf?.channels ?? [])];
-  const w = window ?? overlapOf(firing.map((id) => byId.get(id) as EventChannel));
-  const shifted = (id: string): number[] => {
-    const c = byId.get(id) as EventChannel;
-    const off = c.offsetMs ?? 0;
-    return c.times.map((t) => t - off);
-  };
-  const inWindow = (ts: readonly number[]): number[] =>
-    ts.filter((t) => t >= w.start && t <= w.end);
-  const singles: Record<string, number> = {};
-  for (const c of used) singles[c.id] = inWindow(shifted(c.id)).length;
-  const [refId, ...others] = pattern.require;
-  return {
-    ref: inWindow(shifted(refId as string)),
-    required: others.map(shifted),
-    anyOf: (pattern.anyOf?.channels ?? []).map(shifted),
-    veto: (pattern.veto ?? []).map(shifted),
-    anyMin: pattern.anyOf?.min ?? 0,
-    window: w,
-    singles,
-  };
-}
+  const w = opts.window ?? overlapOf(firing.map((id) => byId.get(id) as EventChannel));
 
-/** Moves a pointer so that times[ptr] ≥ t − τ; reports whether times[ptr] ≤ t + τ. */
-function hit(times: readonly number[], ptr: number[], k: number, t: number, tau: number): boolean {
-  let p = ptr[k] as number;
-  while (p < times.length && (times[p] as number) < t - tau) p++;
-  ptr[k] = p;
-  return p < times.length && (times[p] as number) <= t + tau;
-}
+  // Small numbers from here on, so that ±τc is compared without the rounding of epoch times.
+  const t0 = w.start;
+  const gridMs = opts.timestampGridMs ?? timestampGrid(used);
+  const rel = used.map((c) => c.times.map((t) => t - t0 - (c.offsetMs ?? 0)));
+  const whole = { start: 0, end: w.end - w.start };
+  let live: ObservationWindow[] = whole.end > 0 ? [whole] : [];
+  if (opts.intervals !== undefined) {
+    const given = opts.intervals
+      .map((i) => ({ start: i.start - t0, end: i.end - t0 }))
+      .sort((a, b) => a.start - b.start);
+    for (let i = 1; i < given.length; i++)
+      if ((given[i] as ObservationWindow).start < (given[i - 1] as ObservationWindow).end)
+        throw new RangeError("intervals must not overlap");
+    live = intersect(live, given);
+  } else for (const times of rel) live = intersect(live, recordedSpans(times, whole));
 
-function countPrepared(p: Prepared, tau: number): number {
-  const reqPtr = p.required.map(() => 0);
-  const anyPtr = p.anyOf.map(() => 0);
-  const vetoPtr = p.veto.map(() => 0);
-  let count = 0;
-  for (const t of p.ref) {
-    let ok = true;
-    for (let k = 0; k < p.required.length; k++) {
-      if (!hit(p.required[k] as number[], reqPtr, k, t, tau)) ok = false;
-    }
+  // The intervals one after another, moved by whole grid steps so every phase is kept.
+  const guard = 2 * tauMax + gridMs;
+  const snap = (x: number): number => (gridMs > 0 ? Math.ceil(x / gridMs) * gridMs : x);
+  const axis: number[][] = used.map(() => []);
+  const cursor = used.map(() => 0);
+  const intervals: Interval[] = [];
+  let end = 0;
+  let liveMs = 0;
+  for (const i of live) {
+    const move = snap(end - i.start);
+    const n = rel.map((times, c) => {
+      let p = cursor[c] as number;
+      while (p < times.length && (times[p] as number) < i.start) p++;
+      const first = p;
+      while (p < times.length && (times[p] as number) <= i.end)
+        (axis[c] as number[]).push((times[p++] as number) + move);
+      cursor[c] = p;
+      return p - first;
+    });
+    intervals.push({ live: i.end - i.start, nRef: n[0] as number, n: n.slice(1) });
+    liveMs += i.end - i.start;
+    end = i.end + move + guard;
+  }
+
+  const others = used.slice(1);
+  const nRequired = pattern.require.length - 1;
+  const nAny = pattern.anyOf?.channels.length ?? 0;
+  const anyMin = pattern.anyOf?.min ?? 0;
+  const fulfils = Array.from({ length: 1 << others.length }, (_, set) => {
     let any = 0;
-    for (let k = 0; k < p.anyOf.length; k++)
-      if (hit(p.anyOf[k] as number[], anyPtr, k, t, tau)) any++;
-    let vetoed = false;
-    for (let k = 0; k < p.veto.length; k++)
-      if (hit(p.veto[k] as number[], vetoPtr, k, t, tau)) vetoed = true;
-    if (ok && any >= p.anyMin && !vetoed) count++;
-  }
-  return count;
+    for (let k = 0; k < others.length; k++) {
+      const on = (set & (1 << k)) !== 0;
+      if (k < nRequired ? !on : k >= nRequired + nAny && on) return false;
+      if (on && k >= nRequired) any++;
+    }
+    return any >= anyMin;
+  });
+  const first = (c: EventChannel): number =>
+    c.times.length === 0 ? 0 : (c.times[0] as number) - t0 - (c.offsetMs ?? 0);
+  return {
+    ref: axis[0] as number[],
+    others: axis.slice(1),
+    phases: others.map((c) => first(c) - first(used[0] as EventChannel)),
+    gridMs,
+    intervals,
+    liveMs,
+    span: snap(end),
+    fulfils,
+    window: w,
+    singles: Object.fromEntries(used.map((c, k) => [c.id, (axis[k] as number[]).length])),
+  };
 }
 
-function cyclicShift(times: readonly number[], w: ObservationWindow, shift: number): number[] {
-  const span = w.end - w.start;
-  const out: number[] = [];
-  for (const t of times) {
-    if (t < w.start || t > w.end) continue;
-    out.push(w.start + ((((t - w.start + shift) % span) + span) % span));
+/** How many reference events have each set of hits within ±τ. */
+function hitSets(
+  ref: readonly number[],
+  others: readonly (readonly number[])[],
+  tau: number,
+): number[] {
+  const out = new Array<number>(1 << others.length).fill(0);
+  const ptr = others.map(() => 0);
+  const reach = tau + EPS;
+  for (const t of ref) {
+    let set = 0;
+    for (let k = 0; k < others.length; k++) {
+      const times = others[k] as readonly number[];
+      let p = ptr[k] as number;
+      while (p < times.length && (times[p] as number) < t - reach) p++;
+      ptr[k] = p;
+      if (p < times.length && (times[p] as number) <= t + reach) set |= 1 << k;
+    }
+    out[set] = (out[set] as number) + 1;
   }
-  return out.sort((a, b) => a - b);
+  return out;
+}
+
+/** `ref` moved cyclically on the axis, still ascending. */
+function cyclicShift(ref: readonly number[], span: number, shift: number): number[] {
+  const wrapped: number[] = [];
+  const kept: number[] = [];
+  for (const t of ref) {
+    const m = t + shift;
+    if (m >= span) wrapped.push(m - span);
+    else kept.push(m);
+  }
+  return [...wrapped, ...kept];
+}
+
+/** Width of the window that gathers accidentals: whole grid steps, or 2·τ in continuous time. */
+function acceptedWidth(tau: number, phase: number, grid: number): number {
+  if (!(grid > 0)) return 2 * tau;
+  const hi = Math.floor((tau - phase + EPS) / grid);
+  const lo = Math.ceil((-tau - phase - EPS) / grid);
+  return Math.max(0, hi - lo + 1) * grid;
 }
 
 export interface CoincidenceOptions {
   /** Observation window; default: overlap of the channels' first and last events. */
   readonly window?: ObservationWindow;
+  /** When every channel was recording. Default: found from the data (see the file header). */
+  readonly intervals?: readonly ObservationWindow[];
+  /** Step of the timestamps (ms), 0 for continuous time. Default: found from the data. */
+  readonly timestampGridMs?: number;
   /** Number of cyclic offsets of the empirical accidental estimate. Default 10. */
   readonly accidentalShifts?: number;
   /** Step between offsets (ms); must be ≫ τc. Default max(1000·τc, 1000 ms). */
@@ -171,36 +311,122 @@ export interface CoincidenceOptions {
 }
 
 export interface CoincidenceResult {
+  /** `not-computable`: no common recorded time or no reference event; the numbers are absent. */
   readonly status: ResultStatus;
   readonly halfWindowMs: number;
   readonly observed: number;
+  /** Time every channel was recording. */
   readonly observationMs: number;
-  /** Events per channel within the observation window. */
+  /** Events per channel within the observation time. */
   readonly singles: Readonly<Record<string, number>>;
-  /** 2·τc·N₁·N₂/T, i.e. 2·τc·R₁·R₂·T (2-fold patterns without anyOf/veto only). */
+  /** Σ W·N₁·N₂/T, W the accepted width (2-fold patterns without anyOf/veto only). */
   readonly accidentalLinear?: number;
-  /** N₁·(1 − e^(−2·τc·R₂)): the same estimate without the small-window approximation. */
+  /** Σ N₁·(1 − e^(−W·R₂)): the same estimate without the small-window approximation. */
   readonly accidentalAnalytic?: number;
   readonly accidentalAnalyticSigma?: number;
-  /** Empirical offset method (always). */
-  readonly accidentalEmpirical: number;
-  readonly accidentalEmpiricalSigma: number;
+  /** From the offset method. */
+  readonly accidentalEmpirical?: number;
+  readonly accidentalEmpiricalSigma?: number;
   /**
-   * Expected accidentals without true coincidences (analytic when available, else empirical). The
-   * net count corrects for reference events that already had a true partner.
+   * Accidentals. 2-fold: those expected without true coincidences (the net corrects for reference
+   * events that already had a true partner). Other patterns: those expected in this sample, a real
+   * partial coincidence completed by chance included.
    */
-  readonly accidental: number;
-  readonly accidentalSigma: number;
-  readonly net: number;
-  readonly netSigma: number;
+  readonly accidental?: number;
+  readonly accidentalSigma?: number;
+  /** `empirical` for a 2-fold pattern means that the formula did not hold (see the file header). */
+  readonly accidentalMethod?: "analytic" | "empirical";
+  readonly net?: number;
+  readonly netSigma?: number;
   /** Net coincidence rate (s⁻¹) and its σ. */
-  readonly netRate: number;
-  readonly netRateSigma: number;
+  readonly netRate?: number;
+  readonly netRateSigma?: number;
   readonly provenance: Provenance;
 }
 
 function isTwoFold(p: HitPattern): boolean {
   return p.require.length === 2 && p.anyOf === undefined && (p.veto?.length ?? 0) === 0;
+}
+
+interface Estimate {
+  readonly accidental: number;
+  readonly accidentalSigma: number;
+  readonly net: number;
+  readonly netSigma: number;
+}
+
+/** Net count of any pattern from the hit sets seen (`seen`) and seen by chance (`chance`). */
+function separate(
+  seen: readonly number[],
+  chance: readonly number[],
+  fulfils: readonly boolean[],
+): Estimate | undefined {
+  const size = seen.length;
+  const total = (h: readonly number[]): number => h.reduce((s, v) => s + v, 0);
+  const nRef = total(seen);
+  const nChance = total(chance);
+  const f = seen.map((v) => v / nRef);
+  const h = chance.map((v) => v / nChance);
+  const inside = (s: number, v: number): boolean => (s & v) === s;
+  const bits = (v: number): number => {
+    let n = 0;
+    for (let x = v; x !== 0; x &= x - 1) n++;
+    return n;
+  };
+  // F(V), H(V): probability that every hit is within the set V.
+  const F = new Array<number>(size).fill(0);
+  const H = new Array<number>(size).fill(0);
+  // net = N_ref · Σ_V a(V) · F(V)/H(V)
+  const a = new Array<number>(size).fill(0);
+  for (let v = 0; v < size; v++)
+    for (let s = 0; s < size; s++) {
+      if (inside(s, v)) {
+        F[v] = (F[v] as number) + (f[s] as number);
+        H[v] = (H[v] as number) + (h[s] as number);
+      }
+      if (inside(v, s) && fulfils[s] === true)
+        a[v] = (a[v] as number) + ((bits(s) - bits(v)) % 2 === 0 ? 1 : -1);
+    }
+  let net = 0;
+  let variance = 0;
+  let background = 0;
+  let hMean = 0;
+  let hSquare = 0;
+  for (let s = 0; s < size; s++) {
+    let w = 0;
+    let dh = 0;
+    for (let v = 0; v < size; v++) {
+      if (!inside(s, v) || a[v] === 0) continue;
+      if (!((H[v] as number) > 0)) return undefined;
+      w += (a[v] as number) / (H[v] as number);
+      dh -= ((a[v] as number) * (F[v] as number)) / (H[v] as number) ** 2;
+    }
+    const n = seen[s] as number;
+    net += w * n;
+    variance += w * w * n;
+    if (fulfils[s] !== true) background += w * w * n;
+    hMean += dh * (h[s] as number);
+    hSquare += dh * dh * (h[s] as number);
+  }
+  const fromChance = (nRef * nRef * Math.max(0, hSquare - hMean * hMean)) / nChance;
+  // What genuine sets that do not fulfil the pattern become with random hits added.
+  let accidental = 0;
+  for (let g = 0; g < size; g++) {
+    if (fulfils[g] === true) continue;
+    let q = 0;
+    for (let v = 0; v < size; v++)
+      if (inside(v, g) && (H[v] as number) > 0)
+        q += (((bits(g) - bits(v)) % 2 === 0 ? 1 : -1) * (F[v] as number)) / (H[v] as number);
+    let completed = 0;
+    for (let s = 0; s < size; s++) if (fulfils[g | s] === true) completed += h[s] as number;
+    accidental += nRef * q * completed;
+  }
+  return {
+    accidental: Math.max(0, accidental),
+    accidentalSigma: Math.sqrt(background + fromChance),
+    net,
+    netSigma: Math.sqrt(Math.max(variance, 1) + fromChance),
+  };
 }
 
 function analyze(
@@ -209,83 +435,95 @@ function analyze(
   tau: number,
   opts: CoincidenceOptions,
 ): CoincidenceResult {
-  const T = prep.window.end - prep.window.start;
-  const prov = provenance("findCoincidences", {
-    pattern,
-    halfWindowMs: tau,
-    window: prep.window,
-    accidentalShifts: opts.accidentalShifts ?? 10,
-  });
-  const observed = T > 0 ? countPrepared(prep, tau) : 0;
   const shifts = opts.accidentalShifts ?? 10;
-  const shifted = prep.required.length + prep.anyOf.length + prep.veto.length;
-  // Offsets stay below the observation span so no two shifts coincide modulo T.
-  const step = opts.shiftStepMs ?? Math.min(Math.max(1000 * tau, 1000), T / (shifts * shifted + 1));
-  let empirical = 0;
-  if (T > 0) {
-    for (let k = 1; k <= shifts; k++) {
-      let j = 0;
-      const shift = (arr: readonly number[]): number[] =>
-        cyclicShift(arr, prep.window, k * step * ++j);
-      empirical += countPrepared(
-        {
-          ...prep,
-          required: prep.required.map(shift),
-          anyOf: prep.anyOf.map(shift),
-          veto: prep.veto.map(shift),
-        },
-        tau,
-      );
-    }
-    empirical /= shifts;
-  }
-  const empiricalSigma = Math.sqrt(empirical / shifts);
-  let linear: number | undefined;
-  let analytic: number | undefined;
-  let analyticSigma: number | undefined;
-  if (isTwoFold(pattern) && T > 0) {
-    const n1 = prep.singles[pattern.require[0] as string] as number;
-    const n2 = prep.singles[pattern.require[1] as string] as number;
-    linear = (2 * tau * n1 * n2) / T;
-    // Exact Poisson form: each reference event has ≥ 1 accidental partner with p = 1 − e^(−2τR₂).
-    analytic = n1 * -Math.expm1((-2 * tau * n2) / T);
-    analyticSigma = n1 > 0 && n2 > 0 ? analytic * Math.sqrt(1 / n1 + 1 / n2) : 0;
-  }
-  const accidental = analytic ?? empirical;
-  const accidentalSigma = analyticSigma ?? empiricalSigma;
-  // A reference event that already has its true partner cannot also count as an accidental, so
-  // with p = A / N_ref (the chance of an accidental match) N_obs = N_true + p·(N_ref − N_true)
-  // ⇒ N_true = (N_obs − A) / (1 − p). For 2·τc·R ≪ 1 this is N_obs − A.
   const nRef = prep.ref.length;
-  const pAcc = nRef > 0 ? Math.min(accidental / nRef, 0.999) : 0;
-  const net = (observed - accidental) / (1 - pAcc);
-  const netSigma = Math.sqrt(observed + accidentalSigma * accidentalSigma) / (1 - pAcc);
-  const seconds = T / 1000;
+  const seen = hitSets(prep.ref, prep.others, tau);
+  const observed = seen.reduce((s, v, set) => (prep.fulfils[set] === true ? s + v : s), 0);
   const base = {
     halfWindowMs: tau,
     observed,
-    observationMs: T,
+    observationMs: prep.liveMs,
     singles: prep.singles,
+    provenance: provenance("findCoincidences", {
+      pattern,
+      halfWindowMs: tau,
+      window: prep.window,
+      intervals: prep.intervals.length,
+      timestampGridMs: prep.gridMs,
+      accidentalShifts: shifts,
+    }),
+  };
+  if (!(prep.liveMs > 0) || nRef === 0) return { ...base, status: "not-computable" };
+
+  // Offsets stay below the axis so no two coincide, and on the grid so they keep the phases.
+  const wanted = opts.shiftStepMs ?? Math.min(Math.max(1000 * tau, 1000), prep.span / (shifts + 1));
+  const step =
+    prep.gridMs > 0 ? Math.max(1, Math.floor(wanted / prep.gridMs)) * prep.gridMs : wanted;
+  const chance = new Array<number>(seen.length).fill(0);
+  for (let k = 1; k <= shifts; k++)
+    hitSets(cyclicShift(prep.ref, prep.span, (k * step) % prep.span), prep.others, tau).forEach(
+      (v, set) => {
+        chance[set] = (chance[set] as number) + v;
+      },
+    );
+
+  const seconds = prep.liveMs / 1000;
+  const finish = (e: Estimate): Estimate & { netRate: number; netRateSigma: number } => ({
+    ...e,
+    netRate: e.net / seconds,
+    netRateSigma: e.netSigma / seconds,
+  });
+  if (!isTwoFold(pattern)) {
+    const e = separate(seen, chance, prep.fulfils);
+    if (e === undefined) return { ...base, status: "not-computable" };
+    return {
+      ...base,
+      ...finish(e),
+      status: "ok",
+      accidentalEmpirical: e.accidental,
+      accidentalEmpiricalSigma: e.accidentalSigma,
+      accidentalMethod: "empirical",
+    };
+  }
+
+  const empirical = (chance[1] as number) / shifts;
+  const empiricalSigma = Math.sqrt(Math.max(chance[1] as number, 1)) / shifts;
+  const width = acceptedWidth(tau, prep.phases[0] as number, prep.gridMs);
+  let linear = 0;
+  let analytic = 0;
+  let n2 = 0;
+  for (const i of prep.intervals) {
+    const n = i.n[0] as number;
+    n2 += n;
+    linear += (width * i.nRef * n) / i.live;
+    // Each reference event has ≥ 1 accidental partner with p = 1 − e^(−W·R₂).
+    analytic += i.nRef * -Math.expm1((-width * n) / i.live);
+  }
+  const analyticSigma = n2 > 0 ? analytic * Math.sqrt(1 / nRef + 1 / n2) : 0;
+  const holds = Math.abs(analytic - empirical) <= 3 * Math.hypot(analyticSigma, empiricalSigma);
+  const accidental = holds ? analytic : empirical;
+  const accidentalSigma = holds ? analyticSigma : empiricalSigma;
+  // A reference event that already has its true partner cannot also count as an accidental: with
+  // p = A/N_ref, N_obs = N_true + p·(N_ref − N_true) ⇒ N_true = (N_obs − A)/(1 − p).
+  const free = 1 - accidental / nRef;
+  if (!(free > 0)) return { ...base, status: "not-computable" };
+  return {
+    ...base,
+    ...finish({
+      accidental,
+      accidentalSigma,
+      net: (observed - accidental) / free,
+      // Nothing observed has the uncertainty of one count, not none.
+      netSigma: Math.sqrt(Math.max(observed, 1) + accidentalSigma * accidentalSigma) / free,
+    }),
+    status: "ok",
+    accidentalLinear: linear,
+    accidentalAnalytic: analytic,
+    accidentalAnalyticSigma: analyticSigma,
     accidentalEmpirical: empirical,
     accidentalEmpiricalSigma: empiricalSigma,
-    accidental,
-    accidentalSigma,
-    net,
-    netSigma,
-    netRate: seconds > 0 ? net / seconds : 0,
-    netRateSigma: seconds > 0 ? netSigma / seconds : 0,
-    provenance: prov,
+    accidentalMethod: holds ? "analytic" : "empirical",
   };
-  const status: ResultStatus = T > 0 ? "ok" : "not-computable";
-  return analytic === undefined
-    ? { ...base, status }
-    : {
-        ...base,
-        status,
-        accidentalLinear: linear as number,
-        accidentalAnalytic: analytic,
-        accidentalAnalyticSigma: analyticSigma as number,
-      };
 }
 
 export function findCoincidences(
@@ -297,7 +535,7 @@ export function findCoincidences(
   if (!(halfWindowMs > 0) || !Number.isFinite(halfWindowMs)) {
     throw new RangeError(`halfWindowMs must be finite and > 0, got ${halfWindowMs}`);
   }
-  return analyze(prepare(channels, pattern, opts.window), pattern, halfWindowMs, opts);
+  return analyze(prepare(channels, pattern, halfWindowMs, opts), pattern, halfWindowMs, opts);
 }
 
 export interface WindowScan {
@@ -311,10 +549,11 @@ export interface WindowScan {
 }
 
 /**
- * Window scan (plateau = true coincidences, slope = accidentals). The plateau starts at the first
- * window from which every later net rate agrees with the weighted mean of that run within
- * `k`·σ (default 2) and the run has at least `minRun` windows (default 3). Nets of nested windows
- * are correlated, so this is a heuristic guide for choosing τc, not a test.
+ * Window scan. The plateau starts at the first window from which every later net rate agrees with
+ * the weighted mean of that run within `k`·σ (default 2), the run has at least `minRun` windows
+ * (default 3) and its first net is at least 3σ above zero: without that, a flat run around zero
+ * would pass for a signal. Nets of nested windows are correlated, so the σ of the plateau is that of
+ * its first window, never reduced by averaging; this guides the choice of τc and is not a test.
  */
 export function scanWindows(
   channels: readonly EventChannel[],
@@ -323,6 +562,7 @@ export function scanWindows(
   opts: CoincidenceOptions & {
     readonly k?: number;
     readonly minRun?: number;
+    /** Windows below this are not tried (e.g. the timestamp resolution). */
     readonly resolutionMs?: number;
   } = {},
 ): WindowScan {
@@ -330,7 +570,7 @@ export function scanWindows(
   const minRun = opts.minRun ?? 3;
   const resolution = opts.resolutionMs ?? 0;
   const taus = [...halfWindowsMs].filter((t) => t > 0 && t >= resolution).sort((a, b) => a - b);
-  const prep = prepare(channels, pattern, opts.window);
+  const prep = prepare(channels, pattern, taus[taus.length - 1] ?? 0, opts);
   const results = taus.map((tau) => analyze(prep, pattern, tau, opts));
   const prov = provenance("scanWindows", {
     halfWindowsMs: taus,
@@ -338,24 +578,25 @@ export function scanWindows(
     minRun,
     resolutionMs: resolution,
   });
-  for (let i = 0; i + minRun <= results.length; i++) {
-    const run = results.slice(i);
+  const nets = results.map((r) => ({ rate: r.netRate, sigma: r.netRateSigma }));
+  for (let i = 0; i + minRun <= nets.length; i++) {
+    const run = nets.slice(i);
+    if (!run.every((r): r is { rate: number; sigma: number } => r.rate !== undefined)) continue;
+    const first = run[0] as { rate: number; sigma: number };
+    if (first.rate < 3 * first.sigma) continue;
     let wsum = 0;
     let vsum = 0;
     for (const r of run) {
-      const w = r.netRateSigma > 0 ? 1 / (r.netRateSigma * r.netRateSigma) : 0;
-      wsum += w;
-      vsum += w * r.netRate;
+      wsum += 1 / (r.sigma * r.sigma);
+      vsum += r.rate / (r.sigma * r.sigma);
     }
-    if (wsum === 0) continue;
     const m = vsum / wsum;
-    if (m <= 0) continue;
-    if (run.every((r) => Math.abs(r.netRate - m) <= k * r.netRateSigma)) {
+    if (run.every((r) => Math.abs(r.rate - m) <= k * r.sigma)) {
       return {
         results,
         plateauIndex: i,
         plateauNetRate: m,
-        plateauNetRateSigma: Math.sqrt(1 / wsum),
+        plateauNetRateSigma: first.sigma,
         provenance: prov,
       };
     }
@@ -365,19 +606,30 @@ export function scanWindows(
 
 export interface DelayHistogram {
   readonly channel: string;
+  /** Bin width used: the one asked for, widened to whole steps of the timestamps. */
   readonly binMs: number;
   /** Lower edges from −maxLag. */
   readonly edges: readonly number[];
   readonly counts: readonly number[];
   readonly pairs: number;
-  /** Median Δt (ms) of the pairs within ±2 bins of the highest bin: the proposed channel offset. */
+  /**
+   * Excess (σ, Poisson likelihood ratio) of the 5 bins around the highest one over the flat floor
+   * of the others.
+   */
+  readonly peakSignificance?: number;
+  /**
+   * Median Δt (ms) of the pairs in that peak: the proposed channel offset. Absent below 5σ: the
+   * highest bin of a floor is not a latency, and shifting a channel to it would invent a signal.
+   */
   readonly peakOffsetMs?: number;
   readonly provenance: Provenance;
 }
 
+const PEAK_SIGMA = 5;
+
 /**
- * For each reference event, Δt = t_other − t_ref to the NEAREST event of `channel` within ±maxLag.
- * True coincidences form a peak at the latency offset; accidentals a flat floor.
+ * Δt = t_other − t_ref of every pair within ±maxLag. True coincidences form a peak at the latency
+ * offset; unrelated pairs a flat floor.
  */
 export function delayHistogram(
   reference: EventChannel,
@@ -391,40 +643,52 @@ export function delayHistogram(
   if (!isAscending(reference.times) || !isAscending(other.times)) {
     throw new RangeError("times must be ascending");
   }
-  const nBins = Math.ceil((2 * maxLagMs) / binMs);
+  const grid = timestampGrid([reference, other]);
+  // A bin that is not a whole number of steps would hold more steps than its neighbour.
+  const bin = grid > 0 ? Math.min(maxLagMs, Math.ceil(binMs / grid) * grid) : binMs;
+  const nBins = Math.ceil((2 * maxLagMs) / bin);
   const counts = new Array<number>(nBins).fill(0);
-  const edges = Array.from({ length: nBins }, (_, i) => -maxLagMs + i * binMs);
+  const edges = Array.from({ length: nBins }, (_, i) => -maxLagMs + i * bin);
   const deltas: number[] = [];
-  const ro = reference.offsetMs ?? 0;
-  const oo = other.offsetMs ?? 0;
+  const shift = (other.offsetMs ?? 0) - (reference.offsetMs ?? 0);
   let p = 0;
-  for (const raw of reference.times) {
-    const t = raw - ro;
-    while (p < other.times.length && (other.times[p] as number) - oo < t - maxLagMs) p++;
-    let best: number | undefined;
+  for (const t of reference.times) {
+    while (p < other.times.length && (other.times[p] as number) - t - shift < -maxLagMs) p++;
     for (let q = p; q < other.times.length; q++) {
-      const d = (other.times[q] as number) - oo - t;
-      if (d > maxLagMs) break;
-      if (best === undefined || Math.abs(d) < Math.abs(best)) best = d;
+      const d = (other.times[q] as number) - t - shift;
+      if (d >= maxLagMs) break;
+      deltas.push(d);
+      const i = Math.min(nBins - 1, Math.floor((d + maxLagMs) / bin));
+      counts[i] = (counts[i] as number) + 1;
     }
-    if (best === undefined) continue;
-    deltas.push(best);
-    const i = Math.min(nBins - 1, Math.floor((best + maxLagMs) / binMs));
-    counts[i] = (counts[i] as number) + 1;
   }
-  const prov = provenance("delayHistogram", { maxLagMs, binMs, channel: other.id });
-  let peak = -1;
-  for (let i = 0; i < nBins; i++)
-    if (peak < 0 || (counts[i] as number) > (counts[peak] as number)) peak = i;
-  const base = { channel: other.id, binMs, edges, counts, pairs: deltas.length, provenance: prov };
-  if (deltas.length === 0) return base;
-  const lo = -maxLagMs + (peak - 2) * binMs;
-  const hi = -maxLagMs + (peak + 3) * binMs;
+  const prov = provenance("delayHistogram", { maxLagMs, binMs: bin, channel: other.id });
+  const base = {
+    channel: other.id,
+    binMs: bin,
+    edges,
+    counts,
+    pairs: deltas.length,
+    provenance: prov,
+  };
+  if (deltas.length === 0 || nBins <= 5) return base;
+  let peak = 0;
+  for (let i = 1; i < nBins; i++) if ((counts[i] as number) > (counts[peak] as number)) peak = i;
+  const from = Math.max(0, peak - 2);
+  const to = Math.min(nBins, peak + 3);
+  let n = 0;
+  for (let i = from; i < to; i++) n += counts[i] as number;
+  const expected = (Math.max(deltas.length - n, 1) * (to - from)) / (nBins - (to - from));
+  const significance =
+    n <= expected ? 0 : Math.sqrt(2 * (n * Math.log(n / expected) - (n - expected)));
+  if (significance < PEAK_SIGMA) return { ...base, peakSignificance: significance };
+  const lo = -maxLagMs + from * bin;
+  const hi = -maxLagMs + to * bin;
   const inPeak = deltas.filter((d) => d >= lo && d < hi).sort((a, b) => a - b);
   const mid = inPeak.length >> 1;
   const median =
     inPeak.length % 2 === 1
       ? (inPeak[mid] as number)
       : ((inPeak[mid - 1] as number) + (inPeak[mid] as number)) / 2;
-  return { ...base, peakOffsetMs: median };
+  return { ...base, peakSignificance: significance, peakOffsetMs: median };
 }
