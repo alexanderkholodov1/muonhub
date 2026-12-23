@@ -10,7 +10,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { connect, createServer } from "node:net";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,12 +48,18 @@ function firebaseEntry() {
   throw new Error("firebase-tools is not installed; run pnpm install");
 }
 
-function portOpen(host, port) {
-  return new Promise((done) => {
-    const socket = connect({ host, port });
-    socket.once("connect", () => done(socket.end() && true));
-    socket.once("error", () => done(false));
-  });
+/**
+ * Does an emulator answer on this port? An open port is not enough: Firebase opens each one for an
+ * instant, to see whether it is free, before its emulator starts.
+ */
+async function answers(port) {
+  try {
+    const response = await fetch(`http://${HOST}:${port}/`, { signal: AbortSignal.timeout(2000) });
+    await response.arrayBuffer();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function portFree(port) {
@@ -104,6 +110,10 @@ function withRealJava(env) {
 const ports = await freePorts([...only, "websocket", "hub", "logging", "web"]);
 const address = (name) => `${HOST}:${ports[name]}`;
 const folder = mkdtempSync(join(tmpdir(), "muonhub-emulators-"));
+// On any end, an interrupted run included.
+process.on("exit", () =>
+  rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
+);
 cpSync(here, folder, { recursive: true });
 const config = join(folder, "firebase.json");
 const settings = JSON.parse(readFileSync(config, "utf8"));
@@ -121,7 +131,7 @@ writeFileSync(config, JSON.stringify(settings, null, 2));
 async function waitForPorts(timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   for (const name of only) {
-    while (!(await portOpen(HOST, ports[name]))) {
+    while (!(await answers(ports[name]))) {
       if (firebase.exitCode !== null) throw new Error("Firebase ended before its emulators opened");
       if (Date.now() > deadline)
         throw new Error(`the ${name} emulator did not open ${address(name)}`);
@@ -210,6 +220,5 @@ try {
 } finally {
   stop();
   await Promise.race([exited, new Promise((r) => setTimeout(r, 15_000))]);
-  rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 process.exit(status);
