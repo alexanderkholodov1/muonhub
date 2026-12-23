@@ -83,7 +83,7 @@ export interface CorrectedRate {
   readonly provenance: Provenance;
 }
 
-/** R_true = N / T_live, σ = √N / T_live (FR1). √N is marginally conservative for non-paralyzable dead time. */
+/** R_true = N / T_live, σ = √N / T_live, one count for N = 0 (FR1). √N is marginally conservative for non-paralyzable dead time. */
 export function correctRateByLiveTime(counts: number, liveMs: number): CorrectedRate {
   const prov = provenance("correctRateByLiveTime", { counts, liveMs });
   if (!Number.isInteger(counts) || counts < 0 || !Number.isFinite(liveMs) || liveMs <= 0) {
@@ -94,7 +94,7 @@ export function correctRateByLiveTime(counts: number, liveMs: number): Corrected
     status: "ok",
     liveSource: "counter",
     rate: counts / liveS,
-    sigma: Math.sqrt(counts) / liveS,
+    sigma: Math.sqrt(Math.max(counts, 1)) / liveS,
     provenance: prov,
   };
 }
@@ -131,7 +131,7 @@ export function uncorrectedRate(counts: number, durationMs: number): CorrectedRa
     status: "uncorrected",
     liveSource: "nominal",
     rate: counts / s,
-    sigma: Math.sqrt(counts) / s,
+    sigma: Math.sqrt(Math.max(counts, 1)) / s,
     provenance: prov,
   };
 }

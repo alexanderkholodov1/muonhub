@@ -71,11 +71,14 @@ export function binZScores(bins: readonly BinValue[]): {
     l += b.liveS;
   }
   const prov = provenance("binZScores", { bins: bins.length });
-  if (l === 0 || n === 0) return { points: [], provenance: prov };
+  if (l === 0) return { points: [], provenance: prov };
   const meanRate = n / l;
-  const points = bins.map((b) => {
+  // A detector that counted nothing has a rate, 0, but no scatter around it.
+  if (n === 0) return { meanRate, points: [], provenance: prov };
+  const points = bins.flatMap((b) => {
+    if (!(b.liveS > 0)) return [];
     const e = meanRate * b.liveS;
-    return { start: b.start, z: (b.counts - e) / Math.sqrt(e) };
+    return [{ start: b.start, z: (b.counts - e) / Math.sqrt(e) }];
   });
   let maxAbs: ZScorePoint | undefined;
   for (const p of points)

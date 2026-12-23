@@ -40,7 +40,10 @@ export interface CorrectedRateInsights {
     readonly corrected: BarometricCorrectedRate;
   }>;
   readonly beta: BetaFitResult;
+  /** Looked for only among hours corrected in the same way. */
   readonly deviations: AnomalyResult;
+  /** Hours with a rate but another correction, left out of `deviations`. */
+  readonly hoursLeftOut: number;
   readonly provenance: Provenance;
 }
 
@@ -83,9 +86,17 @@ export function buildCorrectedRateInsights(
       corrected: applyBarometricCorrection(base, h.pressureHpa, beta),
     };
   });
-  const usable = hourly.filter(
+  const withRate = hourly.filter(
     (h) => h.corrected.rate !== undefined && h.corrected.sigma !== undefined,
   );
+  // An hour without the correction the others have differs from them by that correction, not by the
+  // particles: only the largest group with the same corrections is compared.
+  const state = (h: (typeof hourly)[number]): string =>
+    `${h.corrected.liveSource === "nominal" ? "nominal" : "live"}:${h.corrected.barometric}`;
+  const groups = new Map<string, number>();
+  for (const h of withRate) groups.set(state(h), (groups.get(state(h)) ?? 0) + 1);
+  const main = [...groups.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const usable = withRate.filter((h) => state(h) === main);
   const rates = usable.map((h) => h.corrected.rate as number);
   const baseline =
     rates.length >= 2
@@ -108,6 +119,7 @@ export function buildCorrectedRateInsights(
     hourly,
     beta,
     deviations,
+    hoursLeftOut: withRate.length - usable.length,
     provenance: provenance("buildCorrectedRateInsights", { hours: hours.length }),
   };
 }

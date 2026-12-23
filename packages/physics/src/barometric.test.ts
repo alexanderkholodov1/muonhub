@@ -24,8 +24,9 @@ describe("fitBarometricBeta", () => {
   it("β gate: one week of the same stream is not significant and is not applied", () => {
     const fit = fitBarometricBeta(syntheticHours({ hours: 7 * 24, betaPctPerHpa: -0.12 }));
     expect(fit.status).toBe("ok");
-    // Known answer for the seeded series (seed 20261003): |β|/σ_β ≈ 1.28, σ_β ≈ 0.092 %/hPa.
-    expect(fit.significance as number).toBeGreaterThanOrEqual(1.2);
+    // Known answer for the seeded series (seed 20261003): |β|/σ_β ≈ 1.19 (1.28 with
+    // the lag-1 formula, which sees less of the autocorrelation), σ_β ≈ 0.099 %/hPa.
+    expect(fit.significance as number).toBeGreaterThanOrEqual(1.1);
     expect(fit.significance as number).toBeLessThanOrEqual(2.0);
     expect(fit.sigmaBeta as number).toBeGreaterThanOrEqual(0.05);
     expect(fit.sigmaBeta as number).toBeLessThanOrEqual(0.1);

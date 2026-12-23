@@ -5,13 +5,26 @@
  *
  * β is fitted per station on hourly bins (counts and live time per hour), with the device
  * temperature as an instrument covariate (SiPM gain, electronics — not the atmospheric thermal
- * effect). σ_β is inflated for overdispersion and for autocorrelation of the residuals. β is
+ * effect). σ_β is inflated for overdispersion and for autocorrelation: the larger of the AR(1)
+ * factor of the residuals and the sum over lags of residuals and pressure (a slow drift under
+ * counting noise hides from the lag-1 value). β is
  * applied only if |β|/σ_β ≥ 3 and β lies in the plausible range. P₀ is the station's own mean
  * pressure over the fit period — never a fixed value.
  */
 import type { CorrectedRate } from "./live-time.js";
-import { invert, lag1Autocorrelation, madSigma, mean, median, variance } from "./math.js";
+import {
+  invert,
+  lag1Autocorrelation,
+  madSigma,
+  mean,
+  median,
+  pairInflation,
+  variance,
+} from "./math.js";
 import { provenance, type Provenance, type ResultStatus } from "./provenance.js";
+
+/** Below this spread (°C) a temperature is a constant, and a constant explains nothing. */
+const MIN_TEMPERATURE_STD_C = 0.05;
 
 /** One hour of a stream: counts, live time, and the hour's mean pressure / temperature. */
 export interface HourlyPoint {
@@ -20,9 +33,16 @@ export interface HourlyPoint {
   readonly liveMs: number;
   readonly pressureHpa?: number;
   readonly temperatureC?: number;
+  /**
+   * The stream the hour belongs to. Hours of two streams are never fitted together: another
+   * altitude or efficiency would pass for a pressure effect.
+   */
+  readonly streamId?: string;
 }
 
 export interface BetaFitOptions {
+  /** Minimum number of usable hours. Proposed default: 48. */
+  readonly minHours?: number;
   /** Minimum data span (days). Proposed default: 7. */
   readonly minSpanDays?: number;
   /** Minimum standard deviation of the hourly pressure (hPa). Proposed default: 0.8. */
@@ -103,12 +123,14 @@ export function fitBarometricBeta(
   hours: readonly HourlyPoint[],
   opts: BetaFitOptions = {},
 ): BetaFitResult {
+  const minHours = opts.minHours ?? 48;
   const minSpanDays = opts.minSpanDays ?? 7;
   const minPressureStdHpa = opts.minPressureStdHpa ?? 0.8;
   const gateSigma = opts.gateSigma ?? 3;
   const [betaMin, betaMax] = opts.betaRange ?? [-0.4, 0];
   const outlierMad = opts.outlierMad ?? 5;
   const params = {
+    minHours,
     minSpanDays,
     minPressureStdHpa,
     gateSigma,
@@ -135,6 +157,8 @@ export function fitBarometricBeta(
     provenance: provenance("fitBarometricBeta", params),
     ...extra,
   });
+  if (new Set(usable.map((h) => h.streamId)).size > 1)
+    return notComputable("hours of more than one stream", { status: "invalid" });
   if (usable.length < 3) return notComputable("fewer than 3 hours with counts and pressure");
 
   const periodStart = (usable[0] as HourlyPoint).hourStart;
@@ -146,6 +170,11 @@ export function fitBarometricBeta(
       periodEnd,
     });
   }
+  if (usable.length < minHours)
+    return notComputable(`fewer than ${minHours} hours with counts and pressure`, {
+      periodStart,
+      periodEnd,
+    });
   const pressures = usable.map((h) => h.pressureHpa as number);
   if (Math.sqrt(variance(pressures)) < minPressureStdHpa) {
     return notComputable(`pressure standard deviation < ${minPressureStdHpa} hPa`, {
@@ -155,7 +184,8 @@ export function fitBarometricBeta(
   }
   const useT =
     (opts.useTemperature ?? true) &&
-    usable.every((h) => h.temperatureC !== undefined && Number.isFinite(h.temperatureC));
+    usable.every((h) => h.temperatureC !== undefined && Number.isFinite(h.temperatureC)) &&
+    Math.sqrt(variance(usable.map((h) => h.temperatureC as number))) >= MIN_TEMPERATURE_STD_C;
 
   const fitOn = (pts: readonly HourlyPoint[]): { res: Wls; p0: number } | undefined => {
     const p0 = mean(pts.map((h) => h.pressureHpa as number));
@@ -185,7 +215,15 @@ export function fitBarometricBeta(
   }
 
   const rho = Math.max(0, lag1Autocorrelation(fit.res.stdResiduals));
-  const inflation = Math.sqrt((1 + rho) / (1 - Math.min(rho, 0.99)));
+  const inflation = Math.sqrt(
+    Math.max(
+      (1 + rho) / (1 - Math.min(rho, 0.99)),
+      pairInflation(
+        fit.res.stdResiduals,
+        pts.map((h) => h.pressureHpa as number),
+      ),
+    ),
+  );
   const beta = 100 * (fit.res.coef[1] as number);
   const sigmaBeta = 100 * Math.sqrt((fit.res.cov[1] as number[])[1] as number) * inflation;
   const significance = Math.abs(beta) / sigmaBeta;

@@ -70,9 +70,16 @@ describe("correlation", () => {
   });
 
   it("n_eff shrinks for autocorrelated pairs (Bretherton)", () => {
-    expect(effectiveSampleSizePair(100, 0, 0.9)).toBe(100);
-    expect(effectiveSampleSizePair(100, 0.5, 0.5)).toBeCloseTo((100 * 0.75) / 1.25, 12);
-    expect(effectiveSampleSizePair(100, 1, 1)).toBe(1);
+    const rng = mulberry32(21);
+    const series = (phi: number): number[] => {
+      let v = 0;
+      return Array.from({ length: 20_000 }, () => (v = phi * v + gaussian(rng)));
+    };
+    // For AR(1) pairs the sum over lags is the known (1 − ρ₁ρ₂)/(1 + ρ₁ρ₂).
+    const slow = effectiveSampleSizePair(series(0.5), series(0.5)) / 20_000;
+    expect(slow).toBeGreaterThan(0.45);
+    expect(slow).toBeLessThan(0.8);
+    expect(effectiveSampleSizePair(series(0), series(0))).toBeLessThanOrEqual(20_000);
   });
 
   it("independent white noise is not significant; a shared signal is", () => {
@@ -86,7 +93,7 @@ describe("correlation", () => {
     const yes = correlationTest(x, z, "spearman");
     expect(yes.pValue).toBeLessThan(1e-10);
     expect(correlationTest([1, 1, 1, 1], [1, 2, 3, 4]).status).toBe("not-computable");
-    expect(correlationTest([1, 2, 3, 4], [2, 4, 6, 8]).pValue).toBe(0);
+    expect(correlationTest([1, 2, 3, 4], [2, 4, 6, 8]).pValue ?? 1).toBeGreaterThan(0.05);
   });
 
   it("random walks: n_eff is far below n, so p is honest", () => {

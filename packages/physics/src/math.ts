@@ -83,10 +83,48 @@ export function twoSidedTail(k: number): number {
   return erfc(k / Math.SQRT2);
 }
 
-/** Solves a small dense linear system A·x = b by Gaussian elimination with partial pivoting. */
+/**
+ * Autocorrelation at lags 1…maxLag. White noise on top of a slow signal lowers every lag by the
+ * same factor, so the lag-1 value alone says nothing about how slow the signal is.
+ */
+export function autocorrelations(values: readonly number[], maxLag: number): number[] {
+  const n = values.length;
+  const m = n === 0 ? 0 : mean(values);
+  const d = values.map((v) => v - m);
+  let den = 0;
+  for (const v of d) den += v * v;
+  const out: number[] = [];
+  for (let k = 1; k <= Math.min(maxLag, n - 1); k++) {
+    let num = 0;
+    for (let i = k; i < n; i++) num += (d[i] as number) * (d[i - k] as number);
+    out.push(den === 0 ? 0 : num / den);
+  }
+  return out;
+}
+
+/**
+ * How much the variance of Σxy grows because both series are autocorrelated (Bartlett):
+ * 1 + 2·Σ(1 − k/n)·ρ₁(k)·ρ₂(k) over lags up to n/5 (at most 2000), never below 1.
+ */
+export function pairInflation(x: readonly number[], y: readonly number[]): number {
+  const n = x.length;
+  const lags = Math.min(2000, Math.floor(n / 5));
+  const a = autocorrelations(x, lags);
+  const b = autocorrelations(y, lags);
+  let s = 0;
+  for (let k = 1; k <= a.length; k++)
+    s += (1 - k / n) * (a[k - 1] as number) * (b[k - 1] as number);
+  return Math.max(1, 1 + 2 * s);
+}
+
+/**
+ * Solves a small dense linear system A·x = b by Gaussian elimination with partial pivoting. A pivot
+ * that lost twelve digits of its column is rounding, not information: the system is degenerate.
+ */
 export function solveLinear(a: number[][], b: number[]): number[] | undefined {
   const n = b.length;
   const m = a.map((row, i) => [...row, b[i] as number]);
+  const scale = b.map((_, c) => a.reduce((s, row) => Math.max(s, Math.abs(row[c] as number)), 0));
   for (let col = 0; col < n; col++) {
     let piv = col;
     for (let r = col + 1; r < n; r++) {
@@ -96,7 +134,7 @@ export function solveLinear(a: number[][], b: number[]): number[] | undefined {
         piv = r;
     }
     const pivotRow = m[piv] as number[];
-    if (Math.abs(pivotRow[col] as number) < 1e-300) return undefined;
+    if (!(Math.abs(pivotRow[col] as number) > 1e-12 * (scale[col] as number))) return undefined;
     [m[col], m[piv]] = [pivotRow, m[col] as number[]];
     const p = m[col] as number[];
     for (let r = 0; r < n; r++) {

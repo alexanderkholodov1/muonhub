@@ -9,14 +9,19 @@
  *   a fixed version;
  * - `amplitudeThreshold` keeps events at or above a threshold. Per-minute records hold no
  *   event amplitudes, so it is applied only on hourly histograms (threshold snapped UP to a bin
- *   edge; saturated events kept), and only when the bins are whole hours; otherwise it is reported
- *   as not applied (`needs-event-data`), never approximated;
- * - `deadTime` divides by the measured live time (else the nominal time: `uncorrected`);
+ *   edge; saturated events kept), and only when the bins are whole hours; otherwise, and when its
+ *   unit is not the histogram's or it lies above the last edge, it is reported as not applied,
+ *   never approximated;
+ * - `deadTime` divides by the measured live time (else the nominal time: `uncorrected`); the
+ *   result is a `rate` only when every point was corrected;
  * - `pressure` multiplies each cell's counts by exp(−(β/100)(P − P₀)); a cell without pressure or
- *   without β/P₀ is excluded from that view (absent, never 0) and counted;
- * - `bin` aggregates to bins of N minutes.
+ *   without β/P₀ is excluded from that view (absent, never 0) and counted. σ_β, when known, moves
+ *   all the cells of a bin together, so it is added per bin and not averaged down;
+ * - `bin` aggregates to bins of N minutes counted from the start of the input's range, whatever the
+ *   time window, so that two views of one range share their bins.
  */
 import type { v2 } from "@muonhub/shared";
+import type { AmplitudeUnit } from "./spectrum.js";
 import { PHYSICS_VERSION, provenance, type Provenance } from "./provenance.js";
 
 const MINUTE_MS = 60_000;
@@ -43,7 +48,12 @@ export interface RecipeHour {
 export interface RecipeCalibration {
   readonly version: number;
   readonly validFrom: number;
-  readonly parameters: Readonly<Record<string, { readonly value: number; readonly unit: string }>>;
+  readonly parameters: Readonly<
+    Record<
+      string,
+      { readonly value: number; readonly unit: string; readonly uncertainty?: number | undefined }
+    >
+  >;
 }
 
 export interface RecipeInput {
@@ -53,6 +63,8 @@ export interface RecipeInput {
   readonly hours?: readonly RecipeHour[];
   /** Fixed histogram edges of the device type (n + 1 edges for n bins). */
   readonly histogramEdges?: readonly number[];
+  /** Unit of those edges; a threshold in another unit is not applied. */
+  readonly histogramUnit?: AmplitudeUnit;
   readonly calibrations?: readonly RecipeCalibration[];
 }
 
@@ -64,6 +76,8 @@ export interface DerivedPoint {
   readonly value: number;
   readonly sigma: number;
   readonly liveS: number;
+  /** Recorded time (s) behind the bin: its complete minutes · 60. */
+  readonly nominalS: number;
   /** Cells (minutes or hours) in the bin. */
   readonly cells: number;
   readonly uncorrected: boolean;
@@ -71,7 +85,13 @@ export interface DerivedPoint {
 
 export interface NotApplied {
   readonly step: v2.RecipeStep["kind"];
-  readonly reason: "needs-event-data" | "missing-calibration" | "missing-parameter";
+  readonly reason:
+    | "needs-event-data"
+    | "missing-calibration"
+    | "missing-parameter"
+    | "missing-live-time"
+    | "unit-mismatch"
+    | "out-of-range";
 }
 
 export interface RecipeResult {
@@ -150,8 +170,22 @@ export function applyRecipe(input: RecipeInput, steps: readonly v2.RecipeStep[])
   // Source cells: minutes, or hours when an amplitude threshold can be applied on histograms.
   const binMinutes = binStep?.minutes ?? 1;
   const edges = input.histogramEdges;
+  /** Why a threshold cannot be used on these histograms. */
+  const refused = (value: number, unit: string | undefined): NotApplied["reason"] | undefined =>
+    unit !== undefined && input.histogramUnit !== undefined && unit !== input.histogramUnit
+      ? "unit-mismatch"
+      : edges === undefined || snapUp(edges, value) === undefined
+        ? "out-of-range"
+        : undefined;
+  const thresholdRefused =
+    threshold?.source !== "value" || edges === undefined
+      ? undefined
+      : threshold.value === undefined
+        ? "missing-parameter"
+        : refused(threshold.value, threshold.unit);
   const canThreshold =
     threshold !== undefined &&
+    thresholdRefused === undefined &&
     edges !== undefined &&
     edges.length >= 2 &&
     input.hours !== undefined &&
@@ -162,7 +196,9 @@ export function applyRecipe(input: RecipeInput, steps: readonly v2.RecipeStep[])
   if (canThreshold) {
     cellKind = "hour";
     cells = (input.hours ?? [])
-      .filter((h) => h.hourStart >= fromTs && h.hourStart + HOUR_MS <= toTs)
+      .filter(
+        (h) => h.hourStart >= fromTs && h.hourStart + HOUR_MS <= toTs && h.completeMinutes > 0,
+      )
       .map((h) => ({
         ts: h.hourStart,
         nominalMs: h.completeMinutes * MINUTE_MS,
@@ -188,32 +224,52 @@ export function applyRecipe(input: RecipeInput, steps: readonly v2.RecipeStep[])
       });
     }
     if (threshold !== undefined) {
-      notApplied.push({ step: "amplitudeThreshold", reason: "needs-event-data" });
+      notApplied.push({
+        step: "amplitudeThreshold",
+        reason: thresholdRefused ?? "needs-event-data",
+      });
     }
   }
   cells.sort((a, b) => a.ts - b.ts);
 
   const usedVersions = new Set<number>();
   let effectiveThreshold: number | undefined;
-  let thresholdMissing = false;
-  let pressureMissing = 0;
+  let thresholdFailed: NotApplied["reason"] | undefined;
+  let pressureMissing = false;
+  let pressureUsed = false;
+  let withLive = 0;
+  let withoutLive = 0;
   let excluded = 0;
   const binMs = binMinutes * MINUTE_MS;
   const bins = new Map<
     number,
-    { counts: number; weighted: number; var: number; liveS: number; cells: number; unc: boolean }
+    {
+      counts: number;
+      weighted: number;
+      var: number;
+      /** Change of `weighted` when β moves by σ_β: common to every cell. */
+      common: number;
+      liveS: number;
+      nominalS: number;
+      cells: number;
+      unc: boolean;
+    }
   >();
   for (const c of cells) {
     const cal = calibrationAt(cals, calStep, c.ts);
     if (cal !== undefined) usedVersions.add(cal.version);
     let n = c.n;
     if (canThreshold && threshold !== undefined) {
-      const t =
-        threshold.source === "value"
-          ? threshold.value
-          : cal?.parameters[CALIBRATION_THRESHOLD]?.value;
-      if (t === undefined) {
-        thresholdMissing = true;
+      const stored = cal?.parameters[CALIBRATION_THRESHOLD];
+      const t = threshold.source === "value" ? threshold.value : stored?.value;
+      const why =
+        t === undefined
+          ? "missing-parameter"
+          : threshold.source === "value"
+            ? undefined
+            : refused(t, stored?.unit);
+      if (t === undefined || why !== undefined) {
+        thresholdFailed = why;
         excluded++;
         continue;
       }
@@ -221,14 +277,14 @@ export function applyRecipe(input: RecipeInput, steps: readonly v2.RecipeStep[])
         excluded++;
         continue;
       }
-      const from = snapUp(edges as readonly number[], t);
-      effectiveThreshold = from === undefined ? undefined : (edges as readonly number[])[from];
+      const from = snapUp(edges as readonly number[], t) as number;
+      effectiveThreshold = (edges as readonly number[])[from];
       let kept = c.saturated ?? 0;
-      if (from !== undefined)
-        for (let i = from; i < c.histogram.length; i++) kept += c.histogram[i] as number;
+      for (let i = from; i < c.histogram.length; i++) kept += c.histogram[i] as number;
       n = kept;
     }
     let factor = 1;
+    let common = 0;
     if (pressure?.enabled === true) {
       const beta =
         pressure.source === "fixed"
@@ -236,20 +292,38 @@ export function applyRecipe(input: RecipeInput, steps: readonly v2.RecipeStep[])
           : cal?.parameters["betaPercentPerHpa"]?.value;
       const p0 = pressure.source === "fixed" ? pressure.p0Hpa : cal?.parameters["p0Hpa"]?.value;
       if (beta === undefined || p0 === undefined || c.pressureHpa === undefined) {
-        if (beta === undefined || p0 === undefined) pressureMissing++;
+        if (beta === undefined || p0 === undefined) pressureMissing = true;
         excluded++;
         continue;
       }
-      factor = Math.exp(-(beta / 100) * (c.pressureHpa - p0));
+      const dp = c.pressureHpa - p0;
+      factor = Math.exp(-(beta / 100) * dp);
+      const sigmaBeta =
+        pressure.source === "fixed" ? 0 : (cal?.parameters["betaPercentPerHpa"]?.uncertainty ?? 0);
+      common = n * factor * (sigmaBeta / 100) * dp;
+      pressureUsed = true;
     }
     const corrected = dead?.enabled === true && c.liveMs !== undefined;
     const liveS = (corrected ? (c.liveMs as number) : c.nominalMs) / 1000;
-    const start = fromTs + Math.floor((c.ts - fromTs) / binMs) * binMs;
-    const b = bins.get(start) ?? { counts: 0, weighted: 0, var: 0, liveS: 0, cells: 0, unc: false };
+    if (corrected) withLive++;
+    else withoutLive++;
+    const start = input.fromTs + Math.floor((c.ts - input.fromTs) / binMs) * binMs;
+    const b = bins.get(start) ?? {
+      counts: 0,
+      weighted: 0,
+      var: 0,
+      common: 0,
+      liveS: 0,
+      nominalS: 0,
+      cells: 0,
+      unc: false,
+    };
     b.counts += n;
     b.weighted += n * factor;
     b.var += n * factor * factor;
+    b.common += common;
     b.liveS += liveS;
+    b.nominalS += c.nominalMs / 1000;
     b.cells++;
     b.unc ||= !corrected;
     bins.set(start, b);
@@ -261,14 +335,17 @@ export function applyRecipe(input: RecipeInput, steps: readonly v2.RecipeStep[])
     } else applied.push("calibration");
   }
   if (canThreshold) {
-    if (thresholdMissing)
-      notApplied.push({ step: "amplitudeThreshold", reason: "missing-parameter" });
-    else applied.push("amplitudeThreshold");
+    if (thresholdFailed !== undefined)
+      notApplied.push({ step: "amplitudeThreshold", reason: thresholdFailed });
+    if (effectiveThreshold !== undefined) applied.push("amplitudeThreshold");
   }
-  if (dead !== undefined) applied.push("deadTime");
+  if (dead?.enabled === true) {
+    if (withLive > 0) applied.push("deadTime");
+    if (withoutLive > 0) notApplied.push({ step: "deadTime", reason: "missing-live-time" });
+  }
   if (pressure?.enabled === true) {
-    if (pressureMissing > 0) notApplied.push({ step: "pressure", reason: "missing-parameter" });
-    if (pressureMissing < cells.length) applied.push("pressure");
+    if (pressureMissing) notApplied.push({ step: "pressure", reason: "missing-parameter" });
+    if (pressureUsed) applied.push("pressure");
   }
   if (binStep !== undefined) applied.push("bin");
 
@@ -278,16 +355,16 @@ export function applyRecipe(input: RecipeInput, steps: readonly v2.RecipeStep[])
       start,
       counts: b.counts,
       value: b.weighted / b.liveS,
-      sigma: Math.sqrt(Math.max(b.var, 1)) / b.liveS,
+      sigma: Math.sqrt(Math.max(b.var, 1) + b.common * b.common) / b.liveS,
       liveS: b.liveS,
+      nominalS: b.nominalS,
       cells: b.cells,
       uncorrected: b.unc,
     }));
-  const deadOn = dead?.enabled === true;
   const result: RecipeResult = {
     points,
     binMs: cellKind === "hour" ? Math.max(binMs, HOUR_MS) : binMs,
-    quantity: deadOn ? "rate" : "uncorrectedRate",
+    quantity: withLive > 0 && withoutLive === 0 ? "rate" : "uncorrectedRate",
     unit: "s⁻¹",
     cellKind,
     applied,

@@ -79,15 +79,16 @@ export function tableToCsv(
   header: readonly string[],
   rows: readonly (readonly (number | string | undefined | null)[])[],
 ): string {
-  const cell = (v: number | string | undefined | null): string =>
-    v === undefined || v === null
-      ? ""
-      : typeof v === "string" && /[",\n]/.test(v)
-        ? `"${v.replace(/"/g, '""')}"`
-        : String(v);
+  const cell = (v: number | string | undefined | null): string => {
+    if (v === undefined || v === null) return "";
+    if (typeof v !== "string") return String(v);
+    // Names come from other people: a spreadsheet must show "=…" as text, never run it.
+    const text = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
   return (
     cardToCsvComments(card) +
-    [header.join(","), ...rows.map((r) => r.map(cell).join(","))].join("\n") +
+    [header.map(cell).join(","), ...rows.map((r) => r.map(cell).join(","))].join("\n") +
     "\n"
   );
 }

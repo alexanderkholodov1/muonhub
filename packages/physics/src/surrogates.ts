@@ -350,7 +350,8 @@ export function surrogateTest(
   for (let s = 0; s < o.count; s++) {
     const v = Math.abs(o.statistic(draw(o.rng), y));
     nullDistribution.push(v);
-    if (v >= Math.abs(observed)) extreme += 1;
+    // A surrogate whose statistic cannot be computed is no evidence against the null.
+    if (!(v < Math.abs(observed))) extreme += 1;
   }
   return {
     observed,

@@ -7,7 +7,10 @@
  *   G = ∫∫ |n₁·r̂| |n₂·r̂| / r² dA₁ dA₂            (cm²·sr, isotropic flux)
  *   G_cos² = ∫∫ (r̂_z)² |n₁·r̂| |n₂·r̂| / r² dA₁ dA₂  (cm²·sr, for I(θ) = I_v·cos²θ)
  *
- * is integrated by composite Gauss–Legendre quadrature (deterministic). The expected rate of
+ * is integrated by composite Gauss–Legendre quadrature (deterministic). For plates with the same
+ * tilt the integrand depends only on r₂ − r₁, so the four integrals become two, with panels that
+ * narrow towards the closest approach: exact down to plates that nearly touch. Tilted pairs refine
+ * their panels with the distance and are refused when they cross or are too close to integrate. The expected rate of
  * particles crossing both plates is I_v·G_cos²; a single horizontal plate sees I_v·A·π/2. These
  * are geometric expectations (efficiency 1, straight tracks, no absorber), labelled as such.
  */
@@ -104,12 +107,112 @@ export interface QuadratureOptions {
   readonly panels?: number;
 }
 
+/** Nodes over [from, to] with panels cut at `cuts` and narrowing to `scale` around `centre`. */
+function gradedNodes(
+  from: number,
+  to: number,
+  cuts: readonly number[],
+  centre: number,
+  scale: number,
+  order: number,
+): { x: number; w: number }[] {
+  const at = new Set<number>([from, to, ...cuts, centre]);
+  for (let d = scale / 2; d < to - from; d *= 2) {
+    at.add(centre - d);
+    at.add(centre + d);
+  }
+  const edges = [...at].filter((x) => x >= from && x <= to).sort((p, q) => p - q);
+  const { nodes, weights } = gaussLegendre(order);
+  const out: { x: number; w: number }[] = [];
+  for (let i = 1; i < edges.length; i++) {
+    const lo = edges[i - 1] as number;
+    const h = (edges[i] as number) - lo;
+    if (h <= 0) continue;
+    nodes.forEach((x, k) =>
+      out.push({ x: lo + ((x + 1) * h) / 2, w: ((weights[k] as number) * h) / 2 }),
+    );
+  }
+  return out;
+}
+
+/** Two plates with the same tilt, `h` apart along their normal, `du`, `dv` along their sides. */
+function parallelAcceptance(a: Plate, b: Plate, order: number): { g: number; g2: number } {
+  const t = ((a.tiltDeg ?? 0) * Math.PI) / 180;
+  const du = b.x - a.x;
+  const dv = (b.y - a.y) * Math.cos(t) + (b.z - a.z) * Math.sin(t);
+  const h = Math.abs(-(b.y - a.y) * Math.sin(t) + (b.z - a.z) * Math.cos(t));
+  const up = -(b.y - a.y) * Math.sin(t) + (b.z - a.z) * Math.cos(t);
+  // Length of side a that has a partner on side b at this difference.
+  const side = (wa: number, wb: number, d: number) => {
+    const far = (wa + wb) / 2;
+    const flat = Math.abs(wa - wb) / 2;
+    return {
+      from: d - far,
+      to: d + far,
+      cuts: [d - flat, d + flat],
+      overlap: (x: number): number => Math.max(0, Math.min(wa, wb, far - Math.abs(x - d))),
+    };
+  };
+  const u = side(a.widthCm, b.widthCm, du);
+  const v = side(a.lengthCm, b.lengthCm, dv);
+  if (h < 1e-9 * Math.max(a.widthCm, a.lengthCm)) {
+    if (u.from < 0 && u.to > 0 && v.from < 0 && v.to > 0)
+      throw new RangeError("the plates overlap: they need some distance between them");
+    return { g: 0, g2: 0 };
+  }
+  const near = (s: { from: number; to: number }): number => Math.min(Math.max(0, s.from), s.to);
+  const nu = gradedNodes(u.from, u.to, u.cuts, near(u), h, order);
+  const nv = gradedNodes(v.from, v.to, v.cuts, near(v), h, order);
+  let g = 0;
+  let g2 = 0;
+  for (const p of nu)
+    for (const q of nv) {
+      const r2 = p.x * p.x + q.x * q.x + h * h;
+      const k = (p.w * q.w * u.overlap(p.x) * v.overlap(q.x) * h * h) / (r2 * r2);
+      const dz = q.x * Math.sin(t) + up * Math.cos(t);
+      g += k;
+      g2 += (k * dz * dz) / r2;
+    }
+  return { g, g2 };
+}
+
+/** Whether plate `b` lies on both sides of the plane of `a`. */
+function straddles(a: Plate, b: Plate): boolean {
+  const n = normal(a);
+  const t = ((b.tiltDeg ?? 0) * Math.PI) / 180;
+  const side = [-1, 1].map(
+    (s) =>
+      n[1] * (b.y + (s * b.lengthCm * Math.cos(t)) / 2 - a.y) +
+      n[2] * (b.z + (s * b.lengthCm * Math.sin(t)) / 2 - a.z),
+  ) as [number, number];
+  return side[0] * side[1] < 0;
+}
+
+const MAX_PANELS = 10;
+
 export function pairAcceptance(a: Plate, b: Plate, opts: QuadratureOptions = {}): PairAcceptance {
   for (const p of [a, b]) {
     if (!(p.widthCm > 0 && p.lengthCm > 0)) throw new RangeError("plate sizes must be > 0");
   }
   const order = opts.order ?? 8;
-  const panels = opts.panels ?? 3;
+  if ((a.tiltDeg ?? 0) === (b.tiltDeg ?? 0)) {
+    const { g, g2 } = parallelAcceptance(a, b, order);
+    return {
+      etendue: g,
+      etendueCos2: g2,
+      provenance: provenance("pairAcceptance", { a, b, order, panels: "graded" }),
+    };
+  }
+  let closest = Infinity;
+  const coarseA = plateSamples(a, 4, 4);
+  const coarseB = plateSamples(b, 4, 4);
+  for (const p of coarseA)
+    for (const q of coarseB)
+      closest = Math.min(closest, Math.hypot(q.p[0] - p.p[0], q.p[1] - p.p[1], q.p[2] - p.p[2]));
+  const largest = Math.max(a.widthCm, a.lengthCm, b.widthCm, b.lengthCm);
+  const panels = Math.max(opts.panels ?? 3, Math.ceil(largest / closest));
+  if ((straddles(a, b) && straddles(b, a)) || panels > MAX_PANELS)
+    throw new RangeError("the plates cross or are too close together to compute their acceptance");
   const sa = plateSamples(a, order, panels);
   const sb = plateSamples(b, order, panels);
   const na = normal(a);
@@ -200,7 +303,7 @@ export function fluxPerCm2(counts: number, liveS: number, areaCm2: number): Flux
   if (!(liveS > 0) || !(areaCm2 > 0)) throw new RangeError("liveS and areaCm2 must be > 0");
   return {
     flux: counts / (liveS * areaCm2),
-    sigma: Math.sqrt(counts) / (liveS * areaCm2),
+    sigma: Math.sqrt(Math.max(counts, 1)) / (liveS * areaCm2),
     provenance: provenance("fluxPerCm2", { counts, liveS, areaCm2 }),
   };
 }

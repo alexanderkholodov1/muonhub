@@ -4,7 +4,7 @@
  */
 
 /** Version of the physics algorithms; bump when a result for the same input can change. */
-export const PHYSICS_VERSION = "2.0.0";
+export const PHYSICS_VERSION = "2.1.0";
 
 /**
  * - `ok`: computed and corrected as requested.

@@ -59,7 +59,7 @@ export function normalizeSeries(
   const points: NormalizedPoint[] = [];
   for (const b of bins) {
     const seconds = mode === "uncorrected" ? b.nominalS : b.liveS;
-    if (mode === "baseline" && baseline === 0) continue;
+    if (!(seconds > 0) || (mode === "baseline" && baseline === 0)) continue;
     // Value of one count in this bin; every divisor is exact, so σ = f·√N.
     let f = 1 / seconds;
     if (mode === "area") f /= opts.areaCm2 as number;

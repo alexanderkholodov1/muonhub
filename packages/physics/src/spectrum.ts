@@ -180,6 +180,102 @@ export function moyalPdf(x: number, mu: number, sigma: number): number {
   return Math.exp(-(l + Math.exp(-l)) / 2) / (sigma * Math.sqrt(2 * Math.PI));
 }
 
+export interface SpectrumPeak {
+  /** Bin of the maximum. */
+  readonly bin: number;
+  /** Lowest bin between this peak and the previous one (the first bin for the first peak). */
+  readonly valleyBefore: number;
+  readonly count: number;
+}
+
+/**
+ * The peaks of a histogram, by ascending amplitude. A lobe is a peak when it stands at least 5σ
+ * (Poisson, on the smoothed counts) above the valley that separates it from a higher one, and that
+ * valley is under `valleyDepth` of it. Smoothing is a moving average whose width grows with the
+ * number of bins, until the highest smoothed bin holds 400 events or it spans 5 % of the axis, so a
+ * fine binning or a short run does not turn fluctuations into lobes.
+ */
+export function findPeaks(h: AmplitudeHistogram, valleyDepth = 0.5): SpectrumPeak[] {
+  const n = h.counts.length;
+  if (h.status !== "ok" || n < 3) return [];
+  // Per unit of amplitude, so that bins of different width compare.
+  const width = (i: number): number => (h.edges[i + 1] as number) - (h.edges[i] as number);
+  const span = ((h.edges[n] as number) - (h.edges[0] as number)) / n;
+  let half = 1;
+  let sums: number[];
+  let widths: number[];
+  for (; ; half *= 2) {
+    sums = [];
+    widths = [];
+    for (let i = 0; i < n; i++) {
+      let s = 0;
+      let w = 0;
+      for (let j = Math.max(0, i - half); j <= Math.min(n - 1, i + half); j++) {
+        s += h.counts[j] as number;
+        w += width(j) / span;
+      }
+      sums.push(s);
+      widths.push(w);
+    }
+    if (sums.reduce((a, b) => Math.max(a, b), 0) >= 400 || 2 * (2 * half) + 1 > 0.05 * n) break;
+  }
+  const density = sums.map((s, i) => s / (widths[i] as number));
+  // Bins join from the highest down; where two lobes meet, the lower one ends (persistence).
+  const order = density.map((d, i) => [d, i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const lobe = new Array<number>(n).fill(-1);
+  const top = (i: number): number => {
+    let r = i;
+    while (lobe[r] !== r) r = lobe[r] as number;
+    return r;
+  };
+  const real = new Set<number>();
+  const stands = (peak: number, valley: number): boolean => {
+    const p = density[peak] as number;
+    const v = density[valley] as number;
+    const variance = p / (widths[peak] as number) + v / (widths[valley] as number);
+    return v < valleyDepth * p && p - v >= 5 * Math.sqrt(variance);
+  };
+  for (const [d, i] of order) {
+    if (d <= 0) break;
+    lobe[i] = i;
+    const near = [i - 1, i + 1].filter((j) => j >= 0 && j < n && lobe[j] !== -1).map(top);
+    if (near.length === 1) lobe[i] = near[0] as number;
+    else if (near.length === 2) {
+      const [a, b] = near as [number, number];
+      const [high, low] = (density[a] as number) >= (density[b] as number) ? [a, b] : [b, a];
+      if (stands(low, i)) real.add(low);
+      lobe[low] = high;
+      lobe[i] = high;
+    }
+  }
+  // Lobes with empty bins between them never met: the valley is that emptiness.
+  const roots = new Set<number>();
+  for (let i = 0; i < n; i++) if (lobe[i] !== -1) roots.add(top(i));
+  const highest = [...roots].sort((a, b) => (density[b] as number) - (density[a] as number))[0];
+  if (highest === undefined) return [];
+  for (const r of roots)
+    if (r === highest || (density[r] as number) * (widths[r] as number) >= 25) real.add(r);
+  const bins = [...real].sort((a, b) => a - b);
+  return bins.map((bin, k) => {
+    let valley = k === 0 ? 0 : (bins[k - 1] as number);
+    for (let i = valley; k > 0 && i <= bin; i++)
+      if ((density[i] as number) < (density[valley] as number)) valley = i;
+    return { bin, valleyBefore: valley, count: h.counts[bin] as number };
+  });
+}
+
+/**
+ * The peak of minimum-ionizing particles: the highest one above the first valley, because a
+ * separated lobe below it is electronic noise, however tall. Undefined without peaks.
+ */
+export function mainPeak(peaks: readonly SpectrumPeak[]): SpectrumPeak | undefined {
+  const above = peaks.length > 1 ? peaks.slice(1) : peaks;
+  return above.reduce<SpectrumPeak | undefined>(
+    (best, p) => (best === undefined || p.count > best.count ? p : best),
+    undefined,
+  );
+}
+
 export interface MpvFit {
   readonly status: ResultStatus;
   readonly mpv?: number;
@@ -188,8 +284,13 @@ export interface MpvFit {
   readonly width?: number;
   readonly unit: AmplitudeUnit;
   readonly binsUsed: number;
+  /** Why there is no MPV. */
+  readonly reason?: string;
   readonly provenance: Provenance;
 }
+
+/** Largest relative misfit of the Moyal shape that still describes a peak (a Landau has 5 %). */
+const MAX_MISFIT = 0.2;
 
 function nelderMead(
   f: (p: number[]) => number,
@@ -258,25 +359,33 @@ function nelderMead(
 
 /**
  * MPV from a binned Poisson-likelihood Moyal fit over the peak region (bins with at least
- * `regionFraction` of the peak count, contiguous around the peak). Uncertainty from the curvature of
- * the likelihood. Proposed: Moyal shape; regionFraction 0.25.
+ * `regionFraction` of the peak count, contiguous around the peak and above the noise valley).
+ * Uncertainty from the curvature of the likelihood. Proposed: Moyal shape; regionFraction 0.25.
+ * No MPV is given when the spectrum only falls or rises (its highest bin is at an end), when the
+ * fitted MPV leaves the fitted region, or when the shape does not describe the data.
  */
 export function fitMpv(h: AmplitudeHistogram, regionFraction = 0.25): MpvFit {
   const prov = provenance("fitMpv", { regionFraction, unit: h.unit, bins: h.counts.length });
-  const fail = (status: ResultStatus, binsUsed = 0): MpvFit => ({
+  const fail = (status: ResultStatus, binsUsed = 0, reason = "too few events"): MpvFit => ({
     status,
+    reason,
     unit: h.unit,
     binsUsed,
     provenance: prov,
   });
   if (h.status !== "ok" || h.counts.length < 4) return fail("not-computable");
-  let peak = 0;
-  for (let i = 1; i < h.counts.length; i++)
+  const found = mainPeak(findPeaks(h));
+  if (found === undefined) return fail("not-computable");
+  let peak = found.bin;
+  for (let i = found.valleyBefore; i < h.counts.length; i++)
     if ((h.counts[i] as number) > (h.counts[peak] as number)) peak = i;
   const peakCount = h.counts[peak] as number;
   if (peakCount < 10) return fail("not-computable");
+  if (found.bin === 0 || peak === 0 || peak === h.counts.length - 1)
+    return fail("not-computable", 0, "the spectrum has no peak inside its range");
   let lo = peak;
-  while (lo > 0 && (h.counts[lo - 1] as number) >= regionFraction * peakCount) lo--;
+  while (lo > found.valleyBefore && (h.counts[lo - 1] as number) >= regionFraction * peakCount)
+    lo--;
   let hi = peak;
   while (hi < h.counts.length - 1 && (h.counts[hi + 1] as number) >= regionFraction * peakCount)
     hi++;
@@ -337,6 +446,19 @@ export function fitMpv(h: AmplitudeHistogram, regionFraction = 0.25): MpvFit {
   ]);
   const varMu = cov === undefined ? NaN : ((cov[0] as number[])[0] as number);
   if (!Number.isFinite(mu) || !(varMu > 0)) return fail("not-computable", k.length);
+  if (mu < (h.edges[lo] as number) || mu > (h.edges[hi + 1] as number))
+    return fail("not-computable", k.length, "the fit places the peak outside the data");
+  // Misfit beyond counting noise, relative to the counts: a plain χ² would refuse any real Landau
+  // spectrum once it has enough events.
+  const shape = centers.map((c, i) => moyalPdf(c, mu, Math.exp(logS)) * (widths[i] as number));
+  const amp = kSum / shape.reduce((s, v) => s + v, 0);
+  let chi2 = 0;
+  shape.forEach((v, i) => {
+    const m = Math.max(amp * v, 1e-9);
+    chi2 += ((k[i] as number) - m) ** 2 / m;
+  });
+  if (Math.sqrt(Math.max(0, chi2 - (k.length - 3)) / kSum) > MAX_MISFIT)
+    return fail("not-computable", k.length, "the peak does not have the expected shape");
   return {
     status: "ok",
     mpv: mu,

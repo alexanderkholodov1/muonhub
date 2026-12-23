@@ -5,7 +5,13 @@
  * valley and proposes the valley as a threshold, with its diagnostics. It never removes events:
  * applying a threshold is a recipe step on stored data, chosen by the user.
  */
-import { buildAmplitudeHistogram, type AmplitudeHistogram, type Binning } from "./spectrum.js";
+import {
+  buildAmplitudeHistogram,
+  findPeaks,
+  mainPeak,
+  type AmplitudeHistogram,
+  type Binning,
+} from "./spectrum.js";
 import { provenance, type Provenance, type ResultStatus } from "./provenance.js";
 
 export interface ThresholdSuggestion {
@@ -59,47 +65,28 @@ export function suggestNoiseThresholdFromHistogram(
       diagnostics: {},
     };
   }
-  // 3-bin moving average so single-bin fluctuations are not read as lobes or valleys.
-  const raw = h.counts;
-  const c = raw.map((_, i) => {
-    const lo = Math.max(0, i - 1);
-    const hi = Math.min(raw.length - 1, i + 1);
-    let s = 0;
-    for (let j = lo; j <= hi; j++) s += raw[j] as number;
-    return s / (hi - lo + 1);
-  });
-  let main = 0;
-  for (let i = 1; i < c.length; i++) if ((c[i] as number) > (c[main] as number)) main = i;
-  const mainCount = c[main] as number;
-  // Walk down from the main peak: track the running minimum (valley) and, below it, the highest lobe.
-  let best: { valley: number; noise: number } | undefined;
-  let valley = main;
-  let lobe = -1;
-  for (let i = main - 1; i >= 0; i--) {
-    const v = c[i] as number;
-    if (v < (c[valley] as number) && lobe < 0) valley = i;
-    else if (v > (c[valley] as number) && (lobe < 0 || v > (c[lobe] as number))) lobe = i;
-  }
-  if (lobe >= 0 && valley > lobe) {
-    const lobeCount = c[lobe] as number;
-    const significant = lobeCount >= 10 && lobeCount >= 0.02 * mainCount;
-    if (significant && (c[valley] as number) < valleyDepth * Math.min(lobeCount, mainCount)) {
-      best = { valley, noise: lobe };
-    }
-  }
-  if (best === undefined) {
+  const peaks = findPeaks(h, valleyDepth);
+  const noise = peaks[0];
+  const main = mainPeak(peaks);
+  // The valley right after the lobe: beyond it the spectrum is particles, even before their peak.
+  const next = peaks[1];
+  if (noise === undefined || main === undefined || next === undefined) {
     return {
       ...base,
       status: "not-computable",
-      reason: "no noise lobe separated from the main peak (triggered stream); nothing to suggest",
-      diagnostics: { mainPeakBin: main },
+      reason: "no lobe separated from the main peak by a valley; nothing to suggest",
+      diagnostics: main === undefined ? {} : { mainPeakBin: main.bin },
     };
   }
   return {
     ...base,
     status: "ok",
-    suggestedThreshold: h.edges[best.valley] as number,
+    suggestedThreshold: h.edges[next.valleyBefore] as number,
     reason: "valley between a low-amplitude lobe and the main peak (suggestion only)",
-    diagnostics: { mainPeakBin: main, noisePeakBin: best.noise, valleyBin: best.valley },
+    diagnostics: {
+      mainPeakBin: main.bin,
+      noisePeakBin: noise.bin,
+      valleyBin: next.valleyBefore,
+    },
   };
 }

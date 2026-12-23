@@ -96,7 +96,9 @@ export function proposeMpv(h: AmplitudeHistogram, regionFraction = 0.25): Calibr
           },
         ]
       : [],
-    reason: ok ? "Moyal fit around the main peak" : "MPV fit not possible on this histogram",
+    reason: ok
+      ? "Moyal fit around the main peak"
+      : `MPV fit not possible: ${f.reason ?? "too few events"}`,
     diagnostics: { width: f.width, binsUsed: f.binsUsed },
     provenance: f.provenance,
   };
@@ -130,7 +132,10 @@ export function proposeBeta(
   const beta = fit.beta;
   const p0 = fit.p0Hpa;
   const tc = fit.temperatureCoef;
-  const used = hours.filter((h) => h.counts > 0 && h.liveMs > 0 && h.pressureHpa !== undefined);
+  const used = hours.filter(
+    (h) =>
+      h.counts > 0 && h.liveMs > 0 && h.pressureHpa !== undefined && Number.isFinite(h.pressureHpa),
+  );
   const t0 =
     tc === undefined ? 0 : used.reduce((s, h) => s + (h.temperatureC ?? 0), 0) / used.length;
   const corrected = used.map((h) => {
@@ -168,7 +173,7 @@ export function proposeBeta(
     ],
     reason: fit.applied
       ? "significant fit in the plausible range"
-      : `not significant: ${fit.reason}`,
+      : `${(fit.significance ?? 0) >= (opts.gateSigma ?? 3) ? "significant but not plausible" : "not significant"}: ${fit.reason}`,
     diagnostics: {
       significance: fit.significance,
       applied: fit.applied,

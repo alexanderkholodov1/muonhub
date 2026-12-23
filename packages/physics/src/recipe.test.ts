@@ -29,7 +29,20 @@ describe("applyRecipe", () => {
     expect(r.points[0]?.value).toBeCloseTo(120 / 50, 12);
     expect(r.points[0]?.uncorrected).toBe(false);
     expect(r.points[2]?.uncorrected).toBe(true);
-    expect(r.quantity).toBe("rate");
+    // One point without live time: the series as a whole is not a corrected rate, and it says why.
+    expect(r.quantity).toBe("uncorrectedRate");
+    expect(r.applied).toEqual(["deadTime"]);
+    expect(r.notApplied).toEqual([{ step: "deadTime", reason: "missing-live-time" }]);
+    const all = applyRecipe({ ...input, minutes: minutes.slice(0, 2) }, [
+      { kind: "deadTime", enabled: true },
+    ]);
+    expect(all).toMatchObject({ quantity: "rate", applied: ["deadTime"], notApplied: [] });
+    const none = applyRecipe({ ...input, minutes: minutes.slice(2) }, [
+      { kind: "deadTime", enabled: true },
+    ]);
+    expect(none).toMatchObject({ quantity: "uncorrectedRate", applied: [] });
+    const off = applyRecipe(input, [{ kind: "deadTime", enabled: false }]);
+    expect(off).toMatchObject({ applied: [], notApplied: [] });
   });
 
   it("calibration valid at each minute (highest validFrom ≤ t) drives the pressure step", () => {
@@ -141,7 +154,74 @@ describe("applyRecipe", () => {
         { kind: "bin", minutes: 60 },
       ],
     );
-    expect(high.points[0]?.counts).toBe(10);
+    // Above the last edge the histogram cannot tell: nothing is filtered, and it says so.
+    expect(high.notApplied).toEqual([{ step: "amplitudeThreshold", reason: "out-of-range" }]);
+    expect(high.effectiveThreshold).toBeUndefined();
+    const range = { fromTs: T0, toTs: T0 + H, minutes: [], hours, histogramEdges: [0, 10, 20, 30] };
+    const adc = applyRecipe({ ...range, histogramUnit: "mV" }, [
+      { kind: "amplitudeThreshold", source: "value", value: 15, unit: "adc" },
+      { kind: "bin", minutes: 60 },
+    ]);
+    expect(adc.notApplied).toEqual([{ step: "amplitudeThreshold", reason: "unit-mismatch" }]);
+    const stored = applyRecipe(
+      {
+        ...range,
+        histogramUnit: "mV",
+        calibrations: [
+          { version: 1, validFrom: 0, parameters: { noiseThreshold: { value: 15, unit: "adc" } } },
+        ],
+      },
+      [
+        { kind: "calibration", mode: "valid-at-time" },
+        { kind: "amplitudeThreshold", source: "calibration" },
+        { kind: "bin", minutes: 60 },
+      ],
+    );
+    expect(stored.points).toHaveLength(0);
+    expect(stored.notApplied).toEqual([{ step: "amplitudeThreshold", reason: "unit-mismatch" }]);
+  });
+
+  it("σ_β moves a whole bin: it does not average down over its cells", () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({
+      ts: T0 + i * M,
+      n: 6000,
+      pressureHpa: 778,
+    }));
+    const r = applyRecipe(
+      {
+        fromTs: T0,
+        toTs: T0 + H,
+        minutes: many,
+        calibrations: [
+          {
+            version: 1,
+            validFrom: 0,
+            parameters: {
+              betaPercentPerHpa: { value: -0.1, unit: "%/hPa", uncertainty: 0.05 },
+              p0Hpa: { value: 768, unit: "hPa" },
+            },
+          },
+        ],
+      },
+      [
+        { kind: "calibration", mode: "valid-at-time" },
+        { kind: "pressure", enabled: true, source: "calibration" },
+        { kind: "bin", minutes: 60 },
+      ],
+    );
+    const p = r.points[0] as (typeof r.points)[number];
+    // 0.05 %/hPa · 10 hPa = 0.5 % of the rate, in quadrature with 1/√N.
+    expect(p.sigma / p.value).toBeCloseTo(Math.hypot(0.005, 1 / Math.sqrt(360_000)), 8);
+  });
+
+  it("two views of a range share their bins, whatever their time window", () => {
+    const many = Array.from({ length: 180 }, (_, i) => ({ ts: T0 + i * M, n: 10 }));
+    const r = applyRecipe({ fromTs: T0, toTs: T0 + 3 * H, minutes: many }, [
+      { kind: "timeWindow", fromTs: T0 + 30 * M },
+      { kind: "bin", minutes: 60 },
+    ]);
+    expect(r.points.map((p) => p.start)).toEqual([T0, T0 + H, T0 + 2 * H]);
+    expect(r.points.map((p) => p.nominalS)).toEqual([1800, 3600, 3600]);
   });
 
   it("time window and bins aggregate with live-time weighting", () => {
