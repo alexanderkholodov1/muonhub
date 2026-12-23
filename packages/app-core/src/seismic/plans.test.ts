@@ -2,32 +2,59 @@
 import { describe, expect, it, vi } from "vitest";
 import { v2 as dp } from "@muonhub/data-provider";
 import type { v2 } from "@muonhub/shared";
-import { EXPLORATORY_TEMPLATE_V2, templateHash } from "@muonhub/seismic";
 import { DAY_MS, HOUR_MS } from "../science/data.js";
 import {
-  canRun,
+  EXPLORATORY_TEMPLATE_V2,
+  freezePreRegistration,
+  instantiateProtocol,
+} from "@muonhub/seismic";
+import {
   listPlans,
   openPlan,
   planSpan,
   readPlanData,
   registerPlan,
   runPlan,
-  templateOf,
+  templateName,
   type SpanChoice,
 } from "./plans.js";
 
 const NOW = Date.UTC(2026, 11, 23, 14, 58);
 const PARTICLE = "stream0000000000000001";
 const SEISMIC = "stream0000000000000002";
-const ask = (choice: SpanChoice, now = NOW) => ({
+const ask = (choice: SpanChoice) => ({
   particleId: PARTICLE,
   seismicId: SEISMIC,
   choice,
   authorUid: "u1",
-  now,
 });
+/** A plan stored by any client: the time in its text, the server's, and anything else in the text. */
+function record(o: { server?: number; text?: number; change?: object; days?: number }) {
+  const { fromTs } = planSpan({ when: "next", days: 7 }, NOW);
+  const server = o.server ?? NOW;
+  const { canonical, hash } = freezePreRegistration({
+    ...instantiateProtocol(EXPLORATORY_TEMPLATE_V2, {
+      fromTs,
+      toTs: fromTs + (o.days ?? 7) * DAY_MS,
+      registeredAt: new Date(o.text ?? server).toISOString(),
+      particleStreamId: PARTICLE,
+      seismicStreamId: SEISMIC,
+    }),
+    ...o.change,
+  });
+  return {
+    schemaVersion: 2 as const,
+    id: hash,
+    streamId: PARTICLE,
+    seismicStreamId: SEISMIC,
+    protocol: canonical,
+    authorUid: "u1",
+    registeredAt: server,
+  };
+}
+
 /** The memory provider with the server's clock at `at`. */
-function world(at = NOW + 1000) {
+function world(at = NOW) {
   const store = new dp.MemoryStore();
   const provider = dp.createMemoryProviderV2({ store, now: () => at });
   return { store, provider };
@@ -47,12 +74,27 @@ describe("the plan of a seismic analysis", () => {
 
   it("says whether the data existed, by the server's clock and not the person's", async () => {
     const past = await registerPlan(world().provider, ask({ when: "past", days: 7 }));
-    expect(past).toMatchObject({ beforeData: false, registeredAt: NOW + 1000 });
+    expect(past).toMatchObject({ beforeData: false, registeredAt: NOW });
     const next = await registerPlan(world().provider, ask({ when: "next", days: 7 }));
     expect(next.beforeData).toBe(true);
-    // A computer whose clock is a day behind asks for a "next" span that has begun already.
-    const late = await registerPlan(world().provider, ask({ when: "next", days: 7 }, NOW - DAY_MS));
-    expect(late.beforeData).toBe(false);
+    expect(
+      (await runPlan({ plan: past, particle: [], seismic: [], timeSources: [] }, NOW)).result,
+    ).toMatchObject({ prospective: false });
+    // The database takes minutes up to two ahead of its clock.
+    const { fromTs } = next;
+    expect(openPlan(record({ server: fromTs - 120_000 })).beforeData).toBe(true);
+    expect(openPlan(record({ server: fromTs - 119_000 })).beforeData).toBe(false);
+  });
+
+  it("does not open a text that says what is not so", () => {
+    expect(() => openPlan(record({ text: NOW - 365 * DAY_MS }))).toThrow("another time");
+    for (const change of [
+      { statistic: "kendall" },
+      { note: "significant" },
+      { lags: { minBins: 0, maxBins: 1e12, step: 1 } },
+    ])
+      expect(() => openPlan(record({ change }))).toThrow("MuonHub's protocols");
+    expect(() => openPlan(record({ days: 400 }))).toThrow("longer than a year");
   });
 
   it("reads nothing when it cannot be stored", async () => {
@@ -68,15 +110,17 @@ describe("the plan of a seismic analysis", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it("refuses its data until its span has ended", async () => {
-    const { provider } = world();
+  it("refuses its data until its span has ended, by the server's clock", async () => {
+    let clock = NOW;
+    const provider = dp.createMemoryProviderV2({ now: () => clock });
+    await provider.createAccount("a@example.test", "password123");
     const plan = await registerPlan(provider, ask({ when: "next", days: 7 }));
     const read = vi.spyOn(provider, "readMinutes");
-    expect(canRun(plan, plan.toTs - 1)).toBe(false);
-    await expect(readPlanData(provider, plan, plan.toTs - 1)).rejects.toThrow("has not ended");
+    clock = plan.toTs - 1;
+    await expect(readPlanData(provider, plan)).rejects.toThrow("has not ended");
     expect(read).not.toHaveBeenCalled();
-    await provider.createAccount("a@example.test", "password123");
-    expect((await readPlanData(provider, plan, plan.toTs)).particle).toEqual([]);
+    clock = plan.toTs;
+    expect((await readPlanData(provider, plan)).particle).toEqual([]);
   });
 
   it("runs what was stored, with the streams and span of the plan", async () => {
@@ -95,12 +139,18 @@ describe("the plan of a seismic analysis", () => {
       } as unknown as v2.SampledMinuteRecord);
     }
     const data = { plan, particle, seismic, timeSources: ["ntp"] };
-    const result = runPlan(data);
-    expect(result.best).not.toBeNull();
-    expect(runPlan(data).familyPValue).toBe(result.familyPValue);
+    const first = await runPlan(data, NOW);
+    expect(first.result.best).not.toBeNull();
+    expect(first).toMatchObject({ ranAt: NOW, minutes: { particle: 10_080, seismic: 10_080 } });
+    const again = await runPlan(data, NOW + 1);
+    expect(again.result.familyPValue).toBe(first.result.familyPValue);
+    expect(again.dataHash).toBe(first.dataHash);
+    // Minutes that arrive later are other data, and it shows.
+    const fewer = await runPlan({ ...data, particle: particle.slice(1) }, NOW);
+    expect(fewer.dataHash).not.toBe(first.dataHash);
     const changed = structuredClone(plan);
     (changed.frozen.protocol as { alpha: number }).alpha = 0.5;
-    expect(() => runPlan({ ...data, plan: changed })).toThrow("changed after it was frozen");
+    await expect(runPlan({ ...data, plan: changed }, NOW)).rejects.toThrow("after it was frozen");
   }, 30_000);
 
   it("lists the plans of the two streams, and counts the ones that are damaged", async () => {
@@ -125,7 +175,7 @@ describe("the plan of a seismic analysis", () => {
       });
     const list = await listPlans(provider, PARTICLE, SEISMIC);
     expect(list.plans.map((p) => p.frozen.hash)).toEqual([kept.frozen.hash]);
-    expect(list).toMatchObject({ damaged: 2, more: false });
+    expect(list).toMatchObject({ damaged: 2, ofParticle: 4, more: false });
   });
 
   it("refuses a plan filed under other streams, and names its template", async () => {
@@ -135,9 +185,8 @@ describe("the plan of a seismic analysis", () => {
     expect(() => openPlan({ ...stored!, seismicStreamId: "x".repeat(22) })).toThrow(
       "other streams",
     );
-    expect(templateHash(templateOf(plan.frozen.protocol))).toBe(
-      templateHash(EXPLORATORY_TEMPLATE_V2),
-    );
+    expect(templateName(plan.frozen.protocol)).toBe("exploratory-v2");
+    expect(templateName({ ...plan.frozen.protocol, alpha: 0.5 })).toBeNull();
     expect(plan.toTs - plan.fromTs).toBe(168 * HOUR_MS);
   });
 });

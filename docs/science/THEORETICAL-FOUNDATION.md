@@ -320,6 +320,7 @@ agent adapts them to es/en/pt-BR for the educational texts.
   through a pre-registered, hashed protocol whose null keeps the autocorrelation of both series and
   covers every searched lag, observable and window. The protocol is stored with the time of the server
   before its data are read (spec 0115). Only when that time precedes the span does it show that nobody had
-  seen the data; over days already recorded it shows that the protocol preceded the computation, no more. A result below α is an exploratory signal to
+  seen the data; over days already recorded it shows only that the protocol was stored before
+  MuonHub ran it, and the data may already have been seen or analysed. A result below α is an exploratory signal to
   investigate (instrumental causes first), **never a replication of published claims and never an
   earthquake forecast**; every view shows this notice.

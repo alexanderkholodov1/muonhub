@@ -8,15 +8,16 @@
 import React, { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { v2 as dp } from "@muonhub/data-provider";
-import { familySize, templateHash, type CorrelationResult } from "@muonhub/seismic";
+import { familySize } from "@muonhub/seismic";
 import {
   canRun,
   listPlans,
   readPlanData,
   registerPlan,
   runPlan,
-  templateOf,
+  templateName,
   type PlanData,
+  type PlanRun,
   type SpanChoice,
   type StoredPlan,
 } from "@muonhub/app-core/seismic/plans";
@@ -24,6 +25,7 @@ import { REASONS, countFlags } from "@muonhub/app-core/seismic/flags";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage as providerMessage } from "@/lib/errors";
+import { BUILD_VERSION } from "@/lib/build";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { formatTime } from "@muonhub/app-core/dashboard/format";
 import { t, type MessageKey } from "@/i18n/t";
@@ -90,7 +92,8 @@ export function SeismicComparison(): ReactNode {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<PlanData | null>(null);
-  const [result, setResult] = useState<CorrelationResult | null>(null);
+  const [done, setDone] = useState<PlanRun | null>(null);
+  const result = done?.result ?? null;
 
   const plansKey =
     provider === null || particleId === "" || seismicId === ""
@@ -135,8 +138,8 @@ export function SeismicComparison(): ReactNode {
   async function open(plan: StoredPlan): Promise<void> {
     if (provider === null) return;
     setLoaded(null);
-    setResult(null);
-    setLoaded(await readPlanData(provider, plan, Date.now()));
+    setDone(null);
+    setLoaded(await readPlanData(provider, plan));
   }
 
   /** One thing at a time, with its error shown. */
@@ -157,17 +160,15 @@ export function SeismicComparison(): ReactNode {
     const span = CHOICES[choice];
     if (provider === null || user === null || span === undefined) return;
     setLoaded(null);
-    setResult(null);
-    const now = Date.now();
+    setDone(null);
     const plan = await registerPlan(provider, {
       particleId,
       seismicId,
       choice: span,
       authorUid: user.uid,
-      now,
     });
     plans.reload();
-    if (canRun(plan, now)) await open(plan);
+    if (canRun(plan, plan.registeredAt)) await open(plan);
   }
 
   function run(): void {
@@ -176,13 +177,9 @@ export function SeismicComparison(): ReactNode {
     setError(null);
     // Yield first so the busy state is painted before the surrogate loop blocks the thread.
     setTimeout(() => {
-      try {
-        setResult(runPlan(loaded));
-      } catch (e) {
-        setError(errorMessage(e));
-      } finally {
-        setRunning(false);
-      }
+      runPlan(loaded, Date.now())
+        .then(setDone, (e: unknown) => setError(errorMessage(e)))
+        .finally(() => setRunning(false));
     }, 0);
   }
 
@@ -199,7 +196,7 @@ export function SeismicComparison(): ReactNode {
         onChange={(e) => {
           set(e.target.value);
           setLoaded(null);
-          setResult(null);
+          setDone(null);
         }}
         className="rounded-md border border-border bg-surface px-2 py-1"
       >
@@ -251,7 +248,7 @@ export function SeismicComparison(): ReactNode {
               onChange={(e) => {
                 setChoice(Number(e.target.value));
                 setLoaded(null);
-                setResult(null);
+                setDone(null);
               }}
               className="rounded-md border border-border bg-surface px-2 py-1"
             >
@@ -372,7 +369,7 @@ export function SeismicComparison(): ReactNode {
               <dd className="break-all font-mono text-sm">{loaded.plan.frozen.hash}</dd>
               <dt>{t("seismic.protocol.template")}</dt>
               <dd className="break-all font-mono text-sm">
-                {templateHash(templateOf(loaded.plan.frozen.protocol))}
+                {templateName(loaded.plan.frozen.protocol)}
               </dd>
               <dt>{t("seismic.protocol.family")}</dt>
               <dd>{familySize(loaded.plan.frozen.protocol)}</dd>
@@ -399,7 +396,7 @@ export function SeismicComparison(): ReactNode {
         </>
       )}
 
-      {result !== null && (
+      {done !== null && result !== null && (
         <section aria-labelledby="result-heading" className="space-y-3">
           <h2 id="result-heading" className="text-xl font-semibold">
             {t("seismic.result")}
@@ -420,7 +417,27 @@ export function SeismicComparison(): ReactNode {
             <dd>{Number.isNaN(result.familyPValue) ? "—" : result.familyPValue.toFixed(3)}</dd>
             <dt>{t("seismic.result.alpha")}</dt>
             <dd>{result.alpha}</dd>
+            <dt>{t("seismic.result.covariates")}</dt>
+            <dd>{result.usedCovariates.join(", ") || t("seismic.result.noCovariates")}</dd>
+            <dt>{t("seismic.result.data")}</dt>
+            <dd>
+              {t("seismic.result.dataValue", {
+                particle: done.minutes.particle,
+                seismic: done.minutes.seismic,
+                at: formatTime(done.ranAt),
+              })}
+            </dd>
+            <dt>{t("seismic.result.dataHash")}</dt>
+            <dd className="break-all font-mono text-sm">{done.dataHash}</dd>
+            <dt>{t("seismic.result.version")}</dt>
+            <dd>{BUILD_VERSION}</dd>
           </dl>
+          <p>
+            {t("seismic.result.scope", {
+              count: Math.max(0, (plans.data?.ofParticle ?? 1) - 1),
+            })}
+          </p>
+          <p>{t("seismic.result.late")}</p>
           {result.best !== null && (
             <p>{result.belowAlpha ? t("seismic.result.below") : t("seismic.result.above")}</p>
           )}

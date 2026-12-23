@@ -54,6 +54,7 @@ export function memoryScience(h: MemoryScienceHelpers): ScienceApi {
       const items = r.items.sort((a, b) => b.registeredAt - a.registeredAt).slice(0, PLAN_LIMIT);
       return { ...r, items, truncated: r.items.length + r.quarantine.count >= PLAN_LIMIT };
     },
+    serverNow: async () => h.now(),
     async deleteDerived(streamId, derivedId) {
       const path = `streams/${streamId}/derived/${derivedId}`;
       if (!h.hasDoc(path)) throw new DataProviderError("not-found");

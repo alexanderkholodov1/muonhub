@@ -51,13 +51,14 @@ export const enSeismic = {
   "seismic.compare.load": "Store the plan and continue",
   "seismic.plans": "Stored plans",
   "seismic.plans.note":
-    "The plan of each analysis is stored before its data are read, with the time of the server. Nobody can change or delete it. For the strongest evidence, choose days to come: the test can be run once they have passed.",
+    "The plan of each analysis is stored before its data are read, with the time of the server. Nobody can change it, and it is deleted only with its station. For the strongest evidence, choose days to come: the test can be run once they have passed. A plan listed here may not have been run, or its result not reported. The owner and the editors of a station store plans; its viewers can open and run them.",
   "seismic.plans.count": "Plans stored for these two streams: {count}.",
   "seismic.plans.more": "There may be older ones that are not shown.",
-  "seismic.plans.damaged": "Plans of this particle stream that cannot be read: {count}.",
+  "seismic.plans.damaged":
+    "Plans of this particle stream that cannot be opened (damaged, or not one of MuonHub's protocols): {count}.",
   "seismic.plans.item": "{from} to {to}. Stored {at}.",
   "seismic.plans.before": "Fixed before the data existed.",
-  "seismic.plans.after": "The data already existed.",
+  "seismic.plans.after": "Its days had already begun: some or all of the data existed.",
   "seismic.plans.open": "Open",
   "seismic.plans.waiting": "Can be run when its days have passed.",
   "seismic.compare.particleRate": "Particle rate",
@@ -75,12 +76,12 @@ export const enSeismic = {
   "seismic.compare.reason.warmup": "Filter warm-up",
   "seismic.protocol": "Fixed plan",
   "seismic.protocol.noteBefore":
-    "The server stored this plan before its days began, so nobody could have seen the data. Its hash identifies exactly what is tested. Every other plan for these streams is one more trial.",
+    "The server stored this plan before its days began, so nobody could have seen the data. Its hash identifies the plan, not the data or the version of the program. Every other plan for these streams is one more trial.",
   "seismic.protocol.noteAfter":
-    "The server stored this plan before MuonHub read the data for it, but the data already existed and may have been seen. Its hash identifies exactly what is tested. Another range or stream is a new trial, and the more trials, the easier it is to find a low p-value by chance.",
+    "The server stored this plan before MuonHub read the data for it, but some or all of the data already existed and may have been seen. Its hash identifies the plan, not the data or the version of the program. Another range or stream is a new trial, and the more trials, the easier it is to find a low p-value by chance.",
   "seismic.protocol.registered": "Stored",
   "seismic.protocol.hash": "Protocol hash",
-  "seismic.protocol.template": "Template hash",
+  "seismic.protocol.template": "Template",
   "seismic.protocol.family": "Trials in the family",
   "seismic.protocol.show": "Show the protocol",
   "seismic.run": "Run the exploratory test",
@@ -91,6 +92,16 @@ export const enSeismic = {
   "seismic.result.none": "No trial had enough pairs to compute.",
   "seismic.result.p": "Family-wise p-value",
   "seismic.result.alpha": "α of the protocol",
+  "seismic.result.covariates": "Covariates used",
+  "seismic.result.noCovariates": "None",
+  "seismic.result.data": "Data",
+  "seismic.result.dataValue": "{particle} particle and {seismic} seismic minutes, run {at}",
+  "seismic.result.dataHash": "Data hash",
+  "seismic.result.version": "Program version",
+  "seismic.result.scope":
+    "This p-value covers the trials of this plan only. It is not corrected for the other stored plans of this particle stream ({count}), nor for analyses made outside MuonHub.",
+  "seismic.result.late":
+    "Minutes that arrive later can change this result: report the first run, and any other.",
   "seismic.result.below":
     "Below α: an exploratory signal to investigate (instrumental causes first), not a discovery.",
   "seismic.result.above":

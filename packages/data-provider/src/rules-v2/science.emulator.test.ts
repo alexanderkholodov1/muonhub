@@ -219,7 +219,7 @@ describeEmu("streams/{id}/plans (spec 0115)", () => {
   const ref = (who: Who, id = hashOf(text), stream = S_PRIV) =>
     doc(fsAs(env, who), `streams/${stream}/plans/${id}`);
 
-  for (const who of ["owner", "editor", "viewer"] as const)
+  for (const who of ["owner", "editor"] as const)
     it(`${who} stores a plan once; nobody changes or deletes it`, async () => {
       await assertSucceeds(setDoc(ref(who), plan(UID[who])));
       await assertFails(setDoc(ref(who), plan(UID[who])));
@@ -229,8 +229,9 @@ describeEmu("streams/{id}/plans (spec 0115)", () => {
       }
     });
 
-  it("refuses strangers, and a plan in somebody else's name", async () => {
-    await assertFails(setDoc(ref("stranger"), plan(UID.stranger)));
+  it("refuses viewers, strangers, and a plan in somebody else's name", async () => {
+    for (const who of ["viewer", "stranger", "admin"] as const)
+      await assertFails(setDoc(ref(who), plan(UID[who])));
     await assertFails(setDoc(ref("anon"), plan(UID.owner)));
     await assertFails(setDoc(ref("editor"), plan(UID.owner)));
   });
@@ -249,7 +250,7 @@ describeEmu("streams/{id}/plans (spec 0115)", () => {
     await assertFails(setDoc(ref("owner", other), plan(UID.owner)));
     await assertFails(setDoc(ref("owner", other), plan(UID.owner, { id: other })));
     await assertFails(setDoc(ref("owner"), plan(UID.owner, { protocol: `${text} ` })));
-    const long = "x".repeat(8001);
+    const long = "x".repeat(4001);
     await assertFails(
       setDoc(ref("owner", hashOf(long)), plan(UID.owner, { id: hashOf(long), protocol: long })),
     );

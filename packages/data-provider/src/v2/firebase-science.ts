@@ -28,6 +28,7 @@ export interface FirebaseScienceHelpers {
   parse<T>(schema: { parse(value: unknown): T }, value: unknown, what: string): T;
   createStrict(writes: readonly [ref: DocumentReference, data: object][]): Promise<void>;
   listParsed<T>(q: Query, schema: { parse(value: unknown): T }): Promise<ListResult<T>>;
+  serverNow(): Promise<number>;
   serverDoc(ref: DocumentReference): Promise<DocumentSnapshot>;
 }
 
@@ -95,6 +96,7 @@ export function firebaseScience(h: FirebaseScienceHelpers): ScienceApi {
         const r = await h.listParsed(newest, StoredPlan);
         return { ...r, truncated: r.items.length + r.quarantine.count >= PLAN_LIMIT };
       }),
+    serverNow: () => guard(() => h.serverNow()),
     deleteDerived: (streamId, derivedId) =>
       guard(async () => {
         const ref = doc(fs, "streams", streamId, "derived", derivedId);

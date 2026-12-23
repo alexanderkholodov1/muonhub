@@ -163,7 +163,7 @@ export const DerivedSeriesSchema = z
   });
 
 /** Longest canonical text of a seismic plan; today's templates take about 1.5 kB. */
-export const MAX_PLAN_TEXT = 8000;
+export const MAX_PLAN_TEXT = 4000;
 
 /**
  * The plan of a seismic analysis as it is asked to be stored (spec 0115): the canonical text of its

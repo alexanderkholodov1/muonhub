@@ -24,7 +24,7 @@
 
 ## Data and operations
 - [ ] Migration dry run reconciled against the `munra-1` cold dump; quarantine report read by him.
-- [ ] Backup and a real restore drill to the private vault (with his yes to create it).
+- [ ] Backup and a real restore drill to the private vault, `muonhub-vault`.
 - [ ] Quota monitor showing the runway at the expected load; App Check in monitor mode, then enforced.
 - [ ] `muonhub` rules and indexes deployed by him or with his yes; Authentication providers enabled.
 

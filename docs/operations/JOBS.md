@@ -62,7 +62,8 @@ MUONHUB_BACKUP_RECIPIENTS="age1…" muonhub-jobs backup muonhub-2027-01-01.age
 MUONHUB_BACKUP_IDENTITY="…" muonhub-jobs check-backup muonhub-2027-01-01.age
 ```
 
-The recipients are age public keys, one or more; keep a private key off every machine. It keeps every type
+The files go to the private repository `muonhub-vault`, one release per backup; its README has the public key and
+the commands. The recipients are age public keys, one or more; keep a private key off every machine. It keeps every type
 of value Firestore can hold, and the Google sign-in of each account. The backup
 reads every document once: look first at how many of the day's 50 000 reads are left.
 `restore-backup <file>` works only into an empty project, and people then ask for a new password.

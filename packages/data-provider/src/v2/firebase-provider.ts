@@ -448,6 +448,30 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
     );
   }
 
+  /** The server's clock: the database says how far this one is when it connects. */
+  async function serverNow(): Promise<number> {
+    await new Promise<void>((resolve, reject) => {
+      const giveUp = setTimeout(() => {
+        stop();
+        reject(new DataProviderError("unavailable"));
+      }, 15_000);
+      const stop = onValue(rtRef(rt, ".info/connected"), (snap) => {
+        if (snap.val() !== true) return;
+        clearTimeout(giveUp);
+        // `stop` may not be assigned yet when the value is already known.
+        queueMicrotask(() => stop());
+        resolve();
+      });
+    });
+    const offset = await new Promise<unknown>((resolve) => {
+      onValue(rtRef(rt, ".info/serverTimeOffset"), (snap) => resolve(snap.val()), {
+        onlyOnce: true,
+      });
+    });
+    if (typeof offset !== "number") throw new DataProviderError("unavailable");
+    return Date.now() + offset;
+  }
+
   // ── RTDB helpers ───────────────────────────────────────────────────────────────────────────
 
   /**
@@ -1595,6 +1619,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       parse: parseOrInvalid,
       createStrict,
       listParsed,
+      serverNow,
       serverDoc,
     }),
 

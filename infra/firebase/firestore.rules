@@ -4,8 +4,8 @@ rules_version = '2';
 //
 // Deny by default: every path that is not matched below is closed. Every write is validated
 // field by field (type, range, required keys, no unexpected keys, schemaVersion == 2).
-// Rule cost (ADR-005): each get()/exists()/getAfter() is a billed document read; the worst path
-// (day summaries: stream -> station -> membership) costs 3. No rule scans a collection.
+// Rule cost (ADR-005): each get()/exists()/getAfter() is a billed document read; most writes
+// cost up to 3 (stream -> station -> membership), a seismic plan up to 7 (two streams). No rule scans a collection.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -1224,14 +1224,14 @@ service cloud.firestore {
     }
 
     // The plan of a seismic analysis (spec 0115): what it proves is that it was fixed first, so its time is
-    // the server's own and its id is the hash of its text. Whoever may run the analysis may store it.
+    // the server's own and its id is the hash of its text. The station's people who may write store it; the others can open and run it.
     function validPlan(d, streamId, hash) {
       return d.keys().hasAll(['schemaVersion', 'id', 'streamId', 'seismicStreamId', 'protocol',
           'authorUid', 'registeredAt'])
         && d.keys().hasOnly(['schemaVersion', 'id', 'streamId', 'seismicStreamId', 'protocol',
           'authorUid', 'registeredAt'])
         && d.schemaVersion == 2
-        && str(d.protocol, 2, 8000)
+        && str(d.protocol, 2, 4000)
         && d.id == hash
         && hash == hashing.sha256(d.protocol).toHexString().lower()
         && d.streamId == streamId
@@ -1246,8 +1246,7 @@ service cloud.firestore {
         && canReadStation(streamDoc(streamId).data.stationId);
       allow create: if signedIn()
         && validPlan(request.resource.data, streamId, hash)
-        && !('deletedAt' in get(stationPath(streamDoc(streamId).data.stationId)).data)
-        && canReadStation(streamDoc(streamId).data.stationId)
+        && canWriteStation(streamDoc(streamId).data.stationId)
         && canReadStation(streamDoc(request.resource.data.seismicStreamId).data.stationId);
       allow update, delete: if false;
     }

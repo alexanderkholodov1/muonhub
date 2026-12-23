@@ -27,6 +27,8 @@ export interface ScienceApi {
   registerSeismicPlan(plan: v2.NewSeismicPlan): Promise<v2.SeismicPlan>;
   /** The newest plans of the particle stream (at most 100), newest first. */
   listSeismicPlans(streamId: string): Promise<ListResult<v2.SeismicPlan>>;
+  /** The server's clock now (epoch ms), for what a wrong clock here must not decide. */
+  serverNow(): Promise<number>;
   /** Removes a derived series (station owner only); raw data is not affected. */
   deleteDerived(streamId: string, derivedId: string): Promise<void>;
 }

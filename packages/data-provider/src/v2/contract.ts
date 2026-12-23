@@ -788,6 +788,11 @@ export const CONTRACT: readonly ContractCase[] = [
       },
     ],
     [
+      "the server's clock",
+      true,
+      async (w) => Math.abs((await w.ana.provider.serverNow()) - Date.now()) < 60_000,
+    ],
+    [
       "a plan that brings its own time",
       "invalid-argument",
       async (w) => {

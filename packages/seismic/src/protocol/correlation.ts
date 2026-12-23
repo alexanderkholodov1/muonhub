@@ -59,6 +59,8 @@ export interface CorrelationInput {
   readonly seismicStreamId: string;
   /** Time sources of the sessions in the data (`TimeProvenance.source`), when known. */
   readonly timeSources?: readonly string[];
+  /** Whether a server had the protocol before its span; without it, the protocol's own time decides. */
+  readonly prospective?: boolean;
   readonly particle: readonly ParticleMinuteLike[];
   readonly seismic: readonly (SeismicMinuteLike & {
     readonly recipe?: { readonly id: string; readonly version: number };
@@ -330,10 +332,10 @@ export function runExploratoryCorrelation(
     throw new RangeError("the data are not from the pre-registered streams");
   }
   const limitations: string[] = [];
-  const prospective = Date.parse(p.registeredAt) <= p.span.fromTs;
+  const prospective = input.prospective ?? Date.parse(p.registeredAt) <= p.span.fromTs;
   if (!prospective) {
     limitations.push(
-      "The protocol was fixed after the span began: the data already existed and other spans may have been tried, so the p-value holds for this one test only.",
+      "The protocol was fixed after the span began: some or all of the data already existed and other spans may have been tried, so the p-value holds for this one test only.",
     );
   }
   const seismicInput = input.seismic.filter(
@@ -447,6 +449,7 @@ export function runExploratoryCorrelation(
       "The null assumes stationary, roughly Gaussian series: a step, a curved drift or a few extreme bins can pass for a signal.",
     );
   }
+  limitations.push("Minutes flagged by the seismic channel were not excluded.");
   limitations.push(
     "The seismic sensor's response is unknown: features are in counts, not ground motion units.",
   );

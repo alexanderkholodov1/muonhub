@@ -72,7 +72,7 @@ production, no pull request. What is built and what waits, row by row:
    - Proofs of concept in `/app/lab` (0102), hidden in production until an admin turns them on.
    - Tools without a screen: the v5 migration (0111), encrypted backup and restore (0112), the dataset
      (`tools/dataset.py`), density inversion and geomagnetic cutoff (`tools/analysis`).
-2. **Waits for him:** the words of `/privacy` and `/terms`; D7 (vault repository), D8 (Zenodo), D9 (the two
+2. **Waits for him:** the words of `/privacy` and `/terms`; D8 (Zenodo, which he does himself), D9 (the two
    instruments); the console steps of [`operations/JOBS.md`](operations/JOBS.md); a real v5 export for the
    migration's dry run. Decided 2026-12-23: deleted recordings that can still be recovered do not count against a
    person's space; only the owner names a public station.
