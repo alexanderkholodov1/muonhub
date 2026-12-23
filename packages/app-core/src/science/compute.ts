@@ -25,7 +25,16 @@ import {
   type RollingPoint,
   type ValuePoint,
 } from "@muonhub/physics";
-import { MINUTE_MS } from "./data.js";
+import type { v2 as dp } from "@muonhub/data-provider";
+import {
+  HOUR_MS,
+  MINUTE_MS,
+  RAW_VIEW,
+  lastHours,
+  loadRecipeInput,
+  type StreamOption,
+  type ViewOption,
+} from "./data.js";
 
 export type CompareNormalization = "rate" | "area" | "baseline";
 export type ChartKind =
@@ -239,5 +248,58 @@ export function compare(inputs: readonly CompareInput[], o: CompareOptions): Com
     diurnal,
     notes,
     card,
+  };
+}
+
+/** Reads the chosen streams, each through its view, over the last hours and compares them. */
+export async function compareStreams(
+  provider: dp.DataProviderV2,
+  chosen: readonly { readonly stream: StreamOption; readonly view: ViewOption | undefined }[],
+  o: Pick<
+    CompareOptions,
+    "binMinutes" | "normalization" | "liveTime" | "offsetMinutes" | "build"
+  > & { readonly hours: number; readonly now: number },
+): Promise<{ result: CompareResult; labels: string[] }> {
+  const { hours, now, ...options } = o;
+  const { fromTs, toTs } = lastHours(hours * HOUR_MS, now);
+  const inputs = await Promise.all(
+    chosen.map(async ({ stream, view = RAW_VIEW }): Promise<CompareInput> => {
+      const needHours = view.steps.some((s) => s.kind === "amplitudeThreshold");
+      return {
+        label: `${stream.label} · ${view.name}`,
+        streamId: stream.streamId,
+        viewId: view.id,
+        ...(view.version === undefined ? {} : { viewVersion: view.version }),
+        steps: view.steps,
+        ...(stream.device === null ? {} : { areaCm2: stream.device.geometry.activeAreaCm2 }),
+        data: await loadRecipeInput(provider, stream, fromTs, toTs, needHours),
+      };
+    }),
+  );
+  const result = compare(inputs, {
+    ...options,
+    minCoverage: 0.5,
+    maxLagBins: 24,
+    rollingBins: Math.max(6, Math.round((24 * 60) / o.binMinutes)),
+    createdAt: now,
+  });
+  return { result, labels: inputs.map((i) => i.label) };
+}
+
+/** The figures of a comparison, for a file. */
+export function comparisonFigures(r: CompareResult): Record<string, unknown> {
+  return {
+    bins: r.starts.length,
+    absentBins: r.absentBins,
+    pearson: { r: r.pearson.r, nEff: r.pearson.nEff, p: r.pearson.pValue },
+    spearman: { r: r.spearman.r, nEff: r.spearman.nEff, p: r.spearman.pValue },
+    bestLag: r.lag.best,
+    chi2: { chi2: r.chi2.chi2, dof: r.chi2.dof, p: r.chi2.pValue, scale: r.chi2.scale },
+    blandAltman: {
+      bias: r.blandAltman.bias,
+      sd: r.blandAltman.sd,
+      lower: r.blandAltman.lower,
+      upper: r.blandAltman.upper,
+    },
   };
 }

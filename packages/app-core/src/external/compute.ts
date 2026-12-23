@@ -4,6 +4,7 @@
  */
 import {
   ExternalDataError,
+  detectForbushDecreases,
   parseDonkiGst,
   parseGfzKp,
   parseKyotoDst,
@@ -13,7 +14,7 @@ import {
   type ExternalPoint,
   type ExternalSeries,
 } from "@muonhub/external-data";
-import { binSeries, type MinuteCounts } from "@muonhub/physics";
+import { binSeries, correlationTest, crossCorrelation, type MinuteCounts } from "@muonhub/physics";
 
 export interface Loaded {
   readonly series: readonly ExternalSeries[];
@@ -98,3 +99,29 @@ export const within = (
   fromTs: number,
   toTs: number,
 ): ExternalPoint[] => p.filter((x) => x.t >= fromTs && x.t < toTs);
+
+/** A stream beside an external series: both on its cadence, their drops, and how they go together. */
+export function compareExternal(o: {
+  readonly minutes: readonly MinuteCounts[] | null;
+  readonly selected: ExternalSeries | undefined;
+  readonly fromTs: number;
+  readonly toTs: number;
+  readonly binMs: number;
+}) {
+  const { minutes, selected, fromTs, toTs, binMs } = o;
+  const rate = minutes === null ? [] : muonRate(minutes, fromTs, toTs, binMs);
+  const ext = selected === undefined ? [] : within(selected.points, fromTs, toTs);
+  const paired = pairByTime(rate, ext);
+  const enough = paired.x.length >= 5;
+  return {
+    rate,
+    ext,
+    paired,
+    /** Some minute has no measured live time. */
+    nominal: minutes?.some((m) => m.liveMs === undefined) === true,
+    muonFd: detectForbushDecreases(rate, { thresholdPct: 1 }),
+    extFd: selected?.source === "nmdb" ? detectForbushDecreases(ext) : [],
+    corr: enough ? correlationTest(paired.x, paired.y) : null,
+    lags: enough ? crossCorrelation(paired.starts, paired.x, paired.y, binMs, 8) : null,
+  };
+}

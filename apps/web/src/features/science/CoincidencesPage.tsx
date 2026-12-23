@@ -7,35 +7,25 @@
  * histograms with proposed latency offsets, net rate ± σ, card and exports.
  */
 import React, { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  delayHistogram,
-  makeCard,
-  scanWindows,
-  type DelayHistogram,
-  type EventChannel,
-  type HitPattern,
-  type WindowScan,
-} from "@muonhub/physics";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t, type MessageKey } from "@/i18n/t";
 import { CardPanel } from "./CardPanel";
+import {
+  addEvent,
+  analyzeCoincidences,
+  coincidenceCard,
+  parseWindows,
+  type Channel,
+  type CoincidenceResult,
+  type Role,
+  type Source,
+} from "@muonhub/app-core/science/coincidences";
 import { demoChannels, parseEventFile } from "@muonhub/app-core/science/coincidence-sources";
 import { listReadableStreams, type StreamOption } from "@muonhub/app-core/science/data";
 import { appBuild } from "@/lib/build";
 import { SvgChart } from "./SvgChart";
-
-type Role = "require" | "anyOf" | "veto" | "ignore";
-type Source = "live" | "file" | "demo";
-
-interface Channel {
-  id: string;
-  label: string;
-  times: number[];
-  offsetMs: number;
-  role: Role;
-}
 
 /** "value ± σ", or a dash for what the data cannot give. */
 const pmOf = (
@@ -48,13 +38,6 @@ const pmOf = (
     : t("science.pm", { value: format(value), sigma: format(sigma) });
 
 const DEFAULT_WINDOWS = "1, 2, 4, 6, 8, 12, 16, 24, 32, 50, 100";
-
-function parseWindows(text: string): number[] {
-  return text
-    .split(/[,; ]+/)
-    .map(Number)
-    .filter((v) => Number.isFinite(v) && v > 0);
-}
 
 export function CoincidencesPage(): ReactNode {
   const provider = useDataProvider();
@@ -75,12 +58,7 @@ export function CoincidencesPage(): ReactNode {
   const [maxLag, setMaxLag] = useState(100);
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState(0);
-  const [result, setResult] = useState<{
-    scan: WindowScan;
-    delays: DelayHistogram[];
-    pattern: HitPattern;
-    windows: number[];
-  } | null>(null);
+  const [result, setResult] = useState<CoincidenceResult | null>(null);
   const scanChart = useRef<SVGSVGElement | null>(null);
 
   // Live window: subscribe to each chosen stream while collecting; events accumulate in memory only.
@@ -93,14 +71,7 @@ export function CoincidencesPage(): ReactNode {
     if (provider === null || liveKey === "") return;
     const stops = liveKey.split(",").map((id) =>
       provider.subscribeLive(id, {
-        onData: (e) =>
-          setChannels((cs) =>
-            cs.map((c) =>
-              c.id === id && !c.times.includes(e.t)
-                ? { ...c, times: [...c.times, e.t].sort((a, b) => a - b) }
-                : c,
-            ),
-          ),
+        onData: (e) => setChannels((cs) => addEvent(cs, id, e.t)),
         onError: (err) => setError(errorMessage(err)),
         onInvalid: () => undefined,
       }),
@@ -143,31 +114,14 @@ export function CoincidencesPage(): ReactNode {
   function analyze(): void {
     setError(null);
     try {
-      const req = channels.filter((c) => c.role === "require").map((c) => c.id);
-      const any = channels.filter((c) => c.role === "anyOf").map((c) => c.id);
-      const veto = channels.filter((c) => c.role === "veto").map((c) => c.id);
-      const pattern: HitPattern = {
-        require: req,
-        ...(any.length > 0 ? { anyOf: { channels: any, min: Math.min(anyMin, any.length) } } : {}),
-        ...(veto.length > 0 ? { veto } : {}),
-      };
-      const ev: EventChannel[] = channels.map((c) => ({
-        id: c.id,
-        times: c.times,
-        offsetMs: c.offsetMs,
-      }));
-      const windows = parseWindows(windowsText);
-      const scan = scanWindows(ev, pattern, windows, { resolutionMs: resolution });
-      const ref = ev.find((c) => c.id === req[0]);
-      const delays =
-        ref === undefined
-          ? []
-          : ev
-              .filter(
-                (c) => c.id !== ref.id && channels.find((x) => x.id === c.id)?.role !== "ignore",
-              )
-              .map((c) => delayHistogram(ref, c, maxLag, Math.max(resolution, maxLag / 100)));
-      setResult({ scan, delays, pattern, windows });
+      setResult(
+        analyzeCoincidences(channels, {
+          windows: parseWindows(windowsText),
+          resolutionMs: resolution,
+          anyMin,
+          maxLagMs: maxLag,
+        }),
+      );
     } catch (e) {
       setError(errorMessage(e));
       setResult(null);
@@ -178,30 +132,13 @@ export function CoincidencesPage(): ReactNode {
   const card =
     result === null
       ? null
-      : makeCard({
-          kind: "coincidences",
-          inputs: channels.map((c) => ({
-            streamId: c.id,
-            viewId:
-              source === "live"
-                ? "live-window"
-                : source === "file"
-                  ? "local-file"
-                  : "synthetic-demo",
-            label: c.label,
-            fromTs: c.times[0] ?? 0,
-            toTs: c.times[c.times.length - 1] ?? 0,
-          })),
-          parameters: {
-            source,
-            pattern: result.pattern,
-            halfWindowsMs: result.windows,
-            resolutionMs: resolution,
-            offsetsMs: Object.fromEntries(channels.map((c) => [c.id, c.offsetMs])),
-            maxLagMs: maxLag,
-          },
-          provenances: [result.scan.provenance, ...result.delays.map((d) => d.provenance)],
-          createdAt: Date.now(),
+      : coincidenceCard({
+          channels,
+          source,
+          result,
+          resolutionMs: resolution,
+          maxLagMs: maxLag,
+          now: Date.now(),
           ...(appBuild() === undefined ? {} : { build: appBuild() as string }),
         });
   const labelOf = (id: string): string => channels.find((c) => c.id === id)?.label ?? id;

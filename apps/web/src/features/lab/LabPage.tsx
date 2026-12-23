@@ -3,30 +3,17 @@
 /** `/app/lab` (spec 0102): the proofs of concept, shown only while the admin's flag is on. */
 import React, { useState, type ReactNode } from "react";
 import { Button } from "@muonhub/ui";
-import {
-  MIN_LEARN_HOURS,
-  learnRate,
-  simultaneousDeviations,
-  type LearnedRate,
-  type SimultaneousResult,
-} from "@muonhub/physics";
+import { MIN_LEARN_HOURS, type LearnedRate, type SimultaneousResult } from "@muonhub/physics";
 import { SvgChart } from "@/features/science/SvgChart";
-import {
-  DAY_MS,
-  HOUR_MS,
-  listReadableStreams,
-  readHourEntries,
-  type StreamOption,
-} from "@muonhub/app-core/science/data";
+import { HOUR_MS, listReadableStreams, type StreamOption } from "@muonhub/app-core/science/data";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { useProofsOfConcept } from "@/lib/useProofsOfConcept";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { hourlyRates, learnHours } from "@muonhub/app-core/lab/rates";
+import { SPAN_DAYS, findTogether, learnStreamRate } from "@muonhub/app-core/lab/rates";
 import { TryDetector } from "./TryDetector";
 
-const SPAN_DAYS = 90;
 const time = (ms: number): string => `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")}`;
 
 export function LabPage(): ReactNode {
@@ -93,23 +80,8 @@ function Together({ streams }: { streams: readonly StreamOption[] }): ReactNode 
   const start = (): Promise<void> =>
     run(async () => {
       if (provider === null) throw new Error("no provider");
-      const to = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
-      const byStation = [...stations].map((stationId) =>
-        streams.filter((s) => s.stationId === stationId && chosen.includes(s.streamId)),
-      );
-      return simultaneousDeviations(
-        await Promise.all(
-          byStation.map((own) =>
-            Promise.all(
-              own.map(async (s) =>
-                hourlyRates(
-                  await readHourEntries(provider, s.streamId, to - SPAN_DAYS * DAY_MS, to),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
+      const picked = streams.filter((s) => chosen.includes(s.streamId));
+      return findTogether(provider, picked, Date.now());
     });
   return (
     <section aria-labelledby="together-title" className="space-y-4">
@@ -190,10 +162,7 @@ function Learned({ streams }: { streams: readonly StreamOption[] }): ReactNode {
   const start = (): Promise<void> =>
     run(async () => {
       if (provider === null) throw new Error("no provider");
-      const to = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
-      return learnRate(
-        learnHours(await readHourEntries(provider, streamId, to - SPAN_DAYS * DAY_MS, to)),
-      );
+      return learnStreamRate(provider, streamId, Date.now());
     });
   const perMinute = (v: number): string => (v * 60).toFixed(2);
   return (

@@ -11,9 +11,6 @@ import React, { useState, type ReactNode } from "react";
 import type { v2 } from "@muonhub/shared";
 import {
   mergeProposals,
-  proposeBeta,
-  proposeMpv,
-  proposeNoiseThreshold,
   type CalibrationProposal,
   type ParameterProposal,
   type StoredParameter,
@@ -24,13 +21,13 @@ import { errorMessage } from "@/lib/errors";
 import { t, type MessageKey } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
 import {
-  hourlyPoints,
   latestCalibration,
-  mergeHourHistograms,
+  newCalibration,
   nextCalibrationVersion,
+  proposeCalibration,
   toStored,
 } from "@muonhub/app-core/science/calibration-helpers";
-import { DAY_MS, HOUR_MS, histogramBinning, readHourEntries } from "@muonhub/app-core/science/data";
+import { DAY_MS, lastHours } from "@muonhub/app-core/science/data";
 
 function paramLine(
   name: string,
@@ -82,23 +79,15 @@ export function CalibrationManager(props: {
     setBusy(true);
     setMsg(null);
     try {
-      const toTs = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
-      const fromTs = toTs - days * DAY_MS;
-      const perStream = await Promise.all(
-        props.streamIds.map((id) => readHourEntries(provider, id, fromTs, toTs)),
+      const found = await proposeCalibration(
+        provider,
+        props.device,
+        props.streamIds,
+        lastHours(days * DAY_MS, Date.now()),
       );
-      // One stream at a time: hours of two places or setups fitted together give a false β.
-      const hours = perStream.reduce((a, b) => (b.length > a.length ? b : a), []);
-      const binning = await histogramBinning(provider, props.device);
-      const out: CalibrationProposal[] = [];
-      if (binning !== undefined) {
-        const h = mergeHourHistograms(hours, binning.edges, binning.unit);
-        out.push(proposeNoiseThreshold(h), proposeMpv(h));
-      }
-      out.push(proposeBeta(hourlyPoints(hours)));
-      setProposals(out);
-      if (hours.length === 0) setMsg(t("science.cal.noHours"));
-      else if (perStream.filter((h) => h.length > 0).length > 1) setMsg(t("science.cal.oneStream"));
+      setProposals(found.proposals);
+      if (found.hours === 0) setMsg(t("science.cal.noHours"));
+      else if (found.streamsWithHours > 1) setMsg(t("science.cal.oneStream"));
     } catch (e) {
       setMsg(errorMessage(e));
     } finally {
@@ -119,16 +108,17 @@ export function CalibrationManager(props: {
     try {
       const vf = new Date(validFrom).getTime();
       if (!Number.isFinite(vf)) throw new Error(t("science.cal.badDate"));
-      await provider.addCalibration({
-        schemaVersion: 2,
-        deviceId: props.device.id,
-        version: nextCalibrationVersion(list),
-        validFrom: vf,
-        parameters: current,
-        authorUid: user.uid,
-        ...(note.trim() === "" ? {} : { note: note.trim() }),
-        createdAt: Date.now(),
-      });
+      await provider.addCalibration(
+        newCalibration({
+          deviceId: props.device.id,
+          previous: list,
+          validFrom: vf,
+          parameters: current,
+          note,
+          authorUid: user.uid,
+          now: Date.now(),
+        }),
+      );
       setDraft(null);
       setNote("");
       cals.reload();

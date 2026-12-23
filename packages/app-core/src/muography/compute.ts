@@ -4,6 +4,9 @@
  * transmission and opacity per direction bin with their intervals. Raw hits exist only in the
  * simulation; a real stream's hours carry counts per bin and per plane.
  */
+import type { v2 as dp } from "@muonhub/data-provider";
+import type { v2 } from "@muonhub/shared";
+import { dayStart } from "../dashboard/days.js";
 import {
   DEFAULT_DETECTOR_OPACITY,
   DEFAULT_RECONSTRUCTION,
@@ -26,6 +29,8 @@ import {
   type OpacityResult,
   type TelescopeGeometry,
   type TransmissionResult,
+  combineHours,
+  sharedHours,
 } from "@muonhub/muography";
 import { simulateMuograph } from "@muonhub/simulator";
 
@@ -48,6 +53,7 @@ export interface SideTrack {
   readonly y: readonly number[];
 }
 
+const HOUR_MS = 3_600_000;
 let cachedTable: IntegralFluxTable | null = null;
 /** The integral flux table at the laboratory's altitude (built once, ~0.1 s). */
 export function fluxTable(): IntegralFluxTable {
@@ -183,4 +189,93 @@ export function feasibilityFor(
 /** Rows × columns of the direction-bin grid (Δi rows, Δj columns), in bin-index order. */
 export function gridShape(g: TelescopeGeometry): { rows: number; cols: number } {
   return { rows: 2 * g.nx - 1, cols: 2 * g.ny - 1 };
+}
+
+/** Both exposures and what they give, from the simulator or from a stream's stored hours. */
+export interface Shown {
+  readonly analysis: Analysis;
+  readonly sky: Exposure;
+  readonly target: Exposure | null;
+  readonly tracks: readonly SideTrack[] | null;
+  readonly synthetic: boolean;
+  /** Hours left out: of another telescope setup than the one shown. */
+  readonly skipped: number;
+}
+
+export const trackCount = (e: Exposure): number => e.counts.reduce((a, b) => a + b, 0);
+
+/** Percentage of the tracks expected by chance; null when it is not known or there are none. */
+export function accidentalPercent(e: Exposure): number | null {
+  const tracks = trackCount(e);
+  return e.accidentalTracks === null || tracks === 0 ? null : (100 * e.accidentalTracks) / tracks;
+}
+
+export function simulateBoth(o: {
+  readonly seed: number;
+  readonly skyHours: number;
+  readonly targetHours: number;
+  readonly opacity: number;
+}): Shown {
+  const clamp = (h: number): number => Math.min(6, Math.max(0.25, h));
+  const sky = simulateExposure({ seed: o.seed, hours: clamp(o.skyHours), targetOpacity: null });
+  const target = simulateExposure({
+    seed: o.seed + 1,
+    hours: clamp(o.targetHours),
+    targetOpacity: Math.max(0, o.opacity),
+  });
+  return {
+    analysis: analyse(plannedMuograph(), sky.exposure, target.exposure),
+    sky: sky.exposure,
+    target: target.exposure,
+    tracks: sky.tracks,
+    synthetic: true,
+    skipped: 0,
+  };
+}
+
+/** The stream's hours of two local days and those between them; none when they are not dates in order. */
+export async function readMuographyDays(
+  provider: Pick<dp.DataProviderV2, "listMuographyHours">,
+  streamId: string,
+  from: string,
+  to: string,
+): Promise<v2.MuographyHour[]> {
+  const a = dayStart(from);
+  const b = dayStart(to);
+  if (a === null || b === null || b < a) return [];
+  const fromHour = Math.floor(a / HOUR_MS) * HOUR_MS;
+  const toHour = Math.floor((b + 24 * HOUR_MS) / HOUR_MS) * HOUR_MS;
+  const out: v2.MuographyHour[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: { items: v2.MuographyHour[]; nextCursor: string | null } =
+      await provider.listMuographyHours(streamId, fromHour, toHour, { limit: 200, cursor });
+    out.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+  return out;
+}
+
+/** Open sky against target, or why not: hours used in both, or no hours of open sky. */
+export function analyseHours(
+  skyHours: readonly v2.MuographyHour[],
+  targetHours: readonly v2.MuographyHour[],
+):
+  | Shown
+  | { readonly problem: "overlap"; readonly shared: number }
+  | { readonly problem: "no-hours" } {
+  const shared = sharedHours(skyHours, targetHours);
+  if (shared > 0) return { problem: "overlap", shared };
+  // The telescope with the longest open sky, and the target hours it measured.
+  const sky = combineHours(skyHours).groups[0];
+  if (sky === undefined) return { problem: "no-hours" };
+  const target = combineHours(targetHours).groups.find((g) => g.key === sky.key) ?? null;
+  return {
+    analysis: analyse(sky.geometry, sky, target),
+    sky,
+    target,
+    tracks: null,
+    synthetic: sky.synthetic,
+    skipped: skyHours.length - sky.hours + targetHours.length - (target?.hours ?? 0),
+  };
 }

@@ -3,7 +3,6 @@
 /** Usage and quota monitor (spec 0099 FR2–FR5): status and runway from readings; add a reading. */
 import React, { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@muonhub/ui";
-import type { v2 } from "@muonhub/shared";
 import { v2 as dp } from "@muonhub/data-provider";
 import {
   DAY_MS,
@@ -23,8 +22,7 @@ import {
   formatBytes,
   formatFigure,
   formatPercent,
-  fromUtcInput,
-  parseFigure,
+  readingFrom,
   toReadings,
   toUtcInput,
 } from "@muonhub/app-core/admin/usage";
@@ -72,37 +70,23 @@ export function UsageSection(): ReactNode {
     const user = provider.currentUser();
     if (user === null) return;
     const form = new FormData(event.currentTarget);
-    const values: Partial<Record<v2.UsageResource, number>> = {};
-    for (const id of RESOURCE_IDS) {
-      const v = parseFigure(String(form.get(id) ?? ""));
-      if (v === undefined) continue;
-      if (!Number.isFinite(v)) {
-        setMessage({
-          ok: false,
-          text: t("admin.usage.badFigure", { resource: resourceLabel(id) }),
-        });
-        return;
-      }
-      values[id] = v;
-    }
-    if (Object.keys(values).length === 0) {
-      setMessage({ ok: false, text: t("admin.usage.needOne") });
+    const reading = readingFrom({
+      field: (name) => String(form.get(name) ?? ""),
+      recordedBy: user.uid,
+      now: Date.now(),
+    });
+    if ("problem" in reading) {
+      const text =
+        reading.problem === "empty"
+          ? t("admin.usage.needOne")
+          : t("admin.usage.badFigure", { resource: resourceLabel(reading.resource) });
+      setMessage({ ok: false, text });
       return;
     }
-    const note = String(form.get("note") ?? "").trim();
-    const takenAt = fromUtcInput(String(form.get("takenAt") ?? ""));
     setSaving(true);
     setMessage(null);
     try {
-      await provider.addUsageReading({
-        schemaVersion: 2,
-        id: dp.newOperationsId(),
-        takenAt: Number.isFinite(takenAt) ? takenAt : Date.now(),
-        source: "console",
-        recordedBy: user.uid,
-        values,
-        ...(note === "" ? {} : { note }),
-      });
+      await provider.addUsageReading(reading);
       setMessage({ ok: true, text: t("admin.usage.added") });
       event.currentTarget?.reset();
       readings.reload();

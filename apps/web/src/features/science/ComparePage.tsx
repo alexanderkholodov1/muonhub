@@ -7,23 +7,21 @@
  * exploratory, never predictions.
  */
 import React, { useRef, useState, type ReactNode } from "react";
-import type { v2 } from "@muonhub/shared";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t, type MessageKey } from "@/i18n/t";
 import { CardPanel } from "./CardPanel";
 import {
-  compare,
+  compareStreams,
+  comparisonFigures,
   type ChartKind,
   type CompareNormalization,
   type CompareResult,
 } from "@muonhub/app-core/science/compute";
 import {
-  HOUR_MS,
   MINUTE_MS,
   listReadableStreams,
-  loadRecipeInput,
   viewOptions,
   type StreamOption,
   type ViewOption,
@@ -226,41 +224,23 @@ export function ComparePage(): ReactNode {
     setBusy(true);
     setError(null);
     try {
-      const toTs = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
-      const fromTs = toTs - hours * HOUR_MS;
-      const inputs = await Promise.all(
-        selection.map(async (sel) => {
-          const stream = options.find((o) => o.streamId === sel.streamId) as StreamOption;
-          const view = (views[sel.streamId] ?? []).find((v) => v.id === sel.viewId) ?? {
-            id: "raw",
-            name: "Raw",
-            steps: [] as v2.RecipeStep[],
-          };
-          const needHours = view.steps.some((s) => s.kind === "amplitudeThreshold");
-          const data = await loadRecipeInput(provider, stream, fromTs, toTs, needHours);
-          return {
-            label: `${stream.label} · ${view.name}`,
-            streamId: stream.streamId,
-            viewId: view.id,
-            ...(view.version === undefined ? {} : { viewVersion: view.version }),
-            steps: view.steps,
-            ...(stream.device === null ? {} : { areaCm2: stream.device.geometry.activeAreaCm2 }),
-            data,
-          };
-        }),
+      const done = await compareStreams(
+        provider,
+        selection.map((sel) => ({
+          stream: options.find((o) => o.streamId === sel.streamId) as StreamOption,
+          view: (views[sel.streamId] ?? []).find((v) => v.id === sel.viewId),
+        })),
+        {
+          hours,
+          binMinutes,
+          normalization: norm,
+          liveTime,
+          offsetMinutes: offset,
+          now: Date.now(),
+          ...(appBuild() === undefined ? {} : { build: appBuild() as string }),
+        },
       );
-      const r = compare(inputs, {
-        binMinutes,
-        normalization: norm,
-        liveTime,
-        minCoverage: 0.5,
-        maxLagBins: 24,
-        rollingBins: Math.max(6, Math.round((24 * 60) / binMinutes)),
-        offsetMinutes: offset,
-        createdAt: Date.now(),
-        ...(appBuild() === undefined ? {} : { build: appBuild() as string }),
-      });
-      setResult({ r, labels: inputs.map((i) => i.label) });
+      setResult({ r: done.result, labels: done.labels });
     } catch (e) {
       setError(errorMessage(e));
       setResult(null);
@@ -434,7 +414,7 @@ export function ComparePage(): ReactNode {
               unit: result.r.unit,
               starts: result.r.starts,
               series: result.r.series,
-              stats: statsOf(result.r),
+              stats: comparisonFigures(result.r),
             }}
             chart={chart}
           />
@@ -443,23 +423,6 @@ export function ComparePage(): ReactNode {
       <p className="text-sm text-secondary">{t("science.honesty")}</p>
     </div>
   );
-}
-
-function statsOf(r: CompareResult): Record<string, unknown> {
-  return {
-    bins: r.starts.length,
-    absentBins: r.absentBins,
-    pearson: { r: r.pearson.r, nEff: r.pearson.nEff, p: r.pearson.pValue },
-    spearman: { r: r.spearman.r, nEff: r.spearman.nEff, p: r.spearman.pValue },
-    bestLag: r.lag.best,
-    chi2: { chi2: r.chi2.chi2, dof: r.chi2.dof, p: r.chi2.pValue, scale: r.chi2.scale },
-    blandAltman: {
-      bias: r.blandAltman.bias,
-      sd: r.blandAltman.sd,
-      lower: r.blandAltman.lower,
-      upper: r.blandAltman.upper,
-    },
-  };
 }
 
 function StatsPanel({ r }: { r: CompareResult }): ReactNode {

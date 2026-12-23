@@ -7,19 +7,7 @@
  */
 import React, { useRef, useState, type ReactNode } from "react";
 import type { v2 } from "@muonhub/shared";
-import { v2 as dp } from "@muonhub/data-provider";
-import {
-  PHYSICS_VERSION,
-  applyRecipe,
-  binSeries,
-  binZScores,
-  fitMpv,
-  makeCard,
-  moyalPdf,
-  qualityStats,
-  rollingStats,
-  type RecipeResult,
-} from "@muonhub/physics";
+import { applyRecipe, makeCard, type RecipeResult } from "@muonhub/physics";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
@@ -30,12 +18,14 @@ import {
   resolveStationRole,
 } from "@muonhub/app-core/stations/resolve-role";
 import { CardPanel } from "./CardPanel";
-import { draftToSteps, type RecipeDraft } from "@muonhub/app-core/science/recipe-draft";
-import { mergeHourHistograms } from "@muonhub/app-core/science/calibration-helpers";
+import type { RecipeDraft } from "@muonhub/app-core/science/recipe-draft";
+import { qualityOf, spectrumOf } from "@muonhub/app-core/science/spectrum";
+import { derivedRecord, saveRecipeView } from "@muonhub/app-core/science/views";
 import {
   DAY_MS,
   HOUR_MS,
   histogramBinning,
+  lastHours,
   loadRecipeInput,
   readHourEntries,
   viewOptions,
@@ -84,8 +74,7 @@ function ViewsPanel({ stream, canWrite }: { stream: StreamOption; canWrite: bool
     provider === null ? null : `views:${stream.streamId}:${days}`,
     async () => {
       if (provider === null) throw new Error("no provider");
-      const toTs = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
-      const fromTs = toTs - days * DAY_MS;
+      const { fromTs, toTs } = lastHours(days * DAY_MS, Date.now());
       const [views, recipes, input] = await Promise.all([
         provider.listViews(stream.streamId),
         provider.listRecipes(stream.stationId),
@@ -111,39 +100,13 @@ function ViewsPanel({ stream, canWrite }: { stream: StreamOption; canWrite: bool
     if (provider === null || user === null) return;
     setMsg(null);
     try {
-      const steps = draftToSteps(d, input.histogramUnit);
-      const id =
-        d.name
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "") || "recipe";
-      const version =
-        recipes.filter((r) => r.id === id).reduce((m, r) => Math.max(m, r.version), 0) + 1;
-      const now = Date.now();
-      await provider.addRecipe({
-        schemaVersion: 2,
-        id,
-        version,
-        stationId: stream.stationId,
-        name: d.name,
-        steps,
+      const id = await saveRecipeView(provider, {
+        stream,
+        draft: d,
+        unit: input.histogramUnit,
+        recipes,
         authorUid: user.uid,
-        createdAt: now,
-      });
-      const viewVersion =
-        (await provider.listViews(stream.streamId)).items
-          .filter((v) => v.id === id)
-          .reduce((m, v) => Math.max(m, v.version), 0) + 1;
-      await provider.addView({
-        schemaVersion: 2,
-        id,
-        version: viewVersion,
-        streamId: stream.streamId,
-        name: d.name,
-        recipe: { id, version },
-        steps,
-        authorUid: user.uid,
-        createdAt: now,
+        now: Date.now(),
       });
       setDraft(null);
       setRight(id);
@@ -158,36 +121,18 @@ function ViewsPanel({ stream, canWrite }: { stream: StreamOption; canWrite: bool
     setMsg(null);
     try {
       const build = appBuild();
-      await provider.materializeView({
-        schemaVersion: 2,
-        id: dp.randomId(),
-        streamId: stream.streamId,
-        derived: true,
-        label: label.trim(),
-        requestedBy: user.uid,
-        producedBy: "web",
-        source: {
-          viewId: v.id,
-          ...(v.version === undefined ? {} : { viewVersion: v.version }),
-          steps: [...v.steps],
-          fromTs: input.fromTs,
-          toTs: input.toTs,
-          physicsVersion: PHYSICS_VERSION,
+      await provider.materializeView(
+        derivedRecord({
+          streamId: stream.streamId,
+          view: v,
+          input,
+          result: r,
+          label,
+          requestedBy: user.uid,
+          now: Date.now(),
           ...(build === undefined ? {} : { build }),
-        },
-        quantity: r.quantity,
-        unit: r.unit,
-        binMs: r.binMs,
-        ts: r.points.map((p) => p.start),
-        value: r.points.map((p) => p.value),
-        sigma: r.points.map((p) => p.sigma),
-        uncorrected: r.points.map((p) => p.uncorrected),
-        applied: [...r.applied],
-        notApplied: [...r.notApplied],
-        excludedCells: r.excludedCells,
-        ...(r.effectiveThreshold === undefined ? {} : { effectiveThreshold: r.effectiveThreshold }),
-        createdAt: Date.now(),
-      });
+        }),
+      );
       setLabel("");
       setMsg(t("science.views.materialized"));
     } catch (e) {
@@ -500,8 +445,7 @@ function SpectrumPanel({ stream }: { stream: StreamOption }): ReactNode {
     provider === null ? null : `spectrum:${stream.streamId}:${days}`,
     async () => {
       if (provider === null) throw new Error("no provider");
-      const toTs = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
-      const fromTs = toTs - days * DAY_MS;
+      const { fromTs, toTs } = lastHours(days * DAY_MS, Date.now());
       const [hours, binning] = await Promise.all([
         readHourEntries(provider, stream.streamId, fromTs, toTs),
         histogramBinning(provider, stream.device),
@@ -516,26 +460,7 @@ function SpectrumPanel({ stream }: { stream: StreamOption }): ReactNode {
     );
   }
   const { hours, binning, fromTs, toTs } = res.data;
-  const unit = binning?.unit ?? "mV";
-  const h = binning === undefined ? undefined : mergeHourHistograms(hours, binning.edges, unit);
-  const fit = h === undefined || h.status !== "ok" ? undefined : fitMpv(h);
-  const centers =
-    h === undefined
-      ? []
-      : h.counts.map((c, i) => ({
-          x: ((h.edges[i] as number) + (h.edges[i + 1] as number)) / 2,
-          y: c,
-        }));
-  const peak = centers.reduce((m, p) => Math.max(m, p.y), 0);
-  const fitCurve =
-    fit?.status === "ok" && fit.mpv !== undefined && fit.width !== undefined
-      ? centers.map((p) => ({
-          x: p.x,
-          y:
-            (peak * moyalPdf(p.x, fit.mpv as number, fit.width as number)) /
-            moyalPdf(fit.mpv as number, fit.mpv as number, fit.width as number),
-        }))
-      : [];
+  const { unit, histogram: h, fit, centers, fitCurve } = spectrumOf(hours, binning);
   const build = appBuild();
   return (
     <section className="space-y-3 rounded-md border border-border bg-surface p-4">
@@ -543,7 +468,7 @@ function SpectrumPanel({ stream }: { stream: StreamOption }): ReactNode {
         <h2 className="text-lg font-medium">{t("science.spectrum.title")}</h2>
         <RangePicker days={days} onChange={setDays} />
       </div>
-      {h === undefined || h.status !== "ok" ? (
+      {h === undefined ? (
         <p className="text-secondary">{t("science.spectrum.none")}</p>
       ) : (
         <>
@@ -609,22 +534,14 @@ function QualityPanel({ stream }: { stream: StreamOption }): ReactNode {
     provider === null ? null : `quality:${stream.streamId}:${days}`,
     async () => {
       if (provider === null) throw new Error("no provider");
-      const toTs = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
-      const fromTs = toTs - days * DAY_MS;
+      const { fromTs, toTs } = lastHours(days * DAY_MS, Date.now());
       return loadRecipeInput(provider, stream, fromTs, toTs, false);
     },
   );
   if (res.status === "loading") return null;
   if (res.status === "error") return <p className="text-secondary">{res.error}</p>;
   const input = res.data;
-  const q = qualityStats(input.minutes, input.fromTs, input.toTs);
-  const bins = binSeries(input.minutes, {
-    fromTs: input.fromTs,
-    toTs: input.toTs,
-    binMs: HOUR_MS,
-  }).filter((b): b is NonNullable<typeof b> => b !== undefined);
-  const z = binZScores(bins);
-  const rolling = rollingStats(bins, HOUR_MS, 6);
+  const { stats: q, z, rolling } = qualityOf(input);
   return (
     <section className="space-y-3 rounded-md border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">

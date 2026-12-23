@@ -8,15 +8,21 @@
  */
 import React, { useState, type ReactNode } from "react";
 import type { v2 } from "@muonhub/shared";
-import { assemblyExpectation } from "@muonhub/physics";
-import { adjacentPairs, plateOf, type AssemblyRow } from "@muonhub/app-core/science/assembly";
+import {
+  adjacentPairs,
+  assemblyRecord,
+  assemblyRows,
+  expectationOf,
+  measureSingles,
+  plateOf,
+  type AssemblyRow,
+} from "@muonhub/app-core/science/assembly";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { useProofsOfConcept } from "@/lib/useProofsOfConcept";
 import { AssemblyView3D } from "@/features/lab/AssemblyView3D";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { HOUR_MS, readMinutes } from "@muonhub/app-core/science/data";
 
 function SideView({ rows, devices }: { rows: AssemblyRow[]; devices: v2.Device[] }): ReactNode {
   const W = 480;
@@ -72,18 +78,6 @@ function SideView({ rows, devices }: { rows: AssemblyRow[]; devices: v2.Device[]
   );
 }
 
-/** Null while the plates overlap or cross, as they do while a position is being typed. */
-function expectationOf(
-  ...args: Parameters<typeof assemblyExpectation>
-): ReturnType<typeof assemblyExpectation> | null {
-  try {
-    return assemblyExpectation(...args);
-  } catch (e) {
-    if (e instanceof RangeError) return null;
-    throw e;
-  }
-}
-
 export function AssemblyEditor({
   stationId,
   canEdit,
@@ -111,21 +105,7 @@ export function AssemblyEditor({
   if (res.status !== "ready")
     return res.status === "error" ? <p role="alert">{res.error}</p> : null;
   const { devices, assembly, streams } = res.data;
-  const current: AssemblyRow[] =
-    rows ??
-    devices.map((d, i) => {
-      const m = assembly?.members.find((x) => x.deviceId === d.id);
-      return m === undefined
-        ? { deviceId: d.id, include: false, x: 0, y: 0, z: -10 * i, tiltDeg: 0 }
-        : {
-            deviceId: d.id,
-            include: true,
-            x: m.position.x,
-            y: m.position.y,
-            z: m.position.z,
-            tiltDeg: m.tiltDeg,
-          };
-    });
+  const current = rows ?? assemblyRows(devices, assembly);
   const edit = (i: number, patch: Partial<AssemblyRow>): void =>
     setRows(current.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const included = current.filter((r) => r.include);
@@ -137,16 +117,7 @@ export function AssemblyEditor({
     setBusy(true);
     setMsg(null);
     try {
-      await provider.putAssembly({
-        schemaVersion: 2,
-        stationId,
-        members: included.map((r) => ({
-          deviceId: r.deviceId,
-          position: { x: r.x, y: r.y, z: r.z },
-          tiltDeg: r.tiltDeg,
-        })),
-        updatedAt: Date.now(),
-      });
+      await provider.putAssembly(assemblyRecord(stationId, current, Date.now()));
       setMsg(t("science.assembly.saved"));
     } catch (e) {
       setMsg(errorMessage(e));
@@ -155,26 +126,13 @@ export function AssemblyEditor({
     }
   }
 
-  async function measureSingles(): Promise<void> {
+  async function measure(): Promise<void> {
     if (provider === null) return;
     setBusy(true);
     setMsg(null);
     try {
-      const toTs = Math.floor(Date.now() / 60_000) * 60_000;
-      const out: Record<string, number> = {};
-      for (const r of included) {
-        const stream = streams.find((s) => s.deviceId === r.deviceId);
-        if (stream === undefined) continue;
-        const ms = await readMinutes(provider, stream.id, toTs - 24 * HOUR_MS, toTs);
-        let n = 0;
-        let live = 0;
-        for (const m of ms) {
-          n += m.n;
-          live += (m.liveMs ?? 60_000) / 1000;
-        }
-        if (live > 0) out[r.deviceId] = n / live;
-      }
-      setSingles(out);
+      const ids = included.map((r) => r.deviceId);
+      setSingles(await measureSingles(provider, ids, streams, Date.now()));
     } catch (e) {
       setMsg(errorMessage(e));
     } finally {
@@ -260,7 +218,7 @@ export function AssemblyEditor({
         <button
           className="rounded-md border border-border px-3 py-1.5"
           disabled={busy || included.length < 2}
-          onClick={() => void measureSingles()}
+          onClick={() => void measure()}
         >
           {t("science.assembly.measure")}
         </button>

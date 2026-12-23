@@ -7,10 +7,10 @@
  */
 import React, { useState, type ReactNode } from "react";
 import Link from "next/link";
-import type { v2 } from "@muonhub/shared";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { t, type MessageKey } from "@/i18n/t";
+import { dayInput, daysRange, importedDays } from "@muonhub/app-core/dashboard/days";
 import { formatTime } from "@muonhub/app-core/dashboard/format";
 import { MINUTE_MS, freshness, minutesToCsv, rangeStats } from "@muonhub/app-core/dashboard/series";
 import { LiveWindow } from "./LiveWindow";
@@ -31,31 +31,6 @@ const RANGES: ReadonlyArray<{ hours: number; label: MessageKey }> = [
   { hours: 168, label: "dashboard.range.7d" },
   { hours: 720, label: "dashboard.range.30d" },
 ];
-
-/** Local calendar day `YYYY-MM-DD` of a time. */
-const dayInput = (ms: number): string => {
-  const d = new Date(ms);
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-
-/** Start of a local calendar day given as `YYYY-MM-DD`, or null when it is not a valid date. */
-const dayStart = (value: string): number | null => {
-  const [y, m, d] = value.split("-").map(Number);
-  if (y === undefined || m === undefined || d === undefined) return null;
-  const ms = new Date(y, m - 1, d).getTime();
-  return Number.isNaN(ms) ? null : ms;
-};
-
-/** The first week of an imported recording, from its sessions; null for a live one. */
-function importedDays(
-  meta: { stream: v2.Stream; sessions: readonly v2.Session[] } | null,
-): { from: string; to: string } | null {
-  if (meta === null || meta.stream.origin !== "import" || meta.sessions.length === 0) return null;
-  const from = Math.min(...meta.sessions.map((s) => s.startedAt));
-  const end = Math.max(...meta.sessions.map((s) => s.endedAt ?? s.startedAt));
-  return { from: dayInput(from), to: dayInput(Math.min(end, from + 6 * 86_400_000)) };
-}
 
 function downloadCsv(name: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
@@ -91,17 +66,7 @@ export function StreamDashboard({ streamId }: { streamId: string }): ReactNode {
   const toDay = days?.to ?? past?.to ?? dayInput(Date.now());
   const setFromDay = (from: string): void => setDays({ from, to: toDay });
   const setToDay = (to: string): void => setDays({ from: fromDay, to });
-  const customFrom = dayStart(fromDay);
-  const customToStart = dayStart(toDay);
-  // The "to" day is included: the range ends at the start of the next day, never in the future.
-  const customTo =
-    customToStart === null
-      ? null
-      : Math.min(customToStart + 86_400_000, Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS);
-  const fixed =
-    custom && customFrom !== null && customTo !== null && customFrom < customTo
-      ? { fromTs: customFrom, toTs: customTo }
-      : null;
+  const fixed = custom ? daysRange(fromDay, toDay, Date.now()) : null;
   const data = useStreamMinutes(provider, streamId, hours, MINUTE_MS, fixed);
 
   // Until the stream's name is known, a generic heading keeps the page navigable by heading.

@@ -23,7 +23,14 @@ could change a number. His decision of 2026-12-23: move it out before the redesi
 - **FR4 — Same behaviour:** code is moved, not rewritten. Its tests move with it.
 - **FR5 — Stays in the web:** React hooks and their polling, saving a file or an image, the browser's serial
   port and storage, build and configuration variables, the drawing mathematics of the globe and the plates,
-  and everything that uses the texts.
+  and everything that uses the texts. Also a direct call of one function of a package with what the
+  screen holds (`feasibilityFor`, `makeCard`, `applyRecipe`), the state of a form, and the few records that are only
+  the fields of a form (a station, a device, an announcement), which the schemas of `@muonhub/shared` check.
+
+## How to check a screen before replacing it
+
+A search for exported functions is not enough: look inside the component for what computes a number, reads
+several pages of data or builds a record to store. None of it belongs in a `.tsx`.
 
 ## Acceptance criteria
 

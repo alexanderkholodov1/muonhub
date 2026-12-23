@@ -11,7 +11,6 @@ import {
   ExternalDataError,
   HOUR_MS,
   SOURCES,
-  detectForbushDecreases,
   fetchDonkiGst,
   fetchSwpcKp,
   relativeToMedian,
@@ -19,14 +18,13 @@ import {
   type ExternalSeries,
   type SourceId,
 } from "@muonhub/external-data";
-import { correlationTest, crossCorrelation } from "@muonhub/physics";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { listReadableStreams, readMinutes } from "@muonhub/app-core/science/data";
 import { SvgChart, type ChartSeries } from "@/features/science/SvgChart";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { muonRate, pairByTime, readExternalFile, within } from "@muonhub/app-core/external/compute";
+import { compareExternal, readExternalFile } from "@muonhub/app-core/external/compute";
 
 const DAY_MS = 86_400_000;
 const box = "rounded-md border border-border bg-surface px-2 py-1";
@@ -104,15 +102,13 @@ export function ExternalPage(): ReactNode {
 
   const selected = series[chosen] ?? series[0];
   const binMs = selected?.cadenceMs ?? HOUR_MS;
-  const rate = muon === null ? [] : muonRate(muon.minutes, fromTs, toTs, binMs);
-  const ext = selected === undefined ? [] : within(selected.points, fromTs, toTs);
-  const muonFd = detectForbushDecreases(rate, { thresholdPct: 1 });
-  const nominal = muon?.minutes.some((m) => m.liveMs === undefined) === true;
-  const extFd = selected?.source === "nmdb" ? detectForbushDecreases(ext) : [];
-  const paired = pairByTime(rate, ext);
-  const corr = paired.x.length >= 5 ? correlationTest(paired.x, paired.y) : null;
-  const lags =
-    paired.x.length >= 5 ? crossCorrelation(paired.starts, paired.x, paired.y, binMs, 8) : null;
+  const { rate, ext, paired, nominal, muonFd, extFd, corr, lags } = compareExternal({
+    minutes: muon?.minutes ?? null,
+    selected,
+    fromTs,
+    toTs,
+    binMs,
+  });
 
   const vLines = [
     ...events

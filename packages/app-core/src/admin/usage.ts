@@ -3,7 +3,8 @@
  * model, and the figures' formatting.
  */
 import type { v2 } from "@muonhub/shared";
-import { limitOf, type Reading, type ResourceId } from "@muonhub/operations";
+import { v2 as dp } from "@muonhub/data-provider";
+import { RESOURCE_IDS, limitOf, type Reading, type ResourceId } from "@muonhub/operations";
 
 // The stored figure ids and the operations model's ids are the same set; this fails to compile if
 // either list changes without the other.
@@ -57,4 +58,34 @@ export function parseFigure(text: string): number | undefined {
     (m[2] ?? "b").toLowerCase() as "b" | "kb" | "mb" | "gb" | "tb"
   ];
   return Number(m[1]) * factor;
+}
+
+/** A reading typed by an admin, ready to store; or the figure that cannot be read, or that there is none. */
+export function readingFrom(o: {
+  readonly field: (name: string) => string;
+  readonly recordedBy: string;
+  readonly now: number;
+}):
+  | v2.UsageReading
+  | { readonly problem: "bad-figure"; readonly resource: ResourceId }
+  | { readonly problem: "empty" } {
+  const values: Partial<Record<v2.UsageResource, number>> = {};
+  for (const id of RESOURCE_IDS) {
+    const v = parseFigure(o.field(id));
+    if (v === undefined) continue;
+    if (!Number.isFinite(v)) return { problem: "bad-figure", resource: id };
+    values[id] = v;
+  }
+  if (Object.keys(values).length === 0) return { problem: "empty" };
+  const note = o.field("note").trim();
+  const takenAt = fromUtcInput(o.field("takenAt"));
+  return {
+    schemaVersion: 2,
+    id: dp.newOperationsId(),
+    takenAt: Number.isFinite(takenAt) ? takenAt : o.now,
+    source: "console",
+    recordedBy: o.recordedBy,
+    values,
+    ...(note === "" ? {} : { note }),
+  };
 }

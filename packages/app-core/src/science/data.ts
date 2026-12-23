@@ -198,3 +198,9 @@ export function viewBinMs(steps: readonly v2.RecipeStep[]): number {
   const bin = steps.find((s): s is Extract<v2.RecipeStep, { kind: "bin" }> => s.kind === "bin");
   return (bin?.minutes ?? 1) * MINUTE_MS;
 }
+
+/** The last `ms` up to the hour that has just ended. */
+export function lastHours(ms: number, now: number): { fromTs: number; toTs: number } {
+  const toTs = Math.floor(now / HOUR_MS) * HOUR_MS;
+  return { fromTs: toTs - ms, toTs };
+}

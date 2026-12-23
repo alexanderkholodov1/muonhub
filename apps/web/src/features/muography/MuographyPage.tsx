@@ -8,47 +8,30 @@
  */
 import React, { useState, type ReactNode } from "react";
 import { Stat } from "@muonhub/ui";
-import {
-  combineHours,
-  plannedMuograph,
-  sharedHours,
-  type OpacityResult,
-  type TelescopeGeometry,
-} from "@muonhub/muography";
-import type { v2 } from "@muonhub/shared";
+import { plannedMuograph, type OpacityResult, type TelescopeGeometry } from "@muonhub/muography";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { t } from "@/i18n/t";
 import { listReadableStreams, type StreamOption } from "@muonhub/app-core/science/data";
+import { dayInput } from "@muonhub/app-core/dashboard/days";
 import {
-  analyse,
+  accidentalPercent,
+  analyseHours,
   feasibilityFor,
   gridShape,
-  simulateExposure,
+  readMuographyDays,
+  simulateBoth,
+  trackCount,
   type Analysis,
   type Exposure,
+  type Shown,
   type SideTrack,
 } from "@muonhub/app-core/muography/compute";
 
-const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
 const fmt = (v: number, digits = 2): string =>
   Math.abs(v) >= 100 ? v.toFixed(0) : v.toPrecision(digits + 1);
-
-/** Local calendar day `YYYY-MM-DD`. */
-const dayInput = (ms: number): string => {
-  const d = new Date(ms);
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-const dayStart = (value: string): number | null => {
-  const [y, m, d] = value.split("-").map(Number);
-  if (y === undefined || m === undefined || d === undefined) return null;
-  const ms = new Date(y, m - 1, d).getTime();
-  return Number.isNaN(ms) ? null : ms;
-};
 
 /** A direction-bin grid: one cell per (Δi, Δj), shaded by value; empty cells are outlined only. */
 export function BinGrid(props: {
@@ -225,10 +208,8 @@ function opacityText(o: OpacityResult | null): string {
 }
 
 const accidentals = (e: Exposure): string => {
-  const tracks = sum(e.counts);
-  return e.accidentalTracks === null || tracks === 0
-    ? "—"
-    : `${((100 * e.accidentalTracks) / tracks).toFixed(1)} %`;
+  const percent = accidentalPercent(e);
+  return percent === null ? "—" : `${percent.toFixed(1)} %`;
 };
 
 function Results(props: { analysis: Analysis; sky: Exposure; target: Exposure | null }): ReactNode {
@@ -242,13 +223,13 @@ function Results(props: { analysis: Analysis; sky: Exposure; target: Exposure | 
           {t("muography.exposure")}
         </h2>
         <p>
-          {t("muography.exposure.sky", { hours: fmt(sky.liveS / 3600), tracks: sum(sky.counts) })}
+          {t("muography.exposure.sky", { hours: fmt(sky.liveS / 3600), tracks: trackCount(sky) })}
         </p>
         {target !== null && (
           <p>
             {t("muography.exposure.target", {
               hours: fmt(target.liveS / 3600),
-              tracks: sum(target.counts),
+              tracks: trackCount(target),
             })}
           </p>
         )}
@@ -427,15 +408,6 @@ function Feasibility(): ReactNode {
   );
 }
 
-interface Shown {
-  readonly analysis: Analysis;
-  readonly sky: Exposure;
-  readonly target: Exposure | null;
-  readonly tracks: readonly SideTrack[] | null;
-  readonly synthetic: boolean;
-  readonly skipped: number;
-}
-
 export function MuographyPage(): ReactNode {
   const provider = useDataProvider();
   const streams = useResource<StreamOption[]>(
@@ -470,22 +442,7 @@ export function MuographyPage(): ReactNode {
     // Yield first so the busy state is painted before the simulation blocks the thread.
     setTimeout(() => {
       try {
-        const clamp = (h: number): number => Math.min(6, Math.max(0.25, h));
-        const sky = simulateExposure({ seed, hours: clamp(skyHours), targetOpacity: null });
-        const target = simulateExposure({
-          seed: seed + 1,
-          hours: clamp(targetHours),
-          targetOpacity: Math.max(0, opacity),
-        });
-        const geometry = plannedMuograph();
-        setShown({
-          analysis: analyse(geometry, sky.exposure, target.exposure),
-          sky: sky.exposure,
-          target: target.exposure,
-          tracks: sky.tracks,
-          synthetic: true,
-          skipped: 0,
-        });
+        setShown(simulateBoth({ seed, skyHours, targetHours, opacity }));
       } catch (e) {
         setError(errorMessage(e));
       } finally {
@@ -494,53 +451,21 @@ export function MuographyPage(): ReactNode {
     }, 0);
   }
 
-  async function hoursIn(from: string, to: string): Promise<v2.MuographyHour[]> {
-    const a = dayStart(from);
-    const b = dayStart(to);
-    if (provider === null || a === null || b === null || b < a) return [];
-    const fromHour = Math.floor(a / HOUR_MS) * HOUR_MS;
-    const toHour = Math.floor((b + DAY_MS) / HOUR_MS) * HOUR_MS;
-    const out: v2.MuographyHour[] = [];
-    let cursor: string | null = null;
-    do {
-      const page: { items: v2.MuographyHour[]; nextCursor: string | null } =
-        await provider.listMuographyHours(streamId, fromHour, toHour, { limit: 200, cursor });
-      out.push(...page.items);
-      cursor = page.nextCursor;
-    } while (cursor !== null);
-    return out;
-  }
-
   async function loadStream(): Promise<void> {
-    if (streamId === "") return;
+    if (provider === null || streamId === "") return;
     setBusy(true);
     setError(null);
     setShown(null);
     try {
-      const [skyHoursList, targetHoursList] = await Promise.all([
-        hoursIn(skyFrom, skyTo),
-        hoursIn(targetFrom, targetTo),
+      const [sky, target] = await Promise.all([
+        readMuographyDays(provider, streamId, skyFrom, skyTo),
+        readMuographyDays(provider, streamId, targetFrom, targetTo),
       ]);
-      const shared = sharedHours(skyHoursList, targetHoursList);
-      if (shared > 0) {
-        setError(t("muography.stream.overlap", { count: shared }));
-        return;
-      }
-      // The telescope with the longest open sky, and the target hours it measured.
-      const sky = combineHours(skyHoursList).groups[0];
-      if (sky === undefined) {
-        setError(t("muography.stream.noHours"));
-        return;
-      }
-      const target = combineHours(targetHoursList).groups.find((g) => g.key === sky.key) ?? null;
-      setShown({
-        analysis: analyse(sky.geometry, sky, target),
-        sky,
-        target,
-        tracks: null,
-        synthetic: sky.synthetic,
-        skipped: skyHoursList.length - sky.hours + targetHoursList.length - (target?.hours ?? 0),
-      });
+      const done = analyseHours(sky, target);
+      if (!("problem" in done)) setShown(done);
+      else if (done.problem === "overlap")
+        setError(t("muography.stream.overlap", { count: done.shared }));
+      else setError(t("muography.stream.noHours"));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
