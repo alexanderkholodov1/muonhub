@@ -39,24 +39,15 @@ suites. Details: [`product/plans/M1-core-agent.md`](product/plans/M1-core-agent.
 
 ## Resume here (2026-12-23)
 
-**Next steps, in this order** (his order of 2026-12-22: the backend first, whatever interface comes later;
-then the simulation; he will redo the visual design himself, so nothing is spent on the look):
+**Finished:** the review of the backend and the simulation with EcoMug and PUMAS, his order of 2026-12-22 (specs
+[0113](../specs/0113-backend-behaviour/spec.md) and [0114](../specs/0114-external-muon-tools/spec.md)).
 
-0. **Checks not run on the latest commits:** the full CI on GitHub (`workflow_dispatch`) and the emulator suites of
-   the agent and the jobs. Run the emulator suites on the computer first and start the CI only when they are
-   green. The last full CI that passed was on `b9de266`. Passed on the computer: types, lint, build and the
-   unit suites of every package.
-1. **Physicist reviewer** on the last muography corrections: `packages/muography/src/transmission.ts` (CLs
-   limit, 3σ decision, region limits) and its text in `docs/science/MUOGRAPHY.md`.
-2. **Finish the review of the agent**, not read yet by anyone but its author: `sync/uploader.ts` (the part
-   after the outbox order), the complete-recording uploader, `live/live.ts`, `sources/supervisor`, the
-   aggregator, `sampled/uploader.ts` and `sampled/store.ts`; in the data provider the notifications, sampled
-   and minute-writer modules; the second half of `infra/firebase/database.rules.json`. A failing test comes
-   before each fix. Then close spec [0113](../specs/0113-backend-behaviour/spec.md).
-3. **B-MU-06**, simulation with EcoMug and PUMAS: read their licences first and do not copy their code here
-   (MuonHub is MIT); run them as external offline tools on Linux; commit the comparison bounds before
-   the first run, as in `packages/muography/validation/bounds.json`; check the range of altitude, energy and
-   angle of each (sea level against Quito); the physicist reviews the result.
+**Next:** his review on localhost, and the answers listed under "Waits for him". He will redo the visual
+design himself, so nothing is spent on the look.
+
+**Largest open point of the science:** the opacity of a target depends on the muons below 1 GeV/c, where the
+flux model is extrapolated and EcoMug disagrees (`science/MUOGRAPHY.md`, "Against EcoMug and PUMAS"). Before
+an opacity is published, measure a target of known opacity or use measured spectra.
 
 Not now, by his word: the size limit of a station's public card, and the deep audit of the tests.
 
