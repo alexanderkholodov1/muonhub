@@ -3,13 +3,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { t } from "@/i18n/t";
-import { fetchSessionMinutes, LIVE_SOURCE, type MinuteRecord } from "./live-feed";
-import { binMinutes, hourStats } from "./hour-stats";
-import { LineChart, type Point, type Tone } from "./LineChart";
+import {
+  fetchSessionMinutes,
+  LIVE_SOURCE,
+  type MinuteRecord,
+} from "@muonhub/app-core/landing/live-feed";
+import { binMinutes, hourStats, type Point } from "@muonhub/app-core/landing/hour-stats";
+import { LineChart, type Tone } from "./LineChart";
 import { EventStream, PulseSpectrum } from "./LiveVisuals";
 import type { LiveFeed } from "./useLiveFeed";
 import type { DetectorsState } from "./useV5Detectors";
-import type { V5Detector } from "./v5-detectors";
+import type { V5Detector } from "@muonhub/app-core/landing/v5-detectors";
 
 const MUNHUB_LAB = "https://munhub-lab.web.app/";
 const TZ = LIVE_SOURCE.timeZone;

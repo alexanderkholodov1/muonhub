@@ -12,9 +12,6 @@ export interface SerialLike {
   requestPort(): Promise<SerialPortLike>;
 }
 
-export const browserSerial = (): SerialLike | null =>
-  (globalThis.navigator as (Navigator & { serial?: SerialLike }) | undefined)?.serial ?? null;
-
 const MAX_LINE = 4096;
 
 /** Cuts text into lines; MuNRa sometimes joins two records after `COSMIC`. */

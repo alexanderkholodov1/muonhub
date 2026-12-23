@@ -20,7 +20,7 @@ import {
   canManageDevicesAndStreams,
   resolveStationRole,
   type StationAccessRole,
-} from "./resolve-role";
+} from "@muonhub/app-core/stations/resolve-role";
 
 interface StationBundle {
   station: v2.Station;

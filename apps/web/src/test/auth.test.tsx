@@ -15,7 +15,6 @@ import { SignedInHome } from "@/features/home/SignedInHome";
 import { VerificationBanner } from "@/features/auth/VerificationBanner";
 import { SiteHeader } from "@/components/SiteHeader";
 import { DEMO_ACCOUNT } from "@/features/auth/demo";
-import { safeNext } from "@/features/auth/safe-next";
 import { t } from "@/i18n/t";
 
 const navigation = vi.hoisted(() => ({ replace: vi.fn(), pathname: "/app", query: "" }));
@@ -232,17 +231,6 @@ describe("protected routes and sign-in (CA5)", () => {
     await user.type(screen.getByLabelText(t("auth.password")), "password123");
     await user.click(screen.getByRole("button", { name: t("nav.signIn") }));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith(expected));
-  });
-  it.each([
-    null,
-    "",
-    "javascript:alert(1)",
-    "/\\evil.example",
-    "/\tevil.example",
-    " //evil.example",
-    "/\n/evil.example",
-  ])("rejects unsafe next %s", (next) => {
-    expect(safeNext(next)).toBe("/app");
   });
   it("renders auth subscription errors and never reveals protected children", async () => {
     const { provider } = fixture();

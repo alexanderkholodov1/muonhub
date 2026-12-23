@@ -8,7 +8,7 @@ import {
   minutesToCsv,
   rangeStats,
   toChartData,
-} from "./series";
+} from "./series.js";
 
 const T0 = Date.UTC(2026, 10, 6, 0, 0);
 const minute = (i: number, n: number, extra: Partial<v2.MinuteRecord> = {}): v2.MinuteRecord => ({

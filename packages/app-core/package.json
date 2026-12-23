@@ -1,0 +1,38 @@
+{
+  "name": "@muonhub/app-core",
+  "private": true,
+  "description": "What an interface of MuonHub computes and reads, without drawing it: no React, no DOM, no texts (spec 0116)",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*": {
+      "import": "./dist/*.js",
+      "types": "./dist/*.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run --coverage",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@muonhub/byod": "workspace:*",
+    "@muonhub/data-provider": "workspace:*",
+    "@muonhub/external-data": "workspace:*",
+    "@muonhub/muography": "workspace:*",
+    "@muonhub/operations": "workspace:*",
+    "@muonhub/physics": "workspace:*",
+    "@muonhub/seismic": "workspace:*",
+    "@muonhub/shared": "workspace:*",
+    "@muonhub/simulator": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { MinuteRecord } from "./live-feed";
-import { clockTime, niceTicks, type HourStats } from "./hour-stats";
+import type { MinuteRecord } from "@muonhub/app-core/landing/live-feed";
+import { clockTime, niceTicks, type HourStats } from "@muonhub/app-core/landing/hour-stats";
 
 const HEIGHT = 240;
 const MARGIN = { top: 12, right: 12, bottom: 32, left: 48 };

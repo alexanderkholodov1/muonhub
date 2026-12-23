@@ -198,9 +198,3 @@ export function viewBinMs(steps: readonly v2.RecipeStep[]): number {
   const bin = steps.find((s): s is Extract<v2.RecipeStep, { kind: "bin" }> => s.kind === "bin");
   return (bin?.minutes ?? 1) * MINUTE_MS;
 }
-
-/** The app build (`git describe` at build time), for parameter cards. */
-export function appBuild(): string | undefined {
-  const v = process.env.NEXT_PUBLIC_BUILD_VERSION;
-  return v === undefined || v === "" ? undefined : v;
-}

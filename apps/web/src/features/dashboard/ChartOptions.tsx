@@ -2,7 +2,12 @@
 
 import React, { type ReactNode } from "react";
 import { t } from "@/i18n/t";
-import { CHARTS, CHART_KINDS, type ChartKind, type ChartView } from "./chart-view";
+import {
+  CHARTS,
+  CHART_KINDS,
+  type ChartKind,
+  type ChartView,
+} from "@muonhub/app-core/dashboard/chart-view";
 
 export function ChartOptions({
   view,

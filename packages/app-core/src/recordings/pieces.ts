@@ -34,7 +34,9 @@ export async function minutesWithoutRow(
 }
 
 export async function gunzip(data: Uint8Array): Promise<string> {
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const stream = new Blob([data as Uint8Array<ArrayBuffer>])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"));
   return new Response(stream).text();
 }
 
@@ -60,13 +62,4 @@ export async function downloadPieces(
     onProgress(i + 1);
   }
   return new Blob(parts, { type: "text/tab-separated-values" });
-}
-
-export function saveBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
 }

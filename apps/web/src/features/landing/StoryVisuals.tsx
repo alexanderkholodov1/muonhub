@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { t } from "@/i18n/t";
-import type { V5Detector } from "./v5-detectors";
+import type { V5Detector } from "@muonhub/app-core/landing/v5-detectors";
 
 /** A small line of a detector's last recorded minutes. */
 export function Sparkline({

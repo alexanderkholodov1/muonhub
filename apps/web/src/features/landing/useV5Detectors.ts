@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchV5Detectors, type V5Detector } from "./v5-detectors";
+import { fetchV5Detectors, type V5Detector } from "@muonhub/app-core/landing/v5-detectors";
 
 export type DetectorsState =
   { status: "loading" } | { status: "ready"; data: V5Detector[] } | { status: "error" };

@@ -27,7 +27,7 @@ import {
   parseFigure,
   toReadings,
   toUtcInput,
-} from "./usage";
+} from "@muonhub/app-core/admin/usage";
 
 /** Readings older than this are not loaded (the trend uses 30 days; the rest is context). */
 const LOOKBACK_MS = 60 * DAY_MS;

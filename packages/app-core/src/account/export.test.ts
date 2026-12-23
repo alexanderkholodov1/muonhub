@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 import type { v2 as dp } from "@muonhub/data-provider";
 import type { v2 } from "@muonhub/shared";
-import { exportAccount } from "./export";
+import { exportAccount } from "./export.js";
 
 it("exports the account as valid JSON, page by page, and counts what it had to skip (spec 0094 FR4)", async () => {
   const empty = { count: 0, samples: [] };

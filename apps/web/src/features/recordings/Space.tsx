@@ -7,7 +7,7 @@ import { v2 as dp } from "@muonhub/data-provider";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { t } from "@/i18n/t";
-import { DAY_MS, formatSize, sizeOf } from "./pieces";
+import { DAY_MS, formatSize, sizeOf } from "@muonhub/app-core/recordings/pieces";
 
 const NEAR = 0.8;
 const NEAR_DAYS = 7;

@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { t } from "@/i18n/t";
-import { fetchRecentEvents, type ParticleEvent } from "./live-feed";
-import { logHistogram } from "./hour-stats";
+import { fetchRecentEvents, type ParticleEvent } from "@muonhub/app-core/landing/live-feed";
+import { logHistogram } from "@muonhub/app-core/landing/hour-stats";
 
 const WINDOW_MS = 60_000;
 const AMP_MAX_MV = 70;

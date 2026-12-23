@@ -3,11 +3,11 @@
 import React, { useState, type ReactNode } from "react";
 import { Button } from "@muonhub/ui";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { saveBlob } from "@/features/recordings/pieces";
+import { saveBlob } from "@/lib/save-blob";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { exportAccount } from "./export";
+import { exportAccount } from "@muonhub/app-core/account/export";
 
 export function ExportSection(): ReactNode {
   const provider = useDataProvider();

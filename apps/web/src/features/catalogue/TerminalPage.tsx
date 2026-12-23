@@ -11,12 +11,12 @@ import { v2 } from "@muonhub/shared";
 import {
   buildDraft,
   detectFormat,
-  proposeMappings,
   validateAgainstSample,
   type ColumnStat,
   type Detection,
   type SampleValidation,
 } from "@muonhub/byod";
+import { rowsOf, type ColumnRow } from "@muonhub/app-core/catalogue/columns";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { errorMessage } from "@/lib/errors";
@@ -25,25 +25,6 @@ import { t } from "@/i18n/t";
 const QUANTITIES = v2.CanonicalQuantitySchema.options;
 const UNITS = v2.QuantityUnitSchema.options;
 const input = "rounded-md border border-border bg-surface px-2 py-1";
-
-interface Row {
-  readonly column: ColumnStat;
-  readonly field: v2.FieldMapping;
-  readonly reason: string;
-}
-
-/** Every column with its proposal, or `ignored` when nothing was proposed. */
-export function rowsOf(detection: Detection): Row[] {
-  const proposals = proposeMappings(detection.columns);
-  return detection.columns.map((column) => {
-    const p = proposals.find((x) => x.field.source === column.source);
-    return {
-      column,
-      field: p?.field ?? { source: column.source, quantity: "ignored", unit: "none" },
-      reason: p?.reason ?? "",
-    };
-  });
-}
 
 function ValuesCell(props: { c: ColumnStat }): ReactNode {
   const { c } = props;
@@ -59,7 +40,7 @@ export function TerminalPage(): ReactNode {
   const { user } = useAuth();
   const [sample, setSample] = useState("");
   const [detection, setDetection] = useState<Detection | null>(null);
-  const [rows, setRows] = useState<Row[]>([]);
+  const [rows, setRows] = useState<ColumnRow[]>([]);
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [baud, setBaud] = useState(9600);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { ParticleEvent } from "./live-feed";
+import type { ParticleEvent } from "@muonhub/app-core/landing/live-feed";
 import {
   arrivalDirection,
   clusterAround,

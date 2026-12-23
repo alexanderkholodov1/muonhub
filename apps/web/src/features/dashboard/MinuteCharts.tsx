@@ -4,9 +4,16 @@
 import React, { type ReactNode } from "react";
 import { Stat } from "@muonhub/ui";
 import { t } from "@/i18n/t";
-import { CHARTS, useChartView, type ChartName } from "./chart-view";
+import { useChartView } from "./chart-view";
+import { CHARTS, type ChartName } from "@muonhub/app-core/dashboard/chart-view";
 import { ChartOptions } from "./ChartOptions";
-import { MINUTE_MS, amplitudeUnit, coveragePercent, rangeStats, toChartData } from "./series";
+import {
+  MINUTE_MS,
+  amplitudeUnit,
+  coveragePercent,
+  rangeStats,
+  toChartData,
+} from "@muonhub/app-core/dashboard/series";
 import { TimeChart } from "./TimeChart";
 import type { StreamMinutes } from "./useStreamMinutes";
 

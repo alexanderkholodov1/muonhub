@@ -5,7 +5,7 @@
  * two keys, and a private one that must never be shown.
  */
 import type { Page } from "@playwright/test";
-import { V5_PROFILES } from "../src/features/landing/live-feed";
+import { V5_PROFILES } from "@muonhub/app-core/landing/live-feed";
 
 const EVENT_SPACING_MS = 400;
 const SESSION = "session_1793377005775";

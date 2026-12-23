@@ -17,13 +17,13 @@ import {
   listReadableStreams,
   readHourEntries,
   type StreamOption,
-} from "@/features/science/data";
+} from "@muonhub/app-core/science/data";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { useProofsOfConcept } from "@/lib/useProofsOfConcept";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { hourlyRates, learnHours } from "./rates";
+import { hourlyRates, learnHours } from "@muonhub/app-core/lab/rates";
 import { TryDetector } from "./TryDetector";
 
 const SPAN_DAYS = 90;

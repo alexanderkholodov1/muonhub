@@ -1,0 +1,163 @@
+import { gzipSync } from "node:zlib";
+import { describe, expect, it } from "vitest";
+import type { ParameterCard } from "@muonhub/physics";
+import type { v2 } from "@muonhub/shared";
+import { rowsOf } from "../catalogue/columns.js";
+import { DEFAULT_VIEW, readView } from "../dashboard/chart-view.js";
+import { hourlyRates, learnHours } from "../lab/rates.js";
+import { bridgeFeature } from "../network/bridge.js";
+import { downloadPieces, formatSize, sizeOf } from "../recordings/pieces.js";
+import { detectFormat } from "@muonhub/byod";
+import { plateOf } from "./assembly.js";
+import { hourlyPoints, toStored } from "./calibration-helpers.js";
+import { cardSummaryLines } from "./card.js";
+import { demoChannels, parseEventFile } from "./coincidence-sources.js";
+import { draftToSteps } from "./recipe-draft.js";
+
+const hour = (over: Partial<v2.HourEntry> = {}): v2.HourEntry => ({
+  hourStart: 0,
+  completeMinutes: 60,
+  n: 900,
+  liveSource: "nominal",
+  ...over,
+});
+
+describe("hours as rates", () => {
+  it("uses the live time, nominal when not measured, and leaves thin hours out", () => {
+    const hours = [hour(), hour({ hourStart: 1, liveMs: 1_800_000 }), hour({ completeMinutes: 9 })];
+    expect(hourlyRates(hours)).toEqual([
+      { hourStart: 0, rate: 0.25, sigma: 30 / 3600 },
+      { hourStart: 1, rate: 0.5, sigma: 30 / 1800 },
+    ]);
+    expect(hourlyPoints(hours).map((p) => p.liveMs)).toEqual([3_600_000, 1_800_000, 540_000]);
+  });
+
+  it("learns only from hours with pressure and temperature", () => {
+    expect(learnHours([hour({ pressureHpa: 720 })])).toEqual([]);
+    expect(learnHours([hour({ pressureHpa: 720, temperatureC: 20 })])).toHaveLength(1);
+  });
+});
+
+describe("events for coincidences", () => {
+  it("reads the first number of every line, sorted, and counts what it skipped", () => {
+    expect(parseEventFile("time,mV\n20,1\n\n 10;2\n")).toEqual({ times: [10, 20], skipped: 1 });
+  });
+
+  it("makes the same synthetic pair from the same seed", () => {
+    const pair = demoChannels(0.1, 3);
+    expect(pair).toHaveLength(2);
+    expect(pair).toEqual(demoChannels(0.1, 3));
+  });
+});
+
+describe("a recipe form", () => {
+  const draft = {
+    name: "x",
+    deadTime: true,
+    pressure: "off",
+    beta: -0.12,
+    p0: 720,
+    calibration: false,
+    threshold: "off",
+    thresholdValue: 30,
+    binMinutes: 60,
+  } as const;
+  it("writes only the steps that were asked, always ending in the bin", () => {
+    expect(draftToSteps(draft)).toEqual([
+      { kind: "deadTime", enabled: true },
+      { kind: "bin", minutes: 60 },
+    ]);
+    expect(
+      draftToSteps({ ...draft, calibration: true, threshold: "value", pressure: "fixed" }, "adc"),
+    ).toEqual([
+      { kind: "calibration", mode: "valid-at-time" },
+      { kind: "amplitudeThreshold", source: "value", value: 30, unit: "adc" },
+      { kind: "deadTime", enabled: true },
+      { kind: "pressure", enabled: true, source: "fixed", betaPercentPerHpa: -0.12, p0Hpa: 720 },
+      { kind: "bin", minutes: 60 },
+    ]);
+    const steps = draftToSteps({ ...draft, threshold: "calibration", pressure: "calibration" });
+    expect(steps.map((s) => ("source" in s ? s.source : s.kind))).toEqual([
+      "calibration",
+      "deadTime",
+      "calibration",
+      "bin",
+    ]);
+  });
+});
+
+describe("small readings", () => {
+  it("a kept chart view, or the default when it is absent, broken or not ours", () => {
+    const view = { hidden: ["live"], kind: "bars", stacked: true };
+    expect(readView(JSON.stringify(view))).toEqual(view);
+    for (const bad of [null, "{", '{"kind":"pie"}']) expect(readView(bad)).toEqual(DEFAULT_VIEW);
+  });
+
+  it("every column of a sample has a row, in the order of the columns", () => {
+    const line = "270 111753 60 1881 0.9 76501.6 27.1 46100 0 COSMIC";
+    const d = detectFormat(Array.from({ length: 5 }, () => line));
+    const rows = rowsOf(d);
+    expect(rows).toHaveLength(d.columns.length);
+    expect(rows.map((r) => r.field.source)).toEqual(d.columns.map((c) => c.source));
+  });
+
+  it("a plate is a square of the device's active area", () => {
+    const device = { geometry: { activeAreaCm2: 25 } } as v2.Device;
+    expect(plateOf(device, { x: 0, y: 1, z: 2, tiltDeg: 3 })).toMatchObject({
+      widthCm: 5,
+      lengthCm: 5,
+      tiltDeg: 3,
+    });
+  });
+
+  it("a parameter card in lines: code, inputs, parameters", () => {
+    const card = {
+      kind: "comparison",
+      createdAt: 0,
+      code: { physicsVersion: "2.0.0", build: "b1" },
+      inputs: [{ streamId: "s", viewId: "raw", viewVersion: 2, fromTs: 0, toTs: 60_000 }],
+      parameters: { a: 1 },
+    } as unknown as ParameterCard;
+    expect(cardSummaryLines(card)).toEqual([
+      "MuonHub comparison · physics 2.0.0 · build b1 · 1970-01-01T00:00:00.000Z",
+      "s · view raw v2 · 1970-01-01T00:00:00.000Z → 1970-01-01T00:01:00.000Z",
+      'parameters: {"a":1}',
+    ]);
+  });
+
+  it("copies stored parameters, and never shows the lab's exact place", () => {
+    const stored = { beta: { value: 1 } } as unknown as Record<string, v2.CalibrationParameter>;
+    expect(toStored(stored)).toEqual(stored);
+    expect(bridgeFeature(true).properties).toMatchObject({ approximate: true, active: true });
+  });
+});
+
+describe("complete recordings", () => {
+  it("writes sizes with their unit and adds the pieces up", () => {
+    expect([999, 1500, 2_500_000, 25_000_000].map(formatSize)).toEqual([
+      "999 B",
+      "2 kB",
+      "2.5 MB",
+      "25 MB",
+    ]);
+    expect(sizeOf([{ bytes: 2 }, { bytes: 3 }] as v2.RawPiece[])).toBe(5);
+  });
+
+  it("joins the pieces in one file, reporting each", async () => {
+    const seen: number[] = [];
+    const blob = await downloadPieces(
+      { getRawPieceData: async () => new Uint8Array(gzipSync("5\tabc\n")) },
+      "s",
+      [
+        { id: "a", fromTs: 0 },
+        { id: "b", fromTs: 60_000 },
+      ] as v2.RawPiece[],
+      (n) => void seen.push(n),
+    );
+    const lines = (await blob.text()).trimEnd().split("\n");
+    expect(lines[0]).toBe("# time_utc\ttime_ms\tline");
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toContain("\tabc");
+    expect(seen).toEqual([1, 2]);
+  });
+});

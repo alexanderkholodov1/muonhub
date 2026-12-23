@@ -11,7 +11,7 @@ import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { suggestExperiment } from "./suggest";
+import { suggestExperiment } from "@muonhub/app-core/recordings/suggest";
 
 export function PlaceSection({
   stream,

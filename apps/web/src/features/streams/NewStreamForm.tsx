@@ -13,7 +13,10 @@ import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { SelectField } from "@/features/stations/form-fields";
-import { canManageDevicesAndStreams, resolveStationRole } from "@/features/stations/resolve-role";
+import {
+  canManageDevicesAndStreams,
+  resolveStationRole,
+} from "@muonhub/app-core/stations/resolve-role";
 
 export function NewStreamForm(): ReactNode {
   const provider = useDataProvider();

@@ -29,8 +29,8 @@ import {
   mergeHourHistograms,
   nextCalibrationVersion,
   toStored,
-} from "./calibration-helpers";
-import { DAY_MS, HOUR_MS, histogramBinning, readHourEntries } from "./data";
+} from "@muonhub/app-core/science/calibration-helpers";
+import { DAY_MS, HOUR_MS, histogramBinning, readHourEntries } from "@muonhub/app-core/science/data";
 
 function paramLine(
   name: string,

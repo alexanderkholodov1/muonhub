@@ -22,11 +22,11 @@ import {
 import { correlationTest, crossCorrelation } from "@muonhub/physics";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
-import { listReadableStreams, readMinutes } from "@/features/science/data";
+import { listReadableStreams, readMinutes } from "@muonhub/app-core/science/data";
 import { SvgChart, type ChartSeries } from "@/features/science/SvgChart";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { muonRate, pairByTime, readExternalFile, within } from "./compute";
+import { muonRate, pairByTime, readExternalFile, within } from "@muonhub/app-core/external/compute";
 
 const DAY_MS = 86_400_000;
 const box = "rounded-md border border-border bg-surface px-2 py-1";

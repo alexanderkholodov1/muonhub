@@ -7,26 +7,17 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { v2 } from "@muonhub/shared";
 import { v2 as dp } from "@muonhub/data-provider";
 import { Button } from "@muonhub/ui";
+import { withBuiltInTypes } from "@muonhub/app-core/catalogue/device-types";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Field, SelectField } from "@/features/stations/form-fields";
-import { canManageDevicesAndStreams, resolveStationRole } from "@/features/stations/resolve-role";
-
-/**
- * The built-in device types ship with MuonHub (`v2.BUILTIN_DEVICE_TYPES`) and are always offered;
- * types published to the catalogue are added, and a published copy of a built-in id and version
- * replaces it.
- */
-export function withBuiltInTypes(published: readonly v2.DeviceType[]): v2.DeviceType[] {
-  const byKey = new Map<string, v2.DeviceType>();
-  for (const type of [...v2.BUILTIN_DEVICE_TYPES, ...published]) {
-    byKey.set(`${type.id}:${String(type.version)}`, type);
-  }
-  return [...byKey.values()];
-}
+import {
+  canManageDevicesAndStreams,
+  resolveStationRole,
+} from "@muonhub/app-core/stations/resolve-role";
 
 export function NewDeviceForm(): ReactNode {
   const provider = useDataProvider();

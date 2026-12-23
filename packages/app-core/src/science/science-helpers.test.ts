@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { v2 } from "@muonhub/shared";
 import type { RecipeMinute } from "@muonhub/physics";
-import { compare, stepsFor } from "./compute";
+import { compare, stepsFor } from "./compute.js";
 import {
   latestCalibration,
   mergeHourHistograms,
   nextCalibrationVersion,
-} from "./calibration-helpers";
-import { draftToSteps } from "./StreamScience";
-import { adjacentPairs } from "./AssemblyEditor";
+} from "./calibration-helpers.js";
+import { draftToSteps } from "./recipe-draft.js";
+import { adjacentPairs } from "./assembly.js";
 
 const MINUTE = 60_000;
 const HOUR = 3_600_000;

@@ -13,17 +13,22 @@ import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t, type MessageKey } from "@/i18n/t";
 import { CardPanel } from "./CardPanel";
-import { compare, type ChartKind, type CompareNormalization, type CompareResult } from "./compute";
+import {
+  compare,
+  type ChartKind,
+  type CompareNormalization,
+  type CompareResult,
+} from "@muonhub/app-core/science/compute";
 import {
   HOUR_MS,
   MINUTE_MS,
-  appBuild,
   listReadableStreams,
   loadRecipeInput,
   viewOptions,
   type StreamOption,
   type ViewOption,
-} from "./data";
+} from "@muonhub/app-core/science/data";
+import { appBuild } from "@/lib/build";
 import { SvgChart, type ChartSeries } from "./SvgChart";
 
 const RANGES = [24, 72, 168, 720] as const;

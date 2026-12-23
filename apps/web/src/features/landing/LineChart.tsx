@@ -2,16 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { t } from "@/i18n/t";
-import { clockTime, niceTicks } from "./hour-stats";
-
-export interface Point {
-  /** Start of the bin, epoch ms. */
-  t: number;
-  v: number;
-  /** Optional band (e.g. ± √N), drawn behind the line. */
-  lo?: number;
-  hi?: number;
-}
+import { clockTime, niceTicks, runs, type Point } from "@muonhub/app-core/landing/hour-stats";
 
 export type Tone = "accent" | "brand" | "cosmic";
 
@@ -22,22 +13,6 @@ const TONE_CLASS: Record<Tone, string> = {
 };
 
 const M = { top: 12, right: 12, bottom: 26, left: 52 };
-
-/** Splits points into runs: a gap longer than `gapMs` breaks the line (gaps are never zeros). */
-export function runs(points: readonly Point[], gapMs: number): Point[][] {
-  const out: Point[][] = [];
-  let current: Point[] = [];
-  for (const p of points) {
-    const prev = current.at(-1);
-    if (prev !== undefined && p.t - prev.t > gapMs) {
-      out.push(current);
-      current = [];
-    }
-    current.push(p);
-  }
-  if (current.length > 0) out.push(current);
-  return out;
-}
 
 /**
  * A light SVG time chart: a line with a soft gradient area, an optional band, round ticks, a line

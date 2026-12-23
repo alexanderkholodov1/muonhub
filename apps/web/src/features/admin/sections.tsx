@@ -10,7 +10,7 @@ import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { fromUtcInput, toUtcInput } from "./usage";
+import { fromUtcInput, toUtcInput } from "@muonhub/app-core/admin/usage";
 
 const field = "block w-full rounded-md border border-border bg-surface px-3 py-2";
 const when = (ms: number): string => toUtcInput(ms).replace("T", " ");

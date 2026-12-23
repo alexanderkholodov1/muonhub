@@ -10,9 +10,10 @@ import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { readFirebaseConfig } from "./own-link";
+import { readFirebaseConfig } from "@muonhub/app-core/recordings/own-link";
 import { useOwnStorage } from "./OwnStorageContext";
-import { downloadPieces, formatSize, saveBlob, sizeOf } from "./pieces";
+import { downloadPieces, formatSize, sizeOf } from "@muonhub/app-core/recordings/pieces";
+import { saveBlob } from "@/lib/save-blob";
 
 const field = "block w-full rounded-md border border-border bg-surface px-3 py-2";
 const RULES_URL =

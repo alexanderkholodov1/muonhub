@@ -9,7 +9,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useTheme } from "@muonhub/ui";
 import { t } from "@/i18n/t";
-import type { StationCollection } from "./geojson";
+import type { StationCollection } from "@muonhub/app-core/network/geojson";
 
 const STYLE = {
   dark: "https://tiles.openfreemap.org/styles/dark",

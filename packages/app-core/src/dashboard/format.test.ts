@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTime } from "./format";
+import { formatTime } from "./format.js";
 
 describe("formatTime", () => {
   it("formats without throwing and names the time zone", () => {

@@ -4,7 +4,7 @@
 import React, { useMemo, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { TimeChart } from "@/features/dashboard/TimeChart";
-import { toChartData } from "@/features/dashboard/series";
+import { toChartData } from "@muonhub/app-core/dashboard/series";
 import { useStreamMinutes, type MinuteReader } from "@/features/dashboard/useStreamMinutes";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";

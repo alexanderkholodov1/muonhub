@@ -6,13 +6,14 @@ import { ArrowDown, ArrowRight, Cpu, Globe2, Zap } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { t } from "@/i18n/t";
-import { LIVE_SOURCE, type ParticleEvent } from "./live-feed";
-import { clockTime, hourStats, type HourStats } from "./hour-stats";
+import { LIVE_SOURCE, type ParticleEvent } from "@muonhub/app-core/landing/live-feed";
+import { clockTime, hourStats, type HourStats } from "@muonhub/app-core/landing/hour-stats";
 import { DetectorPanel } from "./DetectorPanel";
 import { DetectorsShowcase } from "./DetectorsShowcase";
 import { Globe } from "./Globe";
 import { CutoffBars, ShowerDiagram } from "./StoryVisuals";
-import { replayedMinuteCount, useLiveFeed, type FeedStatus } from "./useLiveFeed";
+import { replayedMinuteCount, type FeedStatus } from "@muonhub/app-core/landing/feed-status";
+import { useLiveFeed } from "./useLiveFeed";
 import { useV5Detectors } from "./useV5Detectors";
 
 const TZ = LIVE_SOURCE.timeZone;

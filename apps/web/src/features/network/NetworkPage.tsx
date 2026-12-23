@@ -8,11 +8,11 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { t } from "@/i18n/t";
 import { DetectorsShowcase } from "@/features/landing/DetectorsShowcase";
 import { Globe } from "@/features/landing/Globe";
-import { LIVE_SOURCE } from "@/features/landing/live-feed";
+import { LIVE_SOURCE } from "@muonhub/app-core/landing/live-feed";
 import { useLiveFeed } from "@/features/landing/useLiveFeed";
 import { useV5Detectors } from "@/features/landing/useV5Detectors";
-import { BRIDGE_STATION, bridgeFeature } from "./bridge";
-import { placeText, toFeatures } from "./geojson";
+import { BRIDGE_STATION, bridgeFeature } from "@muonhub/app-core/network/bridge";
+import { placeText, toFeatures } from "@muonhub/app-core/network/geojson";
 import { NetworkMap } from "./NetworkMap";
 import { usePublicStations } from "./usePublicStations";
 

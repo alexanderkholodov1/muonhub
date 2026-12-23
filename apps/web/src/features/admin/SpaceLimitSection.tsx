@@ -7,7 +7,7 @@ import { v2 } from "@muonhub/shared";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { formatSize } from "@/features/recordings/pieces";
+import { formatSize } from "@muonhub/app-core/recordings/pieces";
 
 const field = "block rounded-md border border-border bg-surface px-3 py-2";
 

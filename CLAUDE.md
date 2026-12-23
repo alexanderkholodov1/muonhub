@@ -51,6 +51,7 @@ packages/shared        zod contracts and inferred types
 packages/physics       pure scientific functions (no I/O; numeric tests mandatory)
 packages/data-provider DataProvider interface + Firebase implementation (the only SDK boundary)
 packages/simulator     synthetic event streams and a virtual detector, for tests
+packages/app-core      what an interface computes and reads, without drawing it (no React, no DOM)
 packages/ui            design system "Observatory Dark"
 infra/firebase         Firebase config, security rules, emulator settings (project `muonhub`)
 specs/                 specifications (0001–0077: first attempt, superseded; new specs from 0083)

@@ -3,6 +3,7 @@
 /** The fields that make a place an experiment (spec 0110), inside the station form. */
 import React, { type ReactNode } from "react";
 import type { v2 } from "@muonhub/shared";
+import { readExperiment as readExperimentText } from "@muonhub/app-core/stations/experiment";
 import { t } from "@/i18n/t";
 import { Field } from "./form-fields";
 
@@ -13,41 +14,19 @@ const localInput = (ms: number | undefined): string => {
   return new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
-const time = (value: FormDataEntryValue | null): number | undefined => {
-  const ms = Date.parse(String(value ?? ""));
-  return Number.isNaN(ms) ? undefined : ms;
-};
-
 /** The experiment in the form, or the message of what is wrong with it. */
 export function readExperiment(data: FormData): v2.Experiment | string {
-  const startedAt = time(data.get("startedAt"));
-  const endedAt = time(data.get("endedAt"));
-  if (startedAt !== undefined && endedAt !== undefined && endedAt < startedAt)
-    return t("experiment.endBeforeStart");
-  const lines = String(data.get("route") ?? "").split(/\r?\n/);
-  const route: NonNullable<v2.Experiment["route"]> = [];
-  for (const [i, line] of lines.entries()) {
-    if (line.trim() === "") continue;
-    const cells = line.split(",").map((c) => c.trim());
-    const [lat, lon, altitudeM] = cells.map(Number);
-    if (
-      cells.length !== 3 ||
-      cells.includes("") ||
-      lat === undefined ||
-      lon === undefined ||
-      altitudeM === undefined ||
-      !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && altitudeM >= -500 && altitudeM <= 20_000)
-    )
-      return t("experiment.routeInvalid", { line: i + 1 });
-    route.push({ lat, lon, altitudeM });
-  }
-  if (route.length === 1 || route.length > 100) return t("experiment.routeCount");
-  return {
-    description: String(data.get("description") ?? "").trim(),
-    ...(startedAt === undefined ? {} : { startedAt }),
-    ...(endedAt === undefined ? {} : { endedAt }),
-    ...(route.length === 0 ? {} : { route }),
-  };
+  const text = (name: string): string => String(data.get(name) ?? "");
+  const read = readExperimentText({
+    description: text("description"),
+    startedAt: text("startedAt"),
+    endedAt: text("endedAt"),
+    route: text("route"),
+  });
+  if ("experiment" in read) return read.experiment;
+  return read.problem === "routeInvalid"
+    ? t("experiment.routeInvalid", { line: read.line })
+    : t(`experiment.${read.problem}`);
 }
 
 export function ExperimentFields({ initial }: { initial: v2.Experiment | undefined }): ReactNode {

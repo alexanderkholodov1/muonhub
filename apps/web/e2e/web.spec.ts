@@ -1,5 +1,5 @@
 import { t } from "../src/i18n/t";
-import { LIVE_SOURCE } from "../src/features/landing/live-feed";
+import { LIVE_SOURCE } from "@muonhub/app-core/landing/live-feed";
 import { test, expect, liveRequestsOf, openAsOwner, signIn } from "./fixtures";
 import { STUB_DETECTORS } from "./live-source";
 

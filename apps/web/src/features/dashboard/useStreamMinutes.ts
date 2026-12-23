@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import type { v2 as dp } from "@muonhub/data-provider";
 import type { v2 } from "@muonhub/shared";
 import { errorMessage } from "@/lib/errors";
-import { MINUTE_MS } from "./series";
+import { MINUTE_MS } from "@muonhub/app-core/dashboard/series";
 
 export interface StreamMinutes {
   readonly status: "loading" | "ready" | "error";

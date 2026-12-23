@@ -12,9 +12,8 @@ import { DataProviderRoot } from "@/lib/data/DataProviderContext";
 import { t } from "@/i18n/t";
 import { RecordingSection } from "./RecordingSection";
 import { SpaceNotice, SpaceSection } from "./Space";
-import { readFirebaseConfig } from "./own-link";
 import { OwnRecordings } from "./OwnStorage";
-import { piecesToRows } from "./pieces";
+import { piecesToRows } from "@muonhub/app-core/recordings/pieces";
 
 afterEach(cleanup);
 const MIN = 60_000;
@@ -139,16 +138,6 @@ describe("the person's own project (spec 0109)", () => {
     const w = await world();
     expect(await open(w, fakeOwn("secret1", true))).toMatchObject({ ok: false });
     expect((await w.provider.getStorageOverview()).bytes).toBe(w.bytes);
-  });
-  it("reads the configuration as Firebase shows it", () => {
-    const want = { apiKey: "AIzaSy-x_1", projectId: "my-muons" };
-    expect(
-      readFirebaseConfig(
-        'const firebaseConfig = {\n apiKey: "AIzaSy-x_1",\n projectId: "my-muons" };',
-      ),
-    ).toEqual(want);
-    expect(readFirebaseConfig(JSON.stringify(want))).toEqual(want);
-    expect(readFirebaseConfig("hello")).toBeNull();
   });
 });
 

@@ -7,9 +7,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import "uplot/dist/uPlot.min.css";
 import { t } from "@/i18n/t";
-import type { ChartKind } from "./chart-view";
-import { formatTime } from "./format";
-import { chartSummary } from "./series";
+import type { ChartKind } from "@muonhub/app-core/dashboard/chart-view";
+import { formatTime } from "@muonhub/app-core/dashboard/format";
+import { chartSummary } from "@muonhub/app-core/dashboard/series";
 
 const formatValue = (value: number | null): string =>
   value === null ? "" : Number.isInteger(value) ? String(value) : value.toFixed(1);

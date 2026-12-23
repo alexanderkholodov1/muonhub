@@ -6,7 +6,6 @@ import { DataProviderRoot } from "@/lib/data/DataProviderContext";
 import { AuthProvider } from "@/features/auth/AuthProvider";
 import { t } from "@/i18n/t";
 import { AdminPage } from "./AdminPage";
-import { parseFigure } from "./usage";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
@@ -71,15 +70,5 @@ describe("admin area", () => {
     await waitFor(() =>
       expect(screen.getByTestId("usage-overall").textContent).toContain(t("admin.status.critical")),
     );
-  });
-});
-
-describe("parseFigure", () => {
-  it("reads plain numbers and console units, and flags the rest", () => {
-    expect(parseFigure("")).toBeUndefined();
-    expect(parseFigure("1,234")).toBe(1234);
-    expect(parseFigure("1.5 GB")).toBe(1.5e9);
-    expect(parseFigure("350mb")).toBe(350e6);
-    expect(parseFigure("lots")).toBeNaN();
   });
 });

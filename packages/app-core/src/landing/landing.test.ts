@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { latestSessionKey, parseEvents, parseMinutes } from "./live-feed";
-import { binMinutes, hourStats, logHistogram, niceTicks, clockTime } from "./hour-stats";
-import { runs } from "./LineChart";
-import { pulseHeight } from "./LiveVisuals";
+import { latestSessionKey, parseEvents, parseMinutes } from "./live-feed.js";
+import { binMinutes, hourStats, logHistogram, niceTicks, clockTime, runs } from "./hour-stats.js";
 import {
   QUIET_AFTER_MS,
   mergeMinutes,
   replayDelayFor,
   replayedMinuteCount,
   statusFor,
-} from "./useLiveFeed";
-import { mergeByName, type V5Detector } from "./v5-detectors";
+} from "./feed-status.js";
+import { mergeByName, type V5Detector } from "./v5-detectors.js";
 
 describe("live source parsing", () => {
   it("keeps valid events, oldest first, and skips malformed ones", () => {
@@ -205,13 +203,10 @@ describe("charts", () => {
     ]);
   });
 
-  it("counts pulse sizes in logarithmic bins and maps sizes to bar heights", () => {
+  it("counts pulse sizes in logarithmic bins", () => {
     const bins = logHistogram([0.3, 0.5, 1, 1, 50, 0, -1], 0.25, 100, 4);
     expect(bins.reduce((a, b) => a + b.count, 0)).toBe(5);
     // Edges 0.25, 1.12, 5, 22.4, 100 mV: 0.3, 0.5, 1 and 1 fall in the first bin, 50 in the last.
     expect(bins.map((b) => b.count)).toEqual([4, 0, 0, 1]);
-    expect(pulseHeight(0.3)).toBeCloseTo(0.15, 10);
-    expect(pulseHeight(70)).toBeCloseTo(1, 10);
-    expect(pulseHeight(1000)).toBe(1);
   });
 });

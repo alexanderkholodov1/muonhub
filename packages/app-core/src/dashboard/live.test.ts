@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_VIEW, readView } from "./chart-view";
-import { liveWindow } from "./live";
+import { DEFAULT_VIEW, readView } from "./chart-view.js";
+import { liveWindow } from "./live.js";
 
 describe("live window and chart view (spec 0094)", () => {
   it("counts complete bins only, and keeps the newest events for the scatter", () => {

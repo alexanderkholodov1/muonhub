@@ -4,8 +4,8 @@
  * name, visibility, latest time and session keys are read — never the profile's root, which carries
  * personal fields. Profiles listed twice under one name are merged, keeping the most recent data.
  */
-import { V5_PROFILES } from "./live-feed";
-import { QUIET_AFTER_MS } from "./useLiveFeed";
+import { V5_PROFILES } from "./live-feed.js";
+import { QUIET_AFTER_MS } from "./feed-status.js";
 
 export interface V5Detector {
   /** Profile key in v5. */

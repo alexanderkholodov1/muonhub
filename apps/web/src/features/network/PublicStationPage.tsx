@@ -12,7 +12,7 @@ import { UseElsewhere } from "@/features/lab/EmbedStation";
 import { useResource } from "@/lib/data/useResource";
 import { t, type MessageKey } from "@/i18n/t";
 import { ExperimentSummary } from "@/features/stations/ExperimentSummary";
-import { placeText } from "./geojson";
+import { placeText } from "@muonhub/app-core/network/geojson";
 
 const RANGES: ReadonlyArray<{ hours: number; label: MessageKey }> = [
   { hours: 1, label: "dashboard.range.1h" },

@@ -9,7 +9,7 @@ import type { v2 } from "@muonhub/shared";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { liveWindow } from "./live";
+import { liveWindow } from "@muonhub/app-core/dashboard/live";
 import { TimeChart } from "./TimeChart";
 
 const WINDOWS = [

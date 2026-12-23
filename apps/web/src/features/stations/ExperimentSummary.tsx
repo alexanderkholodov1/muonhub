@@ -3,7 +3,7 @@
 /** What an experiment is (spec 0110): the explanation, its dates and the route. */
 import React, { type ReactNode } from "react";
 import type { v2 } from "@muonhub/shared";
-import { formatTime } from "@/features/dashboard/format";
+import { formatTime } from "@muonhub/app-core/dashboard/format";
 import { t } from "@/i18n/t";
 
 export function ExperimentSummary({ experiment: e }: { experiment: v2.Experiment }): ReactNode {

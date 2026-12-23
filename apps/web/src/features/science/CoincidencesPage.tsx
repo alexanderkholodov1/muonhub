@@ -21,8 +21,9 @@ import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t, type MessageKey } from "@/i18n/t";
 import { CardPanel } from "./CardPanel";
-import { demoChannels, parseEventFile } from "./coincidence-sources";
-import { appBuild, listReadableStreams, type StreamOption } from "./data";
+import { demoChannels, parseEventFile } from "@muonhub/app-core/science/coincidence-sources";
+import { listReadableStreams, type StreamOption } from "@muonhub/app-core/science/data";
+import { appBuild } from "@/lib/build";
 import { SvgChart } from "./SvgChart";
 
 type Role = "require" | "anyOf" | "veto" | "ignore";

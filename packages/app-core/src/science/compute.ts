@@ -25,7 +25,7 @@ import {
   type RollingPoint,
   type ValuePoint,
 } from "@muonhub/physics";
-import { MINUTE_MS } from "./data";
+import { MINUTE_MS } from "./data.js";
 
 export type CompareNormalization = "rate" | "area" | "baseline";
 export type ChartKind =

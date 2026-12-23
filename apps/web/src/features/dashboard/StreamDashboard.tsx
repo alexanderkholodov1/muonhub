@@ -11,8 +11,8 @@ import type { v2 } from "@muonhub/shared";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { t, type MessageKey } from "@/i18n/t";
-import { formatTime } from "./format";
-import { MINUTE_MS, freshness, minutesToCsv, rangeStats } from "./series";
+import { formatTime } from "@muonhub/app-core/dashboard/format";
+import { MINUTE_MS, freshness, minutesToCsv, rangeStats } from "@muonhub/app-core/dashboard/series";
 import { LiveWindow } from "./LiveWindow";
 import { MinuteCharts } from "./MinuteCharts";
 import { SessionDownload } from "./SessionDownload";
@@ -21,7 +21,7 @@ import { StreamScienceSection } from "@/features/science/StreamScience";
 import { RecordingSection } from "@/features/recordings/RecordingSection";
 import { PlaceSection } from "@/features/recordings/PlaceSection";
 import { SampledDashboard } from "@/features/seismic/SampledDashboard";
-import { isSampledDeviceType } from "@/features/seismic/series";
+import { isSampledDeviceType } from "@muonhub/app-core/seismic/series";
 
 const RANGES: ReadonlyArray<{ hours: number; label: MessageKey }> = [
   { hours: 1, label: "dashboard.range.1h" },

@@ -12,34 +12,28 @@ import type { v2 } from "@muonhub/shared";
 import {
   EXPLORATORY_TEMPLATE_V2,
   familySize,
-  flagSystematics,
   freezePreRegistration,
   instantiateProtocol,
-  relativeThresholds,
   runExploratoryCorrelation,
   templateHash,
   type CorrelationResult,
   type FrozenPreRegistration,
-  type SystematicsReason,
 } from "@muonhub/seismic";
+import { REASONS, countFlags } from "@muonhub/app-core/seismic/flags";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { t, type MessageKey } from "@/i18n/t";
 import { TimeChart } from "@/features/dashboard/TimeChart";
-import { listReadableStreams, readMinutes, type StreamOption } from "@/features/science/data";
-import { MINUTE_MS, featureSeries, isSampledDeviceType } from "./series";
-import { readAllPages } from "./useRange";
+import {
+  listReadableStreams,
+  readMinutes,
+  type StreamOption,
+} from "@muonhub/app-core/science/data";
+import { MINUTE_MS, featureSeries, isSampledDeviceType } from "@muonhub/app-core/seismic/series";
+import { readAllPages } from "@muonhub/app-core/seismic/pages";
 
 const DAY_MS = 86_400_000;
 const RANGE_DAYS = [7, 14, 30] as const;
-const REASONS: readonly SystematicsReason[] = [
-  "vibration",
-  "event",
-  "tilt",
-  "no-signal",
-  "no-seismic-data",
-  "warmup",
-];
 
 interface Loaded {
   readonly frozen: FrozenPreRegistration;
@@ -52,24 +46,6 @@ interface Loaded {
 }
 
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-/** Counts of flagged minutes per reason. */
-export function countFlags(
-  particle: readonly v2.MinuteRecord[],
-  seismic: readonly v2.SampledMinuteRecord[],
-): Record<SystematicsReason, number> {
-  const counts = Object.fromEntries(REASONS.map((r) => [r, 0])) as Record<
-    SystematicsReason,
-    number
-  >;
-  const flags = flagSystematics(
-    particle.map((m) => m.ts),
-    seismic,
-    relativeThresholds(seismic),
-  );
-  for (const f of flags) for (const r of f.reasons) counts[r] += 1;
-  return counts;
-}
 
 /** A plain-SVG histogram of the null distribution with the observed value marked. */
 function NullHistogram(props: { values: readonly number[]; observed: number }): ReactNode {

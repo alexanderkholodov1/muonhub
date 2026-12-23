@@ -13,7 +13,10 @@ import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { canManageDevicesAndStreams, resolveStationRole } from "@/features/stations/resolve-role";
+import {
+  canManageDevicesAndStreams,
+  resolveStationRole,
+} from "@muonhub/app-core/stations/resolve-role";
 import { CalibrationManager } from "./CalibrationManager";
 
 function GeometryEditor({

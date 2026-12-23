@@ -1,5 +1,13 @@
-import type { MinuteRecord } from "./live-feed";
-import type { Point } from "./LineChart";
+import type { MinuteRecord } from "./live-feed.js";
+
+export interface Point {
+  /** Start of the bin, epoch ms. */
+  t: number;
+  v: number;
+  /** Optional band (e.g. ± √N), drawn behind the line. */
+  lo?: number;
+  hi?: number;
+}
 
 export interface HourStats {
   /** Minutes recorded (gaps are not minutes). */
@@ -131,5 +139,21 @@ export function logHistogram(
     const bin = out[i];
     if (bin !== undefined) bin.count++;
   }
+  return out;
+}
+
+/** Splits points into runs: a gap longer than `gapMs` breaks the line (gaps are never zeros). */
+export function runs(points: readonly Point[], gapMs: number): Point[][] {
+  const out: Point[][] = [];
+  let current: Point[] = [];
+  for (const p of points) {
+    const prev = current.at(-1);
+    if (prev !== undefined && p.t - prev.t > gapMs) {
+      out.push(current);
+      current = [];
+    }
+    current.push(p);
+  }
+  if (current.length > 0) out.push(current);
   return out;
 }

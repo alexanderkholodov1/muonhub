@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { v2 } from "@muonhub/shared";
-import { placeText, toFeatures } from "./geojson";
+import { placeText, toFeatures } from "./geojson.js";
 
 const base = {
   schemaVersion: 2 as const,

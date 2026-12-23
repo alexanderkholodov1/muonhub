@@ -70,6 +70,7 @@ packages/shared        zod contracts and types
 packages/physics       Pure scientific functions (no I/O, numerically tested)
 packages/data-provider Data-access interface + Firebase implementation
 packages/simulator     Synthetic event streams and a virtual detector, for tests
+packages/app-core      What an interface computes and reads, without drawing it
 packages/ui            Design system "Observatory Dark"
 infra/firebase         Firebase configuration and security rules
 specs/                 Specifications (one per unit of work)

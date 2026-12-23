@@ -2,10 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { t } from "@/i18n/t";
-import { LIVE_SOURCE } from "./live-feed";
+import { LIVE_SOURCE } from "@muonhub/app-core/landing/live-feed";
 import { DetectorTimeline, Sparkline } from "./StoryVisuals";
 import type { DetectorsState } from "./useV5Detectors";
-import type { V5Detector } from "./v5-detectors";
+import type { V5Detector } from "@muonhub/app-core/landing/v5-detectors";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",

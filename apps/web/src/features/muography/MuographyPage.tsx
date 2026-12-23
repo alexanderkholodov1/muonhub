@@ -19,7 +19,7 @@ import type { v2 } from "@muonhub/shared";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { t } from "@/i18n/t";
-import { listReadableStreams, type StreamOption } from "@/features/science/data";
+import { listReadableStreams, type StreamOption } from "@muonhub/app-core/science/data";
 import {
   analyse,
   feasibilityFor,
@@ -28,7 +28,7 @@ import {
   type Analysis,
   type Exposure,
   type SideTrack,
-} from "./compute";
+} from "@muonhub/app-core/muography/compute";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;

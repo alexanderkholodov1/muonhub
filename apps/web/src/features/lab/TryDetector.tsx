@@ -7,7 +7,8 @@ import { v2 } from "@muonhub/shared";
 import { LiveCharts } from "@/features/dashboard/LiveWindow";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { browserSerial, reader, readPort, type Tally } from "./serial";
+import { reader, readPort, type Tally } from "@muonhub/app-core/lab/serial";
+import { browserSerial } from "./browser-serial";
 
 const TYPES = v2.BUILTIN_DEVICE_TYPES.filter((d) => d.sampling === undefined);
 const EMPTY: Tally = { events: [], unread: 0, total: 0, lastLine: "" };

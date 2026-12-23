@@ -18,6 +18,7 @@
     "node": ">=24"
   },
   "dependencies": {
+    "@muonhub/app-core": "workspace:*",
     "@muonhub/byod": "workspace:*",
     "@muonhub/data-provider": "workspace:*",
     "@muonhub/external-data": "workspace:*",

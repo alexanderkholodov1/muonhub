@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { v2 } from "@muonhub/shared";
-import { withBuiltInTypes } from "./NewDeviceForm";
+import { withBuiltInTypes } from "./device-types.js";
 
 describe("withBuiltInTypes", () => {
   it("offers the built-in types when the catalogue is empty", () => {

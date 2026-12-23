@@ -10,7 +10,7 @@ import Link from "next/link";
 import { Stat } from "@muonhub/ui";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { t, type MessageKey } from "@/i18n/t";
-import { formatTime } from "@/features/dashboard/format";
+import { formatTime } from "@muonhub/app-core/dashboard/format";
 import { TimeChart } from "@/features/dashboard/TimeChart";
 import {
   MINUTE_MS,
@@ -19,7 +19,7 @@ import {
   featureSeries,
   sampledCoverage,
   type SampledFeature,
-} from "./series";
+} from "@muonhub/app-core/seismic/series";
 import { useRange } from "./useRange";
 
 const RANGES: ReadonlyArray<{ hours: number; label: MessageKey }> = [

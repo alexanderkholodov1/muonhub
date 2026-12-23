@@ -3,11 +3,11 @@
 /** One recording session as CSV or JSON (spec 0094 FR4). */
 import React, { useState, type ReactNode } from "react";
 import type { v2 } from "@muonhub/shared";
-import { saveBlob } from "@/features/recordings/pieces";
+import { saveBlob } from "@/lib/save-blob";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { MINUTE_MS, minutesToCsv } from "./series";
+import { MINUTE_MS, minutesToCsv } from "@muonhub/app-core/dashboard/series";
 import { readRange } from "./useStreamMinutes";
 
 export function SessionDownload({

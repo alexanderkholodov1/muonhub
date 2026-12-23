@@ -8,44 +8,23 @@
  */
 import React, { useState, type ReactNode } from "react";
 import type { v2 } from "@muonhub/shared";
-import { assemblyExpectation, type Plate } from "@muonhub/physics";
+import { assemblyExpectation } from "@muonhub/physics";
+import { adjacentPairs, plateOf, type AssemblyRow } from "@muonhub/app-core/science/assembly";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
 import { useProofsOfConcept } from "@/lib/useProofsOfConcept";
 import { AssemblyView3D } from "@/features/lab/AssemblyView3D";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
-import { HOUR_MS, readMinutes } from "./data";
+import { HOUR_MS, readMinutes } from "@muonhub/app-core/science/data";
 
-interface Row {
-  deviceId: string;
-  include: boolean;
-  x: number;
-  y: number;
-  z: number;
-  tiltDeg: number;
-}
-
-export function plateOf(device: v2.Device, r: Pick<Row, "x" | "y" | "z" | "tiltDeg">): Plate {
-  const side = Math.sqrt(device.geometry.activeAreaCm2);
-  return { x: r.x, y: r.y, z: r.z, widthCm: side, lengthCm: side, tiltDeg: r.tiltDeg };
-}
-
-/** Adjacent pairs from top to bottom (by height). */
-export function adjacentPairs<T extends { z: number }>(rows: readonly T[]): [T, T][] {
-  const sorted = [...rows].sort((a, b) => b.z - a.z);
-  const out: [T, T][] = [];
-  for (let i = 0; i + 1 < sorted.length; i++) out.push([sorted[i] as T, sorted[i + 1] as T]);
-  return out;
-}
-
-function SideView({ rows, devices }: { rows: Row[]; devices: v2.Device[] }): ReactNode {
+function SideView({ rows, devices }: { rows: AssemblyRow[]; devices: v2.Device[] }): ReactNode {
   const W = 480;
   const H = 260;
   const plates = rows
     .filter((r) => r.include)
     .map((r) => ({ r, d: devices.find((d) => d.id === r.deviceId) }))
-    .filter((p): p is { r: Row; d: v2.Device } => p.d !== undefined);
+    .filter((p): p is { r: AssemblyRow; d: v2.Device } => p.d !== undefined);
   if (plates.length === 0) return null;
   const ys = plates.flatMap(({ r, d }) => [
     r.y - Math.sqrt(d.geometry.activeAreaCm2),
@@ -123,7 +102,7 @@ export function AssemblyEditor({
     return { devices: devices.items, assembly, streams: streams.items };
   });
   const proofs = useProofsOfConcept();
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<AssemblyRow[] | null>(null);
   const [tauMs, setTauMs] = useState(10);
   const [singles, setSingles] = useState<Record<string, number>>({});
   const [msg, setMsg] = useState<string | null>(null);
@@ -132,7 +111,7 @@ export function AssemblyEditor({
   if (res.status !== "ready")
     return res.status === "error" ? <p role="alert">{res.error}</p> : null;
   const { devices, assembly, streams } = res.data;
-  const current: Row[] =
+  const current: AssemblyRow[] =
     rows ??
     devices.map((d, i) => {
       const m = assembly?.members.find((x) => x.deviceId === d.id);
@@ -147,7 +126,7 @@ export function AssemblyEditor({
             tiltDeg: m.tiltDeg,
           };
     });
-  const edit = (i: number, patch: Partial<Row>): void =>
+  const edit = (i: number, patch: Partial<AssemblyRow>): void =>
     setRows(current.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const included = current.filter((r) => r.include);
   const pairs = adjacentPairs(included);

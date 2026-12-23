@@ -3,8 +3,8 @@
  * network page until the v6 agent publishes its own public projection. Shown like any station whose
  * owner chose `approximate`: a point rounded to 0.1° (about 11 km), never the exact location.
  */
-import { LIVE_SOURCE } from "@/features/landing/live-feed";
-import type { StationFeature } from "./geojson";
+import { LIVE_SOURCE } from "../landing/live-feed.js";
+import type { StationFeature } from "./geojson.js";
 
 export const BRIDGE_STATION = {
   id: "leopard-lab-usfq",

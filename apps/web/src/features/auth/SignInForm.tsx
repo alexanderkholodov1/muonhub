@@ -10,7 +10,7 @@ import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { Field } from "./fields";
 import { demoLoginEnabled, signInAsDemo } from "./demo";
-import { safeNext } from "./safe-next";
+import { safeNext } from "@muonhub/app-core/auth/safe-next";
 
 export function SignInForm(): ReactNode {
   const provider = useDataProvider();

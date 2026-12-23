@@ -25,20 +25,24 @@ import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { canManageDevicesAndStreams, resolveStationRole } from "@/features/stations/resolve-role";
+import {
+  canManageDevicesAndStreams,
+  resolveStationRole,
+} from "@muonhub/app-core/stations/resolve-role";
 import { CardPanel } from "./CardPanel";
-import { mergeHourHistograms } from "./calibration-helpers";
+import { draftToSteps, type RecipeDraft } from "@muonhub/app-core/science/recipe-draft";
+import { mergeHourHistograms } from "@muonhub/app-core/science/calibration-helpers";
 import {
   DAY_MS,
   HOUR_MS,
-  appBuild,
   histogramBinning,
   loadRecipeInput,
   readHourEntries,
   viewOptions,
   type StreamOption,
   type ViewOption,
-} from "./data";
+} from "@muonhub/app-core/science/data";
+import { appBuild } from "@/lib/build";
 import { SvgChart } from "./SvgChart";
 
 const RANGE_DAYS = [1, 7, 30] as const;
@@ -64,51 +68,6 @@ function RangePicker({
       ))}
     </div>
   );
-}
-
-export interface RecipeDraft {
-  name: string;
-  deadTime: boolean;
-  pressure: "off" | "calibration" | "fixed";
-  beta: number;
-  p0: number;
-  calibration: boolean;
-  threshold: "off" | "value" | "calibration";
-  thresholdValue: number;
-  binMinutes: number;
-}
-
-export function draftToSteps(d: RecipeDraft, unit?: "mV" | "adc"): v2.RecipeStep[] {
-  const steps: v2.RecipeStep[] = [];
-  if (d.calibration) steps.push({ kind: "calibration", mode: "valid-at-time" });
-  if (d.threshold !== "off") {
-    steps.push(
-      d.threshold === "value"
-        ? {
-            kind: "amplitudeThreshold",
-            source: "value",
-            value: d.thresholdValue,
-            ...(unit === undefined ? {} : { unit }),
-          }
-        : { kind: "amplitudeThreshold", source: "calibration" },
-    );
-  }
-  steps.push({ kind: "deadTime", enabled: d.deadTime });
-  if (d.pressure !== "off") {
-    steps.push(
-      d.pressure === "fixed"
-        ? {
-            kind: "pressure",
-            enabled: true,
-            source: "fixed",
-            betaPercentPerHpa: d.beta,
-            p0Hpa: d.p0,
-          }
-        : { kind: "pressure", enabled: true, source: "calibration" },
-    );
-  }
-  steps.push({ kind: "bin", minutes: d.binMinutes });
-  return steps;
 }
 
 function ViewsPanel({ stream, canWrite }: { stream: StreamOption; canWrite: boolean }): ReactNode {

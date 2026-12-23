@@ -11,7 +11,7 @@ import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Field, SelectField } from "./form-fields";
-import { canManageMembers, type StationAccessRole } from "./resolve-role";
+import { canManageMembers, type StationAccessRole } from "@muonhub/app-core/stations/resolve-role";
 
 /**
  * Profiles are private to their owner; another member's name comes from their public profile

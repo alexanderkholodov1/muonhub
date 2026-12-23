@@ -4,15 +4,8 @@
  * Everything happens in the browser; nothing is uploaded.
  */
 import { tableToCsv, type ParameterCard } from "@muonhub/physics";
-
-export function download(name: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+import { cardSummaryLines } from "@muonhub/app-core/science/card";
+import { saveBlob } from "@/lib/save-blob";
 
 export function exportCsv(
   name: string,
@@ -20,24 +13,12 @@ export function exportCsv(
   header: readonly string[],
   rows: readonly (readonly (number | string | undefined | null)[])[],
 ): void {
-  download(`${name}.csv`, new Blob([tableToCsv(card, header, rows)], { type: "text/csv" }));
+  saveBlob(new Blob([tableToCsv(card, header, rows)], { type: "text/csv" }), `${name}.csv`);
 }
 
 export function exportJson(name: string, card: ParameterCard, data: unknown): void {
   const text = JSON.stringify({ card, data }, null, 2);
-  download(`${name}.json`, new Blob([text], { type: "application/json" }));
-}
-
-/** Short text lines of a card, drawn under the PNG chart. */
-export function cardSummaryLines(card: ParameterCard): string[] {
-  return [
-    `MuonHub ${card.kind} · physics ${card.code.physicsVersion}${card.code.build === undefined ? "" : ` · build ${card.code.build}`} · ${new Date(card.createdAt).toISOString()}`,
-    ...card.inputs.map(
-      (i) =>
-        `${i.label ?? i.streamId} · view ${i.viewId}${i.viewVersion === undefined ? "" : ` v${i.viewVersion}`} · ${new Date(i.fromTs).toISOString()} → ${new Date(i.toTs).toISOString()}`,
-    ),
-    `parameters: ${JSON.stringify(card.parameters)}`.slice(0, 220),
-  ];
+  saveBlob(new Blob([text], { type: "application/json" }), `${name}.json`);
 }
 
 /** Renders an inline SVG chart plus the card summary into a PNG and downloads it. */
@@ -77,5 +58,5 @@ export async function exportPng(
   lines.forEach((l, i) => ctx.fillText(l, 8, height + 18 * (i + 1)));
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (blob === null) throw new Error("The image could not be created.");
-  download(`${name}.png`, blob);
+  saveBlob(blob, `${name}.png`);
 }

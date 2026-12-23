@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { v2 } from "@muonhub/shared";
-import { suggestExperiment } from "./suggest";
+import { suggestExperiment } from "./suggest.js";
 
 const T0 = 1_790_000_040_000;
 const minutes = (f: (i: number) => { n: number; pressureHpa?: number }): v2.MinuteRecord[] =>

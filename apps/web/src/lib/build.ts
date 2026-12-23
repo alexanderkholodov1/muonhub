@@ -14,3 +14,9 @@ export const BUILD_COMMIT = process.env.NEXT_PUBLIC_BUILD_COMMIT ?? "main";
 export function repoFile(path: string): string {
   return `${REPO_URL}/blob/${BUILD_COMMIT}/${path}`;
 }
+
+/** The app build (`git describe` at build time), for parameter cards. */
+export function appBuild(): string | undefined {
+  const v = process.env.NEXT_PUBLIC_BUILD_VERSION;
+  return v === undefined || v === "" ? undefined : v;
+}
