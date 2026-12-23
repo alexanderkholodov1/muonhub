@@ -233,6 +233,9 @@ export const en = {
   "error.rateLimited": "Too many attempts. Wait a moment and try again.",
   "error.invalidArgument": "Some values are not valid.",
   "error.conflict": "This was changed by someone else. Reload and try again.",
+  "error.cancelled": "You closed the window before finishing. Nothing changed.",
+  "error.popupBlocked":
+    "Your browser blocked the sign-in window. Allow pop-ups for this site and try again.",
   "error.outcomeUnknown":
     "The server did not answer in time; the change may or may not have been saved. Reload to check.",
   "dashboard.title": "Stream",

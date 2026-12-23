@@ -125,6 +125,36 @@ export function buildPublicStation(
   return v2.PublicStationSchema.parse(projection);
 }
 
+/** Whether every browser and Node.js can show times in this zone. */
+export function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The access mirror as stored says exactly what it should (absent lists are empty ones). */
+export function sameAccess(
+  actual: unknown,
+  wanted: v2.StationAccess & { pendingOwner?: string | undefined },
+): boolean {
+  if (typeof actual !== "object" || actual === null) return false;
+  const a = actual as Record<string, unknown>;
+  const uids = (list: unknown): string =>
+    Object.keys(list ?? {})
+      .sort()
+      .join();
+  return (
+    a["ownerUid"] === wanted.ownerUid &&
+    a["public"] === wanted.public &&
+    a["pendingOwner"] === wanted.pendingOwner &&
+    uids(a["editors"]) === uids(wanted.editors) &&
+    uids(a["viewers"]) === uids(wanted.viewers)
+  );
+}
+
 /** True when a public projection must exist for this station. */
 export function isPublic(station: Pick<v2.Station, "visibility">): boolean {
   return station.visibility === "public";

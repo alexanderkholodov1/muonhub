@@ -29,7 +29,6 @@ import {
   collectionGroup,
   connectFirestoreEmulator,
   deleteDoc,
-  deleteField,
   doc,
   documentId,
   getDocFromServer,
@@ -76,6 +75,7 @@ import {
   DataProviderError,
   guard as baseGuard,
   mapError,
+  parseStored,
   withDeadline,
 } from "./errors.js";
 import type {
@@ -121,7 +121,9 @@ import {
   deviceCopy,
   sameDevice,
   buildStationAccess,
+  sameAccess,
   isPublic,
+  isTimeZone,
   projectionStats,
   type ProjectionStats,
   stripUndefined,
@@ -180,6 +182,8 @@ export interface FirebaseV2Config {
   appCheckSiteKey?: string;
 }
 
+/** Station fields that visitors see. */
+const PROJECTED = ["name", "location", "publicPrecision", "visibility", "experiment"];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DEFAULT_SESSION_LIMIT = 50;
 const MAX_SESSION_LIMIT = 500;
@@ -430,12 +434,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
     schema: { parse(value: unknown): T },
   ): Promise<T | null> {
     const snap = await serverDoc(ref);
-    if (!snap.exists()) return null;
-    try {
-      return schema.parse(snap.data());
-    } catch (error) {
-      throw new DataProviderError("invalid-data", { cause: error });
-    }
+    return snap.exists() ? parseStored(schema, snap.data()) : null;
   }
 
   async function listParsed<T>(
@@ -504,6 +503,61 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
   }
 
   const stationSchema = v2.StationSchema;
+
+  /**
+   * Changes a station and its public projection in one transaction, from what is stored at that
+   * moment: the projection never carries a name or place that someone else has just replaced.
+   */
+  async function writeStation(
+    stationId: string,
+    read: v2.Station,
+    patch: StationOwnerPatch,
+  ): Promise<void> {
+    if (patch.timezone !== undefined && !isTimeZone(patch.timezone))
+      throw invalid("Unknown time zone.");
+    const ref = docRef("stations", stationId);
+    let seen = read.updatedAt;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await fsRunTransaction(fs, async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) throw new DataProviderError("not-found");
+          const current = parseStored(stationSchema, snap.data());
+          seen = current.updatedAt;
+          const changed = Object.fromEntries(
+            Object.entries(patch).filter(
+              ([key, value]) =>
+                value !== undefined &&
+                JSON.stringify(value) !== JSON.stringify(current[key as keyof v2.Station]),
+            ),
+          );
+          if (Object.keys(changed).length === 0) return;
+          const next = parseOrInvalid(
+            stationSchema,
+            { ...current, ...changed, updatedAt: Math.max(now(), current.updatedAt) },
+            "station update",
+          );
+          const projection = docRef("publicStations", stationId);
+          tx.update(ref, stripUndefined({ ...changed, updatedAt: next.updatedAt }));
+          if (isPublic(next)) {
+            if (PROJECTED.some((key) => key in changed)) {
+              const stats = await stationStats(stationId);
+              tx.set(projection, stripUndefined(buildPublicStation(next, stats, next.updatedAt)));
+            }
+          } else if (isPublic(current)) tx.delete(projection);
+        });
+        return;
+      } catch (error) {
+        // The rules compare the station with its projection, so losing a race can also look like a
+        // refusal. It was a race only if the station has changed since it was read.
+        const mapped = mapError(error);
+        if (attempt >= 4 || (mapped.code !== "permission-denied" && mapped.code !== "conflict"))
+          throw mapped;
+        const latest = await getParsed(ref, stationSchema);
+        if (latest === null || latest.updatedAt === seen) throw mapped;
+      }
+    }
+  }
 
   // ── The provider ───────────────────────────────────────────────────────────────────────────
 
@@ -678,6 +732,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
     createStation: (input) =>
       guard(async () => {
         const station = parseOrInvalid(stationSchema, input, "station");
+        if (!isTimeZone(station.timezone)) throw invalid("Unknown time zone.");
         const access = buildStationAccess(station, []);
         await createMirrorNode(
           `stationAccess/${station.id}`,
@@ -751,72 +806,32 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       }),
     updateStation: (stationId, patch: StationOwnerPatch) =>
       guard(async () => {
-        const current = await getParsed(docRef("stations", stationId), stationSchema);
-        if (current === null) throw new DataProviderError("not-found");
-        const changed: Record<string, unknown> = {};
-        for (const [key, value] of Object.entries(patch)) {
-          if (
-            value !== undefined &&
-            JSON.stringify(value) !== JSON.stringify(current[key as keyof v2.Station])
-          ) {
-            changed[key] = value;
-          }
-        }
-        if (Object.keys(changed).length === 0) return;
-        const nextAt = now();
-        const next = parseOrInvalid(
-          stationSchema,
-          { ...current, ...changed, updatedAt: nextAt },
-          "station update",
-        );
-        const batch = writeBatch(fs);
-        batch.update(
-          docRef("stations", stationId),
-          stripUndefined({ ...changed, updatedAt: nextAt }),
-        );
-        const projectionRef = docRef("publicStations", stationId);
-        const affectsProjection = [
-          "name",
-          "location",
-          "publicPrecision",
-          "visibility",
-          "experiment",
-        ].some((k) => k in changed);
-        if (isPublic(next)) {
-          if (affectsProjection) {
-            const stats = await stationStats(stationId);
-            batch.set(projectionRef, stripUndefined(buildPublicStation(next, stats, nextAt)));
-          }
-        } else if (isPublic(current)) {
-          batch.delete(projectionRef);
-        }
-        const commit = async (): Promise<void> => {
-          await batch.commit();
-        };
-        const wasPublic = isPublic(current);
-        const willBePublic = isPublic(next);
+        const ref = docRef("stations", stationId);
+        const before = await getParsed(ref, stationSchema);
+        if (before === null) throw new DataProviderError("not-found");
         const setMirror = (value: boolean) => async (): Promise<void> => {
           await rtUpdate(rtRef(rt, `stationAccess/${stationId}`), { public: value });
         };
-        if (wasPublic === willBePublic) {
-          await commit();
-        } else if (willBePublic) {
-          // Grant (becoming public): Firestore first, then the mirror; undo Firestore on failure.
-          const undo = async (): Promise<void> => {
-            const back = writeBatch(fs);
-            const previous: Record<string, unknown> = { updatedAt: current.updatedAt };
-            for (const key of Object.keys(changed)) {
-              const old = current[key as keyof v2.Station];
-              previous[key] = old === undefined ? deleteField() : old;
-            }
-            back.update(docRef("stations", stationId), previous);
-            back.delete(projectionRef);
-            await back.commit();
-          };
-          await ordered(commit, setMirror(true), undo);
+        const write = (fields: StationOwnerPatch) => writeStation(stationId, before, fields);
+        const owns = before.ownerUid === requireUid() || before.ownerUid === v2.CUSTODY_UID;
+        const wanted = patch.visibility;
+        // The access mirror is written even when the station already says so: an earlier attempt may
+        // have been cut between the two databases. A form that sends an unchanged visibility for an
+        // editor, who may not write the mirror, changes nothing there.
+        if (wanted === undefined || (!owns && wanted === before.visibility)) {
+          await write(patch);
+        } else if (wanted === "public") {
+          // Grant: Firestore first, then the mirror; undo Firestore on failure.
+          await ordered(
+            () => write(patch),
+            setMirror(true),
+            async () => {
+              if (!isPublic(before)) await write({ visibility: before.visibility });
+            },
+          );
         } else {
-          // Revocation (leaving public): mirror first, then Firestore; restore the mirror on failure.
-          await ordered(setMirror(false), commit, setMirror(true));
+          // Revocation: mirror first, then Firestore; restore the mirror on failure.
+          await ordered(setMirror(false), () => write(patch), setMirror(isPublic(before)));
         }
       }),
     refreshPublicProjection: (stationId) =>
@@ -874,6 +889,13 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         const memberRef = docRef("stations", stationId, "members", uid);
         // Grant: Firestore first (create-only; the rules decide who may), then the mirror; the
         // member document is removed again if the mirror cannot be written.
+        const existing = await serverDoc(memberRef);
+        if (existing.exists()) {
+          // An earlier attempt may have been cut before the mirror; the same role finishes it.
+          if (parseStored(v2.StationMemberSchema, existing.data()).role === role)
+            await memberMirror(stationId, uid, role)();
+          throw new DataProviderError("already-exists");
+        }
         await ordered(
           () => createStrict([[memberRef, member]]),
           memberMirror(stationId, uid, role),
@@ -890,8 +912,9 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         // and only a readable-but-missing document is `not-found`.
         const snap = await serverDoc(memberRef);
         if (!snap.exists()) throw new DataProviderError("not-found");
-        const previous = v2.StationMemberSchema.parse(snap.data()).role;
-        if (previous === role) return;
+        const previous = parseStored(v2.StationMemberSchema, snap.data()).role;
+        // Nothing to change here, but an earlier attempt may have been cut before the mirror.
+        if (previous === role) return memberMirror(stationId, uid, role)();
         const writeDoc = async (value: v2.MemberRole): Promise<void> => {
           await updateDoc(memberRef, { role: value });
         };
@@ -915,7 +938,9 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       guard(async () => {
         const memberRef = docRef("stations", stationId, "members", uid);
         const snap = await serverDoc(memberRef);
-        const previous = snap.exists() ? v2.StationMemberSchema.parse(snap.data()).role : null;
+        const previous = snap.exists()
+          ? parseStored(v2.StationMemberSchema, snap.data()).role
+          : null;
         // Revocation: mirror first, then Firestore; the mirror is restored if the delete fails.
         await ordered(
           memberMirror(stationId, uid, null),
@@ -932,6 +957,57 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         // re-grant themselves, and a lost right is the safe direction; the owner can repair it.
         await memberMirror(stationId, me, null)();
         await deleteDoc(docRef("stations", stationId, "members", me));
+      }),
+    repairStation: (stationId) =>
+      guard(async () => {
+        const me = requireUid();
+        const station = await getParsed(docRef("stations", stationId), stationSchema);
+        if (station === null) throw new DataProviderError("not-found");
+        const custody = station.ownerUid === v2.CUSTODY_UID;
+        if (station.ownerUid !== me && !custody) throw new DataProviderError("permission-denied");
+        // A deleted station has no access to give; restoring it rebuilds everything.
+        if (station.deletedAt !== undefined) return "ok";
+        const [members, devices, offer] = await Promise.all([
+          listParsed(collection(fs, "stations", stationId, "members"), v2.StationMemberSchema),
+          listParsed(
+            fsQuery(collection(fs, "devices"), where("stationId", "==", stationId)),
+            v2.DeviceSchema,
+          ),
+          provider.getOwnershipOffer(stationId),
+        ]);
+        if (members.quarantine.count > 0) throw new DataProviderError("invalid-data");
+        const wanted = {
+          ...buildStationAccess(station, members.items),
+          ...(offer === null ? {} : { pendingOwner: offer.to }),
+        };
+        const mirror = rtRef(rt, `stationAccess/${stationId}`);
+        // Refused when the mirror is missing or still names someone else.
+        const actual = await rtServerGet(mirror).then(
+          (snap) => snap.val() as unknown,
+          (error: unknown) => {
+            if (mapError(error).code !== "permission-denied") throw error;
+            return null;
+          },
+        );
+        let repaired = false;
+        if (!sameAccess(actual, wanted)) {
+          if (actual === null) await rtSet(mirror, buildStationAccess(station, members.items));
+          else if ((actual as { ownerUid?: unknown }).ownerUid !== station.ownerUid)
+            await provider.claimStationMirror(stationId);
+          await rtUpdate(mirror, {
+            public: wanted.public,
+            editors: wanted.editors ?? null,
+            viewers: wanted.viewers ?? null,
+            pendingOwner: offer?.to ?? null,
+          });
+          repaired = true;
+        }
+        const foreign = devices.items.filter((d) => d.ownerUid !== station.ownerUid);
+        await Promise.all(
+          foreign.map((d) => updateDoc(docRef("devices", d.id), { ownerUid: station.ownerUid })),
+        );
+        await provider.settleStationStorage(stationId);
+        return repaired || foreign.length > 0 ? "repaired" : "ok";
       }),
     claimStationMirror: (stationId) =>
       guard(async () => {
@@ -997,6 +1073,11 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         const valid = stripUndefined(parseOrInvalid(schema, patch, "device update"));
         if (Object.keys(valid).length === 0) return;
         await updateDoc(docRef("devices", deviceId), valid);
+        // Visitors see whether any detector is active.
+        if (valid.status !== undefined) {
+          const device = await getParsed(docRef("devices", deviceId), v2.DeviceSchema);
+          if (device !== null) await refreshIfPublic(device.stationId);
+        }
       }),
 
     publishDeviceType: (input) =>
@@ -1135,6 +1216,9 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       guard(async () => {
         if (status !== "active" && status !== "stopped") throw invalid("Invalid stream status.");
         await updateDoc(docRef("streams", streamId), { status });
+        // Visitors see the running streams first.
+        const stream = await getParsed(docRef("streams", streamId), v2.StreamSchema);
+        if (stream !== null) await refreshIfPublic(stream.stationId);
       }),
 
     startSession: (input) =>
@@ -1148,7 +1232,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         const ref = docRef("streams", streamId, "sessions", sessionId);
         const snap = await serverDoc(ref);
         if (!snap.exists()) throw new DataProviderError("not-found");
-        if (v2.SessionSchema.parse(snap.data()).endedAt !== undefined) {
+        if (parseStored(v2.SessionSchema, snap.data()).endedAt !== undefined) {
           throw new DataProviderError("conflict");
         }
         await updateDoc(ref, { counters: valid });
@@ -1159,7 +1243,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         await fsRunTransaction(fs, async (tx) => {
           const snap = await tx.get(ref);
           if (!snap.exists()) throw new DataProviderError("not-found");
-          const current = v2.SessionSchema.parse(snap.data());
+          const current = parseStored(v2.SessionSchema, snap.data());
           if (current.endedAt !== undefined) throw new DataProviderError("conflict");
           const closed = parseOrInvalid(v2.SessionSchema, { ...current, ...end }, "session end");
           tx.update(
@@ -1433,6 +1517,8 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         }
         return { removed, skipped };
       }),
+    subscribeConnection: (onChange) =>
+      onValue(rtRef(rt, ".info/connected"), (snap) => onChange(snap.val() === true)),
     subscribeLive(streamId, handlers: SubscriptionHandlers<v2.LiveEvent>): Unsubscribe {
       const q = rtQuery(
         rtRef(rt, `live/${streamId}/events`),

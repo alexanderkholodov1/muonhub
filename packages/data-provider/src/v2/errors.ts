@@ -14,6 +14,10 @@ export type DataErrorCode =
   | "invalid-data"
   | "conflict"
   | "rate-limited"
+  /** The user closed a sign-in window; nothing failed and nothing needs to be shown. */
+  | "cancelled"
+  /** The browser blocked the sign-in window. */
+  | "popup-blocked"
   | "unavailable"
   | "outcome-unknown"
   | "internal";
@@ -28,6 +32,8 @@ const SAFE_MESSAGES: Record<DataErrorCode, string> = {
   "invalid-data": "Stored data does not match the expected format.",
   conflict: "The item was changed by someone else; reload and try again.",
   "rate-limited": "Too many attempts; try again later.",
+  cancelled: "Cancelled.",
+  "popup-blocked": "The browser blocked the sign-in window; allow it and try again.",
   unavailable: "The service is unreachable; check the connection and try again.",
   "outcome-unknown":
     "The service did not answer in time; the operation may or may not have been applied.",
@@ -89,7 +95,23 @@ const CODE_TABLE: Record<string, DataErrorCode> = {
   "resource-exhausted": "rate-limited",
   unavailable: "unavailable",
   "deadline-exceeded": "unavailable",
+  cancelled: "unavailable",
+  "out-of-range": "invalid-argument",
+  "data-loss": "invalid-data",
   // Auth
+  "auth/popup-closed-by-user": "cancelled",
+  "auth/cancelled-popup-request": "cancelled",
+  "auth/user-cancelled": "cancelled",
+  "auth/popup-blocked": "popup-blocked",
+  "auth/invalid-login-credentials": "invalid-credentials",
+  "auth/missing-email": "invalid-argument",
+  "auth/missing-password": "invalid-argument",
+  "auth/password-does-not-meet-requirements": "invalid-argument",
+  "auth/account-exists-with-different-credential": "already-exists",
+  "auth/quota-exceeded": "rate-limited",
+  "auth/timeout": "unavailable",
+  "auth/user-token-expired": "unauthenticated",
+  "auth/invalid-user-token": "unauthenticated",
   "auth/invalid-credential": "invalid-credentials",
   "auth/wrong-password": "invalid-credentials",
   "auth/user-not-found": "invalid-credentials",
@@ -130,6 +152,24 @@ export function mapError(error: unknown): DataProviderError {
   const code = codeOf(error);
   const mapped = code === undefined ? undefined : CODE_TABLE[code];
   return new DataProviderError(mapped ?? "internal", { cause: error });
+}
+
+/** Parses a stored value; a mismatch is `invalid-data`, never an unexplained `internal`. */
+export function parseStored<T>(schema: { parse(value: unknown): T }, value: unknown): T {
+  try {
+    return schema.parse(value);
+  } catch (error) {
+    throw new DataProviderError("invalid-data", { cause: error });
+  }
+}
+
+/** Parses what the caller gave; a mismatch is `invalid-argument`. */
+export function parseInput<T>(schema: { parse(value: unknown): T }, value: unknown): T {
+  try {
+    return schema.parse(value);
+  } catch (error) {
+    throw new DataProviderError("invalid-argument", { cause: error });
+  }
 }
 
 /** Runs an operation and rethrows every failure as a {@link DataProviderError}. */

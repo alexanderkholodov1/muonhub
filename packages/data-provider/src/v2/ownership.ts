@@ -22,7 +22,7 @@ import {
 } from "firebase/firestore";
 import { get as rtGet, ref as rtRef, update as rtUpdate, type Database } from "firebase/database";
 import { v2 } from "@muonhub/shared";
-import { DataProviderError, mapError } from "./errors.js";
+import { DataProviderError, mapError, parseInput, parseStored } from "./errors.js";
 import type { StationsApi } from "./interface.js";
 import { isPublic, newTransferId } from "./public-station.js";
 import type { StorageApi } from "./storage.js";
@@ -32,7 +32,10 @@ import type { ListResult } from "./quarantine.js";
 export const RESTORE_WINDOW_MS = v2.RESTORE_WINDOW_MS;
 
 export interface OwnershipApi {
-  /** The owner offers a station to one person. Nothing changes until they accept. */
+  /**
+   * The owner offers a station to one person. Nothing changes until they accept. Repeating it for the
+   * same person is harmless; `conflict` while it is offered to someone else.
+   */
   offerOwnership(stationId: string, toUid: string): Promise<void>;
   /** The offer pending on a station the user owns, or null. */
   getOwnershipOffer(stationId: string): Promise<v2.OwnershipOffer | null>;
@@ -108,6 +111,12 @@ export function memoryOwnership(h: MemoryOwnershipHelpers): OwnershipApi {
       const s = mine(stationId);
       if (s.deletedAt !== undefined) throw new DataProviderError("permission-denied");
       if (toUid === s.ownerUid) throw new DataProviderError("invalid-argument");
+      parseInput(v2.UidSchema, toUid);
+      const pending = h.getDocOrNull(`ownershipOffers/${stationId}`, v2.OwnershipOfferSchema);
+      if (pending !== null) {
+        if (pending.to !== toUid) throw new DataProviderError("conflict");
+        return;
+      }
       if (!h.hasDoc(`users/${toUid}`)) throw new DataProviderError("permission-denied");
       h.createDoc(`ownershipOffers/${stationId}`, {
         schemaVersion: 2,
@@ -250,7 +259,7 @@ export function firebaseOwnership(h: FirebaseOwnershipHelpers): OwnershipApi {
     runTransaction(fs, async (tx) => {
       const snap = await tx.get(stationRef(stationId));
       if (!snap.exists()) throw new DataProviderError("not-found");
-      const s = v2.StationSchema.parse(snap.data());
+      const s = parseStored(v2.StationSchema, snap.data());
       if (s.ownerUid === to) return;
       const id = newTransferId();
       const at = h.now();
@@ -271,9 +280,18 @@ export function firebaseOwnership(h: FirebaseOwnershipHelpers): OwnershipApi {
   return {
     offerOwnership: (stationId, toUid) =>
       guard(async () => {
-        v2.UidSchema.parse(toUid);
+        parseInput(v2.UidSchema, toUid);
         const s = await station(stationId);
         if (toUid === s.ownerUid) throw new DataProviderError("invalid-argument");
+        const pending = await nullIfDenied(() =>
+          h.getParsed(offerRef(stationId), v2.OwnershipOfferSchema),
+        );
+        if (pending !== null) {
+          if (pending.to !== toUid) throw new DataProviderError("conflict");
+          // An earlier attempt may have been cut before the mirror let the recipient accept.
+          await mirror(stationId, { pendingOwner: toUid });
+          return;
+        }
         await h.createStrict([
           [
             offerRef(stationId),
@@ -290,7 +308,12 @@ export function firebaseOwnership(h: FirebaseOwnershipHelpers): OwnershipApi {
         try {
           await mirror(stationId, { pendingOwner: toUid });
         } catch (error) {
-          await deleteDoc(offerRef(stationId));
+          await deleteDoc(offerRef(stationId)).catch((undo: unknown) => {
+            throw new DataProviderError("internal", {
+              message: "The offer could not be completed or withdrawn; repeat it.",
+              cause: new AggregateError([error, undo]),
+            });
+          });
           throw mapError(error);
         }
       }),
@@ -359,8 +382,11 @@ export function firebaseOwnership(h: FirebaseOwnershipHelpers): OwnershipApi {
           query(collection(fs, "devices"), where("stationId", "==", stationId)),
           v2.DeviceSchema,
         );
-        for (const d of devices.items)
-          if (d.ownerUid !== uid) await updateDoc(doc(fs, "devices", d.id), { ownerUid: uid });
+        await Promise.all(
+          devices.items
+            .filter((d) => d.ownerUid !== uid)
+            .map((d) => updateDoc(doc(fs, "devices", d.id), { ownerUid: uid })),
+        );
         await h.stations().settleStationStorage(stationId);
       }),
     leaveToCustody: (stationId) =>

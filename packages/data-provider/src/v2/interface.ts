@@ -136,23 +136,29 @@ export interface StationsApi {
   listSharedWithMe(): Promise<ListResult<{ station: v2.Station; role: v2.MemberRole }>>;
   /**
    * Updates station fields. The projection and the access mirror are updated in the same
-   * operation when the change affects them (mirror first when rights shrink).
+   * operation when the change affects them (mirror first when rights shrink). Safe with several
+   * people editing at once: each keeps the fields they changed. Repeating a visibility change that
+   * was cut half-way finishes it.
    */
   updateStation(stationId: string, patch: StationOwnerPatch): Promise<void>;
   /** Recomputes the public projection (device count, active flag); owner only. */
   refreshPublicProjection(stationId: string): Promise<void>;
+  /** One public projection, or null. Readable without an account. */
+  getPublicStation(stationId: string): Promise<v2.PublicStation | null>;
   /**
    * Public projections, in id order. The rules require a page size of at most 100, so this is
    * paged: pass `nextCursor` back until it is `null`. A full page may be followed by an empty one.
    */
-  /** One public projection, or null. Readable without an account. */
-  getPublicStation(stationId: string): Promise<v2.PublicStation | null>;
   listPublicStations(options?: {
     limit?: number;
     cursor?: string | null;
   }): Promise<Page<v2.PublicStation>>;
 
   listMembers(stationId: string): Promise<ListResult<v2.StationMember>>;
+  /**
+   * Fails with `already-exists` for someone who is a member; when they have the same role, their
+   * access to the data is written again first, so repeating an interrupted call finishes it.
+   */
   addMember(stationId: string, uid: string, role: v2.MemberRole): Promise<void>;
   changeMemberRole(stationId: string, uid: string, role: v2.MemberRole): Promise<void>;
   removeMember(stationId: string, uid: string): Promise<void>;
@@ -161,6 +167,13 @@ export interface StationsApi {
    * self-removal), then the membership document.
    */
   leaveStation(stationId: string): Promise<void>;
+
+  /**
+   * Checks that everything about an owned station agrees (who reads its data, who its devices belong
+   * to, who is charged for its space) and corrects what an interrupted operation left behind. Meant
+   * to be called when an owner opens a station; `ok` costs only reads.
+   */
+  repairStation(stationId: string): Promise<"ok" | "repaired">;
 
   /**
    * Takes over the RTDB mirror (after accepting or restoring a station) and re-shares it with the
@@ -348,6 +361,12 @@ export interface PruneResult {
 }
 
 export interface LiveApi {
+  /**
+   * Whether the live channel is connected, now and on every change. While it is not, live events
+   * and status stop arriving without an error: what is on screen is old. It uses one of the limited
+   * live connections, so subscribe only next to live data.
+   */
+  subscribeConnection(onChange: (connected: boolean) => void): Unsubscribe;
   /** Batched push with unique, time-ordered keys. */
   pushLiveEvents(streamId: string, events: readonly v2.LiveEvent[]): Promise<{ pushed: number }>;
   /**

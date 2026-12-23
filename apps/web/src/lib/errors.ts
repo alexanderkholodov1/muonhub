@@ -17,6 +17,8 @@ const BY_CODE: Record<dp.DataErrorCode, MessageKey> = {
   "rate-limited": "error.rateLimited",
   unavailable: "error.unavailable",
   "outcome-unknown": "error.outcomeUnknown",
+  cancelled: "error.cancelled",
+  "popup-blocked": "error.popupBlocked",
   internal: "error.generic",
 };
 

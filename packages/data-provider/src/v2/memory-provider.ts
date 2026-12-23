@@ -38,6 +38,7 @@ import {
   deviceCopy,
   sameDevice,
   isPublic,
+  isTimeZone,
   projectionStats,
   type ProjectionStats,
 } from "./public-station.js";
@@ -529,6 +530,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
 
     async createStation(input) {
       const station = validate(v2.StationSchema, input, "station");
+      if (!isTimeZone(station.timezone)) fail("Unknown time zone.");
       createDoc(`stations/${station.id}`, station);
       if (isPublic(station)) {
         createDoc(
@@ -583,6 +585,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
         ),
       );
       if (Object.keys(changed).length === 0) return;
+      if (patch.timezone !== undefined && !isTimeZone(patch.timezone)) fail("Unknown time zone.");
       const at = now();
       const next = validate(
         v2.StationSchema,
@@ -651,6 +654,15 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
     async leaveStation(stationId) {
       store.docs.delete(`stations/${stationId}/members/${requireUid()}`);
     },
+    async repairStation(stationId) {
+      const station = getDocOrNull(`stations/${stationId}`, v2.StationSchema);
+      if (station === null) throw new DataProviderError("not-found");
+      const custodian =
+        station.ownerUid === v2.CUSTODY_UID && store.docs.has(`admins/${requireUid()}`);
+      if (station.ownerUid !== requireUid() && !custodian)
+        throw new DataProviderError("permission-denied");
+      return "ok"; // one store: nothing can be left half-way
+    },
     async claimStationMirror() {
       requireUid();
     },
@@ -682,6 +694,8 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       const defined = Object.fromEntries(Object.entries(valid).filter(([, v]) => v !== undefined));
       if (Object.keys(defined).length === 0) return;
       updateDocFields(`devices/${deviceId}`, defined);
+      const device = getDocOrNull(`devices/${deviceId}`, v2.DeviceSchema);
+      if (device !== null) refreshIfPublic(device.stationId);
     },
     async publishDeviceType(input) {
       const t = validate(v2.DeviceTypeSchema, input, "device type");
@@ -759,6 +773,8 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
     async setStreamStatus(streamId, status) {
       if (status !== "active" && status !== "stopped") fail("Invalid stream status.");
       updateDocFields(`streams/${streamId}`, { status });
+      const stream = getDocOrNull(`streams/${streamId}`, v2.StreamSchema);
+      if (stream !== null) refreshIfPublic(stream.stationId);
     },
     async startSession(input) {
       const s = validate(v2.SessionSchema, input, "session");
@@ -951,6 +967,16 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       const { remove, skipped } = selectPrunable(expired, nowMs);
       for (const k of remove) store.rtdb.delete(`live/${streamId}/events/${k}`);
       return { removed: remove.length, skipped };
+    },
+    subscribeConnection(onChange) {
+      let last: boolean | undefined;
+      const emit = (): void => {
+        if (last === !store.rtOffline) return;
+        last = !store.rtOffline;
+        onChange(last);
+      };
+      emit();
+      return store.subscribe(emit);
     },
     subscribeLive(streamId, handlers) {
       const seen = new Set<string>();

@@ -22,7 +22,7 @@ import {
   type Query,
 } from "firebase/firestore";
 import { v2 } from "@muonhub/shared";
-import { DataProviderError, mapError } from "./errors.js";
+import { DataProviderError, mapError, parseInput, parseStored } from "./errors.js";
 import type { StationsApi } from "./interface.js";
 import type { ListResult } from "./quarantine.js";
 
@@ -43,7 +43,10 @@ export interface StorageOverview {
 }
 
 export interface StorageApi {
-  /** Whoever records chooses; the agent follows within minutes. */
+  /**
+   * Whoever records chooses; the agent follows within minutes. Choosing what is already chosen
+   * changes nothing: `recordingSince` keeps the moment complete recording began.
+   */
   setRecordingMode(streamId: string, mode: v2.RecordingMode): Promise<void>;
   /** Stores one piece. Fails with `conflict` when its id holds different lines. */
   putRawPiece(upload: RawPieceUpload): Promise<RawPieceResult>;
@@ -200,6 +203,7 @@ export function memoryStorage(h: MemoryStorageHelpers): StorageApi {
   return {
     async setRecordingMode(streamId, mode) {
       const s: v2.Stream = { ...stream(streamId) };
+      if ((s.recording ?? "simplified") === mode) return;
       delete s.recording;
       delete s.recordingSince;
       h.putDoc(
@@ -209,7 +213,7 @@ export function memoryStorage(h: MemoryStorageHelpers): StorageApi {
     },
     async putRawPiece({ piece: input, data }) {
       h.requireUid();
-      const piece = v2.RawPieceSchema.parse(input);
+      const piece = parseInput(v2.RawPieceSchema, input);
       if (data.length !== piece.bytes) throw new DataProviderError("invalid-argument");
       const path = `streams/${piece.streamId}/raw/${piece.id}`;
       const existing = h.getDocOrNull(path, v2.RawPieceSchema);
@@ -330,7 +334,7 @@ export function firebaseStorage(h: FirebaseStorageHelpers): StorageApi {
     if (s === null || s.payer === payer) return;
     await runTransaction(fs, async (tx) => {
       const snap = await tx.get(at.storage(sid));
-      const now = v2.StationStorageSchema.parse(snap.data());
+      const now = parseStored(v2.StationStorageSchema, snap.data());
       if (now.payer === payer) return;
       const updatedAt = h.now();
       tx.update(at.storage(sid), { payer, updatedAt });
@@ -396,17 +400,20 @@ export function firebaseStorage(h: FirebaseStorageHelpers): StorageApi {
 
   return {
     setRecordingMode: (streamId, mode) =>
-      guard(() =>
-        updateDoc(
+      guard(async () => {
+        const stream = await h.getParsed(at.stream(streamId), v2.StreamSchema);
+        if (stream === null) throw new DataProviderError("not-found");
+        if ((stream.recording ?? "simplified") === mode) return;
+        await updateDoc(
           at.stream(streamId),
           mode === "complete"
             ? { recording: "complete", recordingSince: h.now() }
             : { recording: deleteField(), recordingSince: deleteField() },
-        ),
-      ),
+        );
+      }),
     putRawPiece: ({ piece: input, data }) =>
       guard(async () => {
-        const piece = v2.RawPieceSchema.parse(input);
+        const piece = parseInput(v2.RawPieceSchema, input);
         if (data.length !== piece.bytes) throw new DataProviderError("invalid-argument");
         const same = async (): Promise<boolean> => {
           const existing = await h.getParsed(at.piece(piece.streamId, piece.id), v2.RawPieceSchema);

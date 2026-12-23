@@ -5,6 +5,7 @@
  */
 import {
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   limit as fsLimit,
@@ -22,7 +23,7 @@ import {
   type QueryConstraint,
 } from "firebase/firestore";
 import { deleteUser, type Auth } from "firebase/auth";
-import { ref as rtRef, set as rtSet, type Database } from "firebase/database";
+import { get as rtGet, ref as rtRef, set as rtSet, type Database } from "firebase/database";
 import { v2 } from "@muonhub/shared";
 import { DataProviderError, mapError } from "./errors.js";
 import { randomId } from "./public-station.js";
@@ -144,6 +145,8 @@ async function deleteAccountSteps(
     /** Fails with `conflict` when the user is the only admin; true when they are an admin. */
     checkAdmin(): Promise<boolean>;
     dropAdmin(): Promise<void>;
+    /** Every station the user is a member of, those deleted or unreadable included. */
+    memberships(): Promise<string[]>;
     removeProfile(): Promise<void>;
     removeSignIn(): Promise<void>;
   },
@@ -169,8 +172,7 @@ async function deleteAccountSteps(
   for (const s of (await stations.listDeletedStations()).items) await stations.leaveToCustody(s.id);
   for (const o of (await stations.listOffersToMe()).items)
     await stations.removeOwnershipOffer(o.stationId);
-  const shared = await stations.listSharedWithMe();
-  for (const { station } of shared.items) await stations.leaveStation(station.id);
+  for (const id of await steps.memberships()) await stations.leaveStation(id);
   if (admin) await steps.dropAdmin();
   await steps.removeProfile();
   await steps.removeSignIn();
@@ -295,6 +297,9 @@ export function memoryOperations(h: MemoryOperationsHelpers): OperationsApi {
             const a = adminAudit(uid, uid, "removed", h.now());
             h.createDoc(`audit/${a.id}`, a);
           },
+          async memberships() {
+            return (await h.stations().listSharedWithMe()).items.map((s) => s.station.id);
+          },
           async removeProfile() {
             for (const n of h.listDocs(`users/${uid}/notifications`, v2.NotificationSchema).items) {
               h.deleteDoc(`users/${uid}/notifications/${n.id}`);
@@ -341,7 +346,13 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
   const mirrorAdmin = (uid: string, on: boolean): Promise<void> =>
     rtSet(rtRef(h.rt, `admins/${uid}`), on ? true : null);
   const removeAdminEntry = async (uid: string, by: string): Promise<void> => {
-    await mirrorAdmin(uid, false);
+    try {
+      await mirrorAdmin(uid, false);
+    } catch (error) {
+      // Removing oneself, a repeat after an interruption is refused: the right is already gone.
+      if (mapError(error).code !== "permission-denied") throw error;
+      if ((await rtGet(rtRef(h.rt, `admins/${uid}`))).exists()) throw error;
+    }
     const a = adminAudit(by, uid, "removed", h.now());
     const batch = writeBatch(fs);
     batch.delete(doc(fs, "admins", uid));
@@ -378,7 +389,13 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
         const batch = writeBatch(fs);
         batch.set(doc(fs, "admins", uid), entry);
         batch.set(doc(fs, "audit", a.id), a);
-        await batch.commit();
+        try {
+          await batch.commit();
+        } catch (error) {
+          // Not recorded as an admin: they must not keep the right in the other database.
+          if (!(await h.serverDoc(doc(fs, "admins", uid))).exists()) await mirrorAdmin(uid, false);
+          throw error;
+        }
       }),
     removeAdmin: (uid) =>
       guard(async () => {
@@ -460,6 +477,13 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
               return true;
             }),
           dropAdmin: () => guard(() => removeAdminEntry(uid, uid)),
+          memberships: () =>
+            guard(async () => {
+              const mine = await h.serverDocs(
+                query(collectionGroup(fs, "members"), where("uid", "==", uid)),
+              );
+              return mine.docs.flatMap((d) => d.ref.parent.parent?.id ?? []);
+            }),
           removeProfile: () =>
             guard(async () => {
               await clearNotifications(fs, uid);
@@ -468,9 +492,10 @@ export function firebaseOperations(h: FirebaseOperationsHelpers): OperationsApi 
               if (userSnap.exists()) {
                 const user = h.parse(v2.UserSchema, userSnap.data(), "user");
                 batch.delete(doc(fs, "usernames", user.username));
+                // Absent when an earlier attempt got this far; the rules refuse deleting nothing.
+                batch.delete(doc(fs, "users", uid));
               }
               batch.delete(doc(fs, "publicProfiles", uid));
-              batch.delete(doc(fs, "users", uid));
               batch.delete(doc(fs, "ownStorage", uid));
               // The space counter goes too, unless a station still charged to it could not be
               // settled; the purge job corrects that one (spec 0108 FR9).

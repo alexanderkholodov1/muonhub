@@ -40,8 +40,12 @@ describe("interactive Google popup", () => {
     popup.mockRejectedValue({ code: "auth/popup-closed-by-user", message: "SDK detail" });
     await expect(connect().signInWithGoogle()).rejects.toMatchObject({
       name: "DataProviderError",
-      code: "internal",
-      message: "Unexpected error.",
+      code: "cancelled",
+      message: "Cancelled.",
     });
+    popup.mockRejectedValue({ code: "auth/popup-blocked", message: "SDK detail" });
+    await expect(provider?.signInWithGoogle()).rejects.toMatchObject({ code: "popup-blocked" });
+    popup.mockRejectedValue({ code: "auth/something-new", message: "SDK detail" });
+    await expect(provider?.signInWithGoogle()).rejects.toMatchObject({ code: "internal" });
   });
 });

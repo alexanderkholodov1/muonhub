@@ -77,6 +77,11 @@ export function StationView({ stationId }: { stationId: string | null }): ReactN
     const station = await provider.getStation(stationId);
     if (station === null) throw new dp.DataProviderError("not-found");
     const role = await resolveStationRole(provider, station, user.uid);
+    // An operation cut half-way leaves access differing from the station; its owner's visit mends it.
+    if (role === "owner" && station.deletedAt === undefined)
+      await provider.repairStation(stationId).catch((error: unknown) => {
+        console.error("Could not check the station's access", error);
+      });
     const devices = await provider.listDevices(stationId);
     const streams = await provider.listStreams(stationId);
     return {
