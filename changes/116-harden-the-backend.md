@@ -7,6 +7,10 @@
 - Muography: opacity is a value, a limit, inconsistent or not computable, never an edge of the search; the
   telescope is described in the agent's configuration and travels with every hour; hours of different
   settings are never added.
+- Opacity limits are given at 95 % confidence, and "inconsistent" only at 3σ: the same sky seen twice was
+  called inconsistent in about 15 % of the directions.
+- Agent: a session reaches the cloud with the clock it really had; a sampled device that sends at another rate
+  is reported while it runs.
 - Seismic channel: times survive restarts and garbled lines; the sign of the clock offset is right.
 - External data: a decrease must persist; one silent station does not spoil a file.
 - Agent: a rejected session, an endless line, an impossible date or a local program that misbehaves no

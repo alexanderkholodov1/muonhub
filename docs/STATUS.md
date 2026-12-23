@@ -1,6 +1,6 @@
 # MuonHub — Status
 
-_Last updated: 2026-12-22 · last release `v6.0.0-alpha.0.4.3` · next `v6.0.0-beta.1` · work branch
+_Last updated: 2026-12-23 · last release `v6.0.0-alpha.0.4.3` · next `v6.0.0-beta.1` · work branch
 `v6.0.0-alpha.0.4.3/toward-v6.0.0` (everything agreed for `v6.0.0`)_
 
 Versions, branches and releases follow ADR-010; the plan is
@@ -37,7 +37,35 @@ the network map, the landing page with the live laboratory detector; end-to-end 
 suites. Details: [`product/plans/M1-core-agent.md`](product/plans/M1-core-agent.md),
 [`product/plans/M2-web-platform.md`](product/plans/M2-web-platform.md).
 
-## Resume here (2026-12-22)
+## Resume here (2026-12-23)
+
+**Next steps, in this order** (his order of 2026-12-22: the backend first, whatever interface comes later;
+then the simulation; he will redo the visual design himself, so nothing is spent on the look):
+
+0. **Checks not run on the latest commits:** the full CI on GitHub (`workflow_dispatch`) and the emulator suites of
+   the agent and the jobs. Run the emulator suites on the computer first and start the CI only when they are
+   green. The last full CI that passed was on `b9de266`. Passed on the computer: types, lint, build and the
+   unit suites of every package.
+1. **Physicist reviewer** on the last muography corrections: `packages/muography/src/transmission.ts` (CLs
+   limit, 3σ decision, region limits) and its text in `docs/science/MUOGRAPHY.md`.
+2. **Finish the review of the agent**, not read yet by anyone but its author: `sync/uploader.ts` (the part
+   after the outbox order), the complete-recording uploader, `live/live.ts`, `sources/supervisor`, the
+   aggregator, `sampled/uploader.ts` and `sampled/store.ts`; in the data provider the notifications, sampled
+   and minute-writer modules; the second half of `infra/firebase/database.rules.json`. A failing test comes
+   before each fix. Then close spec [0113](../specs/0113-backend-behaviour/spec.md).
+3. **B-MU-06**, simulation with EcoMug and PUMAS: read their licences first and do not copy their code here
+   (MuonHub is MIT); run them as external offline tools on Linux; commit the comparison bounds before
+   the first run, as in `packages/muography/validation/bounds.json`; check the range of altitude, energy and
+   angle of each (sea level against Quito); the physicist reviews the result.
+
+Not now, by his word: the size limit of a station's public card, and the deep audit of the tests.
+
+**Known and open:** creating twice with a new random id makes two stations (the interface must reuse the id,
+`architecture/BEHAVIOUR.md`); an exhausted Firestore quota appears as `outcome-unknown`; a purged station
+leaves its membership rows; `parseEventFile` of coincidences reads the first numeric field only; no limit
+of device types per person; `apps/web` has no error boundary.
+
+## State of the branch (2026-12-22)
 
 On branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`, his order: finish everything agreed for `v6.0.0`, no
 production, no pull request. What is built and what waits, row by row:
@@ -55,7 +83,8 @@ production, no pull request. What is built and what waits, row by row:
      (`tools/dataset.py`), density inversion and geomagnetic cutoff (`tools/analysis`).
 2. **Waits for him:** the words of `/privacy` and `/terms`; D7 (vault repository), D8 (Zenodo), D9 (the two
    instruments); the console steps of [`operations/JOBS.md`](operations/JOBS.md); a real v5 export for the
-   migration's dry run; whether deleted recordings that can still be recovered count against a person's space.
+   migration's dry run; whether deleted recordings that can still be recovered count against a person's space; whether an editor may
+   rename a public station (today, yes).
 3. **Deep audit of the tests** (his words, 2026-12-20: "queda pendiente hacer auditoria profunda de
    las pruebas porque seguramente no todas son necesarias"): keep only the tests that guard real
    behaviour, remove the rest. Known case: `StreamDashboard.test.tsx` fakes a partial provider (the

@@ -86,7 +86,8 @@ bundle packager (M4), or a cloud raw uploader (spec 0108).
   with `timeProvenance.source: "none"` (never silently labelled `ntp`). A session that ends while
   minutes are still held (any end reason, including `stop` during the boot hold) discards them and
   counts them in `discardedPartialMinutes` of that session's end; their raw lines remain. Clock
-  provenance is polled every 10 min *(Proposed)* and at session start.
+  provenance is polled every 10 min *(Proposed)* and at session start. While minutes are held, the start of
+  the session is held too, so the cloud receives it with the clock it really had.
 - **FR7c — Crash recovery:** on startup, any session left open in SQLite is closed with
   `endReason: powerLoss` (if the last raw line is older than the boot time) or `unknown`, and the
   minute that was in progress in memory is counted in `discardedPartialMinutes`; its raw lines remain
