@@ -120,7 +120,8 @@ export function TerminalPage(): ReactNode {
     setError(null);
     try {
       if (saved === null) await provider.publishDeviceType(draft);
-      if (status === "community") await provider.setDeviceTypeStatus(draft.id, "community");
+      if (status === "community")
+        await provider.setDeviceTypeStatus(draft.id, draft.version, "community");
       setSaved(status);
     } catch (e) {
       setError(errorMessage(e));

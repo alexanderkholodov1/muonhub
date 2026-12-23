@@ -15,6 +15,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   query,
   setDoc,
   updateDoc,
@@ -84,9 +85,33 @@ describeEmu("catalogue: reading by status", () => {
       query(
         collection(fsAs(env, who), "deviceTypes"),
         where("status", "in", ["community", "review"]),
+        limit(100),
       );
     await assertSucceeds(getDocs(q("owner")));
     await assertFails(getDocs(q("anon")));
+    // Without a limit, a list could read more than a day's free quota.
+    const all = query(
+      collection(fsAs(env, "owner"), "deviceTypes"),
+      where("status", "==", "community"),
+    );
+    await assertFails(getDocs(all));
+    await assertFails(getDocs(query(all, limit(101))));
+  });
+
+  it("a snapshot is read by who may read the type, whatever it was when it was taken", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const fs = ctx.firestore();
+      for (const id of ["commType", "myDraft"])
+        await setDoc(
+          doc(fs, `deviceTypes/${id}/versions/1`),
+          deviceType(id, "draft", UID.stranger),
+        );
+    });
+    const version = (who: Who, id: string) => doc(fsAs(env, who), `deviceTypes/${id}/versions/1`);
+    await assertSucceeds(getDoc(version("owner", "commType")));
+    await assertFails(getDoc(version("anon", "commType")));
+    await assertFails(getDoc(version("owner", "myDraft")));
+    await assertSucceeds(getDoc(version("stranger", "myDraft")));
   });
 });
 
@@ -137,6 +162,50 @@ describeEmu("catalogue: status moves", () => {
   });
 });
 
+describeEmu("catalogue: versions", () => {
+  const publish = (who: Who, type: v2.DeviceType) => {
+    const fs = fsAs(env, who);
+    const batch = writeBatch(fs);
+    batch.set(doc(fs, `deviceTypes/${type.id}/versions/${type.version}`), type);
+    batch.set(doc(fs, `deviceTypes/${type.id}`), type);
+    return batch.commit();
+  };
+  const next = async (id: string, version: number): Promise<v2.DeviceType> => ({
+    ...((await getDoc(ref("stranger", id))).data() as v2.DeviceType),
+    version,
+  });
+
+  it("nobody writes a version of somebody else's type, nor one that is not the type", async () => {
+    const forged = { ...deviceType("commType", "draft", UID.owner), version: 9 };
+    await assertFails(setDoc(doc(fsAs(env, "owner"), "deviceTypes/commType/versions/9"), forged));
+    await assertFails(publish("owner", forged));
+    const mine = await next("myDraft", 2);
+    await assertFails(setDoc(doc(fsAs(env, "stranger"), "deviceTypes/myDraft/versions/2"), mine));
+    await assertSucceeds(publish("stranger", mine));
+  });
+
+  it("a draft changes only as a newer version: what was reviewed is what is verified", async () => {
+    const draft = await next("myDraft", 1);
+    await assertFails(setDoc(ref("stranger", "myDraft"), { ...draft, name: "Other content" }));
+    await assertFails(updateDoc(ref("stranger", "myDraft"), { "transport.baud": 19200 }));
+    await assertSucceeds(publish("stranger", { ...draft, name: "Other content", version: 2 }));
+    await assertFails(publish("stranger", { ...draft, version: 1 }));
+  });
+
+  it("takes no fields the contract does not have inside sampling and defaults", async () => {
+    const type = deviceType("stuffed", "draft", UID.owner);
+    await assertFails(
+      setDoc(ref("owner", "stuffed"), {
+        ...type,
+        defaults: { ...type.defaults, geometry: { junk: "x".repeat(1000) } },
+      }),
+    );
+    await assertFails(
+      setDoc(ref("owner", "stuffed"), { ...type, sampling: { junk: "x".repeat(1000) } }),
+    );
+  });
+});
+
 describeEmu("catalogue: creating types", () => {
   it("an author cannot create a draft that already carries labels", async () => {
     await assertFails(
@@ -184,8 +253,12 @@ describeEmu("catalogue: feedback", () => {
         feedback("fb2", "inReview", UID.viewer, { kind: "comment" }),
       ),
     );
-    await assertSucceeds(getDocs(collection(fsAs(env, "owner"), "deviceTypes/inReview/feedback")));
-    await assertFails(getDocs(collection(fsAs(env, "anon"), "deviceTypes/inReview/feedback")));
+    await assertSucceeds(
+      getDocs(query(collection(fsAs(env, "owner"), "deviceTypes/inReview/feedback"), limit(100))),
+    );
+    await assertFails(
+      getDocs(query(collection(fsAs(env, "anon"), "deviceTypes/inReview/feedback"), limit(100))),
+    );
     await assertFails(
       setDoc(fb("anon", "commType", "fb3"), feedback("fb3", "commType", UID.owner)),
     );
@@ -236,7 +309,12 @@ describeEmu("catalogue: an author cannot remove an admin's labels", () => {
     const clean = { ...base, status: "draft" };
     await assertFails(setDoc(ref("stranger", "labelled"), clean));
     await assertSucceeds(
-      setDoc(ref("stranger", "labelled"), { ...clean, name: "Fixed", labels: ["needsReview"] }),
+      setDoc(ref("stranger", "labelled"), {
+        ...clean,
+        version: 2,
+        name: "Fixed",
+        labels: ["needsReview"],
+      }),
     );
     await assertFails(deleteDoc(ref("stranger", "labelled")));
     await assertSucceeds(deleteDoc(ref("admin", "labelled")));

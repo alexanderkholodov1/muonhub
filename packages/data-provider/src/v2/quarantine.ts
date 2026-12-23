@@ -19,6 +19,8 @@ export const QUARANTINE_SAMPLE_LIMIT = 20;
 export interface ListResult<T> {
   items: T[];
   quarantine: Quarantine;
+  /** There are more than were read: what is missing can still be opened by its id. */
+  truncated?: boolean;
 }
 
 export interface Page<T> extends ListResult<T> {

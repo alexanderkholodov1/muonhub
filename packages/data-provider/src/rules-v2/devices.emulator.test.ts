@@ -13,6 +13,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   query,
   setDoc,
   updateDoc,
@@ -66,7 +67,13 @@ describeEmu("deviceTypes/{id}", () => {
   it("the public catalogue query (`status in [builtin, verified]`) is allowed anonymously", async () => {
     const fs = fsAs(env, "anon");
     const snap = await assertSucceeds(
-      getDocs(query(collection(fs, "deviceTypes"), where("status", "in", ["builtin", "verified"]))),
+      getDocs(
+        query(
+          collection(fs, "deviceTypes"),
+          where("status", "in", ["builtin", "verified"]),
+          limit(100),
+        ),
+      ),
     );
     expect(snap.size).toBe(1);
   });
@@ -103,7 +110,9 @@ describeEmu("deviceTypes/{id}", () => {
     );
   });
   it("the author edits the draft; cannot move it to review or verified", async () => {
-    await assertSucceeds(updateDoc(ref("stranger", "myDraft"), { name: "Better name" }));
+    await assertSucceeds(
+      updateDoc(ref("stranger", "myDraft"), { name: "Better name", version: 2 }),
+    );
     await assertFails(updateDoc(ref("stranger", "myDraft"), { status: "review" }));
     await assertFails(updateDoc(ref("stranger", "myDraft"), { status: "verified" }));
   });

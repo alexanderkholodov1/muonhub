@@ -112,7 +112,7 @@ describe("catalogue (spec 0098 CA4)", () => {
   it("shows status, labels and open reports", async () => {
     const { store, provider, user } = await signedIn();
     await provider.publishDeviceType(typeOf("mine1", "draft", user.uid));
-    await provider.setDeviceTypeStatus("mine1", "community");
+    await provider.setDeviceTypeStatus("mine1", 1, "community");
     store.docs.set("deviceTypes/old1", typeOf("old1", "verified", "someoneElse01", ["deprecated"]));
     await provider.addDeviceTypeFeedback({
       schemaVersion: 2,
@@ -136,7 +136,7 @@ describe("catalogue (spec 0098 CA4)", () => {
   it("a type's page offers only the moves its viewer may make, and resolves a report", async () => {
     const { provider, user } = await signedIn();
     await provider.publishDeviceType(typeOf("mine2", "draft", user.uid));
-    await provider.setDeviceTypeStatus("mine2", "community");
+    await provider.setDeviceTypeStatus("mine2", 1, "community");
     await provider.addDeviceTypeFeedback({
       schemaVersion: 2,
       id: "fbOne",

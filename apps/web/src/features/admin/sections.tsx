@@ -231,7 +231,7 @@ export function ReviewQueue(): ReactNode {
   const provider = useDataProvider();
   const queue = useResource(provider === null ? null : "review", async () => {
     if (provider === null) throw new dp.DataProviderError("unauthenticated");
-    const types = (await provider.listDeviceTypes()).items.filter((d) => d.status === "review");
+    const types = (await provider.listDeviceTypes("review")).items;
     return Promise.all(
       types.map(async (d) => ({
         type: d,

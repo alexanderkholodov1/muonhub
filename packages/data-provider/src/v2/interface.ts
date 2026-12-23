@@ -205,9 +205,10 @@ export interface DevicesApi {
   /**
    * Published device types (`builtin`, `verified`); for a signed-in user also the shared ones
    * (`community`, `review`) and their own in any status — exactly what the rules let a non-admin
-   * read (spec 0098 FR5).
+   * read (spec 0098 FR5). At most `LIST_LIMIT` of each kind, `truncated` when there are more; with
+   * `status`, only the types in it, so none is hidden by many of another.
    */
-  listDeviceTypes(): Promise<ListResult<v2.DeviceType>>;
+  listDeviceTypes(status?: v2.DeviceTypeStatus): Promise<ListResult<v2.DeviceType>>;
 
   /** Calibrations are append-only: a new version is a new document. */
   addCalibration(calibration: v2.Calibration): Promise<void>;

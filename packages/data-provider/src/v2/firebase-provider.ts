@@ -136,7 +136,7 @@ import {
   type Page,
 } from "./quarantine.js";
 import { firebaseScience } from "./firebase-science.js";
-import { firebaseCatalogue } from "./catalogue.js";
+import { LIST_LIMIT, firebaseCatalogue } from "./catalogue.js";
 import { firebaseOperations } from "./operations.js";
 import { restRange, rtdbBase } from "./rtdb-rest.js";
 import { firebaseOwnership } from "./ownership.js";
@@ -1111,23 +1111,31 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
           v2.DeviceTypeSchema,
         ),
       ),
-    listDeviceTypes: () =>
+    listDeviceTypes: (status) =>
       guard(async () => {
         // Rules are not filters: an unconstrained list is denied to everyone but an admin. Ask
         // only for what the rules grant (deviceTypeReadable): published types, plus the signed-in
         // author's own types in any status.
         const types = collection(fs, "deviceTypes");
-        const snaps = [
-          await serverDocs(fsQuery(types, where("status", "in", PUBLISHED_DEVICE_TYPE_STATUSES))),
-        ];
+        const only = (statuses: readonly v2.DeviceTypeStatus[]) =>
+          status === undefined ? statuses : statuses.filter((s) => s === status);
         const uid = auth.currentUser?.uid;
-        if (uid !== undefined) {
-          snaps.push(await serverDocs(fsQuery(types, where("status", "in", SHARED_STATUSES))));
-          snaps.push(await serverDocs(fsQuery(types, where("authorUid", "==", uid))));
-        }
+        const filters = [
+          only(PUBLISHED_DEVICE_TYPE_STATUSES),
+          uid === undefined ? [] : only(SHARED_STATUSES),
+        ].flatMap((s) => (s.length === 0 ? [] : [where("status", "in", s)]));
+        if (uid !== undefined) filters.push(where("authorUid", "==", uid));
+        const snaps = await Promise.all(
+          filters.map((f) => serverDocs(fsQuery(types, f, fsLimit(LIST_LIMIT)))),
+        );
         const byId = new Map<string, unknown>();
-        for (const snap of snaps) for (const d of snap.docs) byId.set(d.id, d.data());
-        return parseEntries(byId.entries(), (_key, value) => v2.DeviceTypeSchema.parse(value));
+        for (const snap of snaps)
+          for (const d of snap.docs)
+            if (status === undefined || d.get("status") === status) byId.set(d.id, d.data());
+        return {
+          ...parseEntries(byId.entries(), (_key, value) => v2.DeviceTypeSchema.parse(value)),
+          truncated: snaps.some((s) => s.size >= LIST_LIMIT),
+        };
       }),
 
     addCalibration: (input) =>

@@ -653,11 +653,11 @@ describeEmu("device-type catalogue through the provider (spec 0098)", () => {
     expect(await admin.provider.amIAdmin()).toBe(true);
     expect((await other.provider.listDeviceTypes()).items.some((t) => t.id === id)).toBe(false);
 
-    await author.provider.setDeviceTypeStatus(id, "community"); // with its audit entry, one batch
+    await author.provider.setDeviceTypeStatus(id, 1, "community"); // with its audit entry, one batch
     const authorList = (await author.provider.listDeviceTypes()).items.filter((t) => t.id === id);
     expect(authorList).toHaveLength(1); // matched by both queries, listed once
     expect((await other.provider.listDeviceTypes()).items.some((t) => t.id === id)).toBe(true);
-    await expect(author.provider.setDeviceTypeStatus(id, "verified")).rejects.toMatchObject({
+    await expect(author.provider.setDeviceTypeStatus(id, 1, "verified")).rejects.toMatchObject({
       code: "permission-denied",
     });
     await expect(author.provider.setDeviceTypeLabels(id, ["deprecated"])).rejects.toMatchObject({
@@ -683,7 +683,7 @@ describeEmu("device-type catalogue through the provider (spec 0098)", () => {
     expect(thread.map((f) => [f.id, f.resolved])).toEqual([[fid, true]]);
 
     await admin.provider.setDeviceTypeLabels(id, ["needsReview"]);
-    await admin.provider.setDeviceTypeStatus(id, "verified");
+    await admin.provider.setDeviceTypeStatus(id, 1, "verified");
     expect(await other.provider.getDeviceType(id)).toMatchObject({
       status: "verified",
       labels: ["needsReview"],

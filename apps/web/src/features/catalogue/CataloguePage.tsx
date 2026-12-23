@@ -45,24 +45,28 @@ export function CataloguePage(): ReactNode {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<v2.DeviceTypeStatus | "all">("all");
-  const rows = useResource<Row[]>(provider === null ? null : "catalogue", async () => {
-    if (provider === null) throw new Error("no provider");
-    const types = (await provider.listDeviceTypes()).items;
-    // Open reports only for shared community types (built-in ones have no threads).
-    return Promise.all(
-      types.map(async (type): Promise<Row> => {
-        if (type.status === "builtin") return { type, reports: 0 };
-        try {
-          return {
-            type,
-            reports: openReports((await provider.listDeviceTypeFeedback(type.id)).items),
-          };
-        } catch {
-          return { type, reports: 0 };
-        }
-      }),
-    );
-  });
+  const rows = useResource<Row[]>(
+    provider === null ? null : `catalogue:${user?.uid ?? ""}`,
+    async () => {
+      if (provider === null) throw new Error("no provider");
+      const types = (await provider.listDeviceTypes()).items;
+      // Open reports only of the visitor's own types: who else sees them cannot act on them, and
+      // each thread is one more query.
+      return Promise.all(
+        types.map(async (type): Promise<Row> => {
+          if (user === null || type.authorUid !== user.uid) return { type, reports: 0 };
+          try {
+            return {
+              type,
+              reports: openReports((await provider.listDeviceTypeFeedback(type.id)).items),
+            };
+          } catch {
+            return { type, reports: 0 };
+          }
+        }),
+      );
+    },
+  );
 
   const q = search.trim().toLowerCase();
   const shown =

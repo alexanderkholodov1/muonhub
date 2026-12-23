@@ -713,14 +713,19 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
         v2.DeviceTypeSchema,
       );
     },
-    async listDeviceTypes() {
+    async listDeviceTypes(status) {
       const all = listDocs("deviceTypes", v2.DeviceTypeSchema);
       const readable = (type: v2.DeviceType): boolean =>
         type.status === "builtin" ||
         type.status === "verified" ||
         (user !== null &&
           (type.status === "community" || type.status === "review" || type.authorUid === user.uid));
-      return { ...all, items: all.items.filter(readable) };
+      return {
+        ...all,
+        items: all.items.filter(
+          (t) => readable(t) && (status === undefined || t.status === status),
+        ),
+      };
     },
     async addCalibration(input) {
       const c = validate(v2.CalibrationSchema, input, "calibration");

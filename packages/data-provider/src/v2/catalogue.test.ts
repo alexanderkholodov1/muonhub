@@ -49,14 +49,14 @@ describe("device-type catalogue (memory provider)", () => {
   it("hides drafts from others and shows community and review types to signed-in users", async () => {
     const { author, other } = await setup();
     expect((await other.listDeviceTypes()).items.map((t) => t.id)).not.toContain("mytype");
-    await author.setDeviceTypeStatus("mytype", "community");
+    await author.setDeviceTypeStatus("mytype", 1, "community");
     expect((await other.listDeviceTypes()).items.map((t) => t.id)).toContain("mytype");
   });
 
   it("lets the author publish and ask for review, writing an audit entry each time", async () => {
     const { store, author, a } = await setup();
-    await author.setDeviceTypeStatus("mytype", "community");
-    await author.setDeviceTypeStatus("mytype", "review");
+    await author.setDeviceTypeStatus("mytype", 1, "community");
+    await author.setDeviceTypeStatus("mytype", 1, "review");
     expect((await author.getDeviceType("mytype"))?.status).toBe("review");
     const audits = [...store.docs.entries()]
       .filter(([k]) => k.startsWith("audit/"))
@@ -72,23 +72,23 @@ describe("device-type catalogue (memory provider)", () => {
 
   it("refuses verification and labels by the author, and any move by another user", async () => {
     const { author, other, admin } = await setup();
-    await author.setDeviceTypeStatus("mytype", "community");
-    await expect(author.setDeviceTypeStatus("mytype", "verified")).rejects.toMatchObject({
+    await author.setDeviceTypeStatus("mytype", 1, "community");
+    await expect(author.setDeviceTypeStatus("mytype", 1, "verified")).rejects.toMatchObject({
       code: "permission-denied",
     });
-    await expect(other.setDeviceTypeStatus("mytype", "review")).rejects.toMatchObject({
+    await expect(other.setDeviceTypeStatus("mytype", 1, "review")).rejects.toMatchObject({
       code: "permission-denied",
     });
     await expect(author.setDeviceTypeLabels("mytype", ["deprecated"])).rejects.toMatchObject({
       code: "permission-denied",
     });
-    await admin.setDeviceTypeStatus("mytype", "verified");
+    await admin.setDeviceTypeStatus("mytype", 1, "verified");
     await admin.setDeviceTypeLabels("mytype", ["needsReview", "needsReview"]);
     expect(await author.getDeviceType("mytype")).toMatchObject({
       status: "verified",
       labels: ["needsReview"],
     });
-    await expect(admin.setDeviceTypeStatus("nope", "verified")).rejects.toMatchObject({
+    await expect(admin.setDeviceTypeStatus("nope", 1, "verified")).rejects.toMatchObject({
       code: "not-found",
     });
   });
@@ -98,7 +98,7 @@ describe("device-type catalogue (memory provider)", () => {
     await expect(other.addDeviceTypeFeedback(feedback("mytype", o.uid))).rejects.toMatchObject({
       code: "permission-denied",
     }); // still a draft
-    await author.setDeviceTypeStatus("mytype", "community");
+    await author.setDeviceTypeStatus("mytype", 1, "community");
     const f = feedback("mytype", o.uid);
     await other.addDeviceTypeFeedback(f);
     await expect(other.addDeviceTypeFeedback(feedback("mytype", a.uid))).rejects.toMatchObject({
@@ -124,5 +124,16 @@ describe("device-type catalogue (memory provider)", () => {
     await expect(admin.resolveDeviceTypeFeedback("mytype", "missing")).rejects.toMatchObject({
       code: "not-found",
     });
+  });
+
+  it("nobody moves a version they have not seen", async () => {
+    const { author, admin } = await setup();
+    await author.setDeviceTypeStatus("mytype", 1, "community");
+    await author.setDeviceTypeStatus("mytype", 1, "review");
+    await expect(admin.setDeviceTypeStatus("mytype", 2, "verified")).rejects.toMatchObject({
+      code: "conflict",
+    });
+    expect((await admin.listDeviceTypes("review")).items.map((t) => t.id)).toEqual(["mytype"]);
+    expect((await admin.listDeviceTypes("community")).items).toEqual([]);
   });
 });

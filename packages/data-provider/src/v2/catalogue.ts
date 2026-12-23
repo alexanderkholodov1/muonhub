@@ -8,7 +8,10 @@ import {
   collection,
   doc,
   getDoc,
-  writeBatch,
+  limit,
+  orderBy,
+  query,
+  runTransaction,
   updateDoc,
   type DocumentReference,
   type Firestore,
@@ -24,18 +27,23 @@ export interface CatalogueApi {
   /** True when `admins/{uid}` exists for the signed-in user. */
   amIAdmin(): Promise<boolean>;
   /**
-   * Moves a device type to `status` and writes a `deviceTypeStatusChange` audit entry in the same
-   * batch. `permission-denied` when the caller may not make that move.
+   * Moves the version of a device type that the caller has read to `status`, with a
+   * `deviceTypeStatusChange` audit entry in the same write. `conflict` when its author changed it
+   * meanwhile (nobody verifies what they have not seen); `permission-denied` when the caller may
+   * not make that move.
    */
-  setDeviceTypeStatus(typeId: string, status: v2.DeviceTypeStatus): Promise<void>;
+  setDeviceTypeStatus(typeId: string, version: number, status: v2.DeviceTypeStatus): Promise<void>;
   /** Admins only. An empty list removes every label. */
   setDeviceTypeLabels(typeId: string, labels: readonly v2.DeviceTypeLabel[]): Promise<void>;
   addDeviceTypeFeedback(feedback: v2.DeviceTypeFeedback): Promise<void>;
-  /** Oldest first. */
+  /** The newest `LIST_LIMIT`, oldest first. */
   listDeviceTypeFeedback(typeId: string): Promise<ListResult<v2.DeviceTypeFeedback>>;
   /** The type's author or an admin. */
   resolveDeviceTypeFeedback(typeId: string, feedbackId: string): Promise<void>;
 }
+
+/** The most entries one list reads; the rules admit no more. */
+export const LIST_LIMIT = 100;
 
 /** A new random id for a feedback message or an audit entry. */
 export const newCatalogueId = (): string => randomId();
@@ -83,9 +91,10 @@ export function memoryCatalogue(h: MemoryCatalogueHelpers): CatalogueApi {
     async amIAdmin() {
       return isAdmin(h.requireUid());
     },
-    async setDeviceTypeStatus(typeId, status) {
+    async setDeviceTypeStatus(typeId, version, status) {
       const uid = h.requireUid();
       const t = typeOrThrow(typeId);
+      if (t.version !== version) throw new DataProviderError("conflict");
       if (!allowedTransitions(t.status, actorOf(t, uid)).includes(status))
         throw new DataProviderError("permission-denied");
       h.updateDocFields(`deviceTypes/${typeId}`, { status });
@@ -110,7 +119,8 @@ export function memoryCatalogue(h: MemoryCatalogueHelpers): CatalogueApi {
       const uid = h.requireUid();
       if (!readable(typeOrThrow(typeId), uid)) throw new DataProviderError("permission-denied");
       const r = h.listDocs(`deviceTypes/${typeId}/feedback`, v2.DeviceTypeFeedbackSchema);
-      return { ...r, items: r.items.sort(byCreated) };
+      const items = r.items.sort(byCreated);
+      return { ...r, items: items.slice(-LIST_LIMIT), truncated: items.length > LIST_LIMIT };
     },
     async resolveDeviceTypeFeedback(typeId, feedbackId) {
       const uid = h.requireUid();
@@ -140,14 +150,18 @@ export function firebaseCatalogue(h: FirebaseCatalogueHelpers): CatalogueApi {
   const { fs, guard } = h;
   return {
     amIAdmin: () => guard(async () => (await getDoc(doc(fs, "admins", h.requireUid()))).exists()),
-    setDeviceTypeStatus: (typeId, status) =>
+    setDeviceTypeStatus: (typeId, version, status) =>
       guard(async () => {
         const s = h.parse(v2.DeviceTypeStatusSchema, status, "status");
         const a = auditEntry(h.requireUid(), typeId, s, h.now());
-        const batch = writeBatch(fs);
-        batch.update(doc(fs, "deviceTypes", typeId), { status: s });
-        batch.set(doc(fs, "audit", a.id), a);
-        await batch.commit();
+        const ref = doc(fs, "deviceTypes", typeId);
+        await runTransaction(fs, async (tx) => {
+          const now = await tx.get(ref);
+          if (!now.exists()) throw new DataProviderError("not-found");
+          if (now.get("version") !== version) throw new DataProviderError("conflict");
+          tx.update(ref, { status: s });
+          tx.set(doc(fs, "audit", a.id), a);
+        });
       }),
     setDeviceTypeLabels: (typeId, labels) =>
       guard(async () => {
@@ -162,10 +176,18 @@ export function firebaseCatalogue(h: FirebaseCatalogueHelpers): CatalogueApi {
     listDeviceTypeFeedback: (typeId) =>
       guard(async () => {
         const r = await h.listParsed(
-          collection(fs, "deviceTypes", typeId, "feedback"),
+          query(
+            collection(fs, "deviceTypes", typeId, "feedback"),
+            orderBy("createdAt", "desc"),
+            limit(LIST_LIMIT),
+          ),
           v2.DeviceTypeFeedbackSchema,
         );
-        return { ...r, items: r.items.sort(byCreated) };
+        return {
+          ...r,
+          items: r.items.sort(byCreated),
+          truncated: r.items.length + r.quarantine.count >= LIST_LIMIT,
+        };
       }),
     resolveDeviceTypeFeedback: (typeId, feedbackId) =>
       guard(async () => {

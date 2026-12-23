@@ -136,7 +136,9 @@ export function DeviceTypePage(): ReactNode {
                 type="button"
                 disabled={busy}
                 className="rounded-md border border-border px-3 py-1.5"
-                onClick={() => void act(() => provider!.setDeviceTypeStatus(type.id, s))}
+                onClick={() =>
+                  void act(() => provider!.setDeviceTypeStatus(type.id, type.version, s))
+                }
               >
                 {t(actionKey(s))}
               </button>
