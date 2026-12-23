@@ -172,6 +172,34 @@ describeEmu("purge job against the emulators (spec 0106 CA5)", () => {
     expect(mine(await store.repairAccess(false))).toEqual([]);
   });
 
+  it("frees ids nobody's station has, keeps those of removed stations, and counts odd administrators", async () => {
+    const fs = getFirestore(app!);
+    const db = getDatabase(app!);
+    const [real, squatted, removed] = [dp.newStationId(), dp.newStationId(), dp.newStationId()];
+    const [realStream, loose, old] = [dp.newStationId(), dp.newStationId(), dp.newStationId()];
+    await fs.doc(`stations/${real}`).set({ ownerUid: "owner1", visibility: "private" });
+    await fs.doc(`streams/${realStream}`).set({ stationId: real });
+    await db.ref(`stationAccess/${real}`).set({ ownerUid: "owner1", public: false });
+    await db.ref(`stationAccess/${squatted}`).set({ ownerUid: "someone", public: true });
+    await db.ref(`stationAccess/${removed}`).set({ ownerUid: v2.CUSTODY_UID, public: false });
+    await db.ref(`streamStation/${realStream}`).set({ stationId: real, since: 1 });
+    await db.ref(`streamStation/${loose}`).set({ stationId: squatted, since: 1 });
+    await db.ref(`streamStation/${old}`).set({ stationId: removed, since: 1 });
+    const store = adminStore(app!);
+    const ids = [real, squatted, removed, realStream, loose, old];
+    const mine = (paths: string[]) => paths.filter((p) => ids.some((id) => p.endsWith(id))).sort();
+    const expected = [`stationAccess/${squatted}`, `streamStation/${loose}`].sort();
+    expect(mine(await store.orphanAccess(false))).toEqual(expected);
+    expect(mine(await store.orphanAccess(true))).toEqual(expected);
+    expect(mine(await store.orphanAccess(false))).toEqual([]);
+    expect((await db.ref(`streamStation/${old}`).get()).exists()).toBe(true);
+
+    const before = await store.adminMismatch();
+    await db.ref(`admins/only-${real}`).set(true);
+    expect(await store.adminMismatch()).toBe(before + 1);
+    await db.ref(`admins/only-${real}`).remove();
+  });
+
   it("removes old trash and recounts the space from what is stored (spec 0108 FR9)", async () => {
     const fs = getFirestore(app!);
     const now = Date.now();

@@ -15,7 +15,15 @@ import { Decrypter, Encrypter } from "age-encryption";
 import type { App } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getDatabase } from "firebase-admin/database";
-import { FieldPath, getFirestore } from "firebase-admin/firestore";
+import {
+  DocumentReference,
+  FieldPath,
+  FieldValue,
+  GeoPoint,
+  Timestamp,
+  getFirestore,
+  type Firestore,
+} from "firebase-admin/firestore";
 import { z } from "zod";
 
 /** Every Firestore collection name; a test compares it with the security rules. */
@@ -62,6 +70,8 @@ export const NOT_KEPT = ["live", "status"] as const;
 
 const PAGE = 500;
 const SERIES_PAGE = 2000;
+/** Bytes from which a document is restored alone. */
+const LARGE = 200_000;
 
 const LineSchema = z.discriminatedUnion("k", [
   z.strictObject({ k: z.literal("start"), v: z.literal(1), at: z.number(), project: z.string() }),
@@ -72,29 +82,76 @@ const LineSchema = z.discriminatedUnion("k", [
   z.strictObject({
     k: z.literal("fs"),
     p: z.string(),
+    /** As `encode` writes it. */
     d: z.record(z.string(), z.unknown()),
-    /** Fields holding bytes, as base64 (complete recordings). */
-    b: z.array(z.string()).optional(),
   }),
   z.strictObject({ k: z.literal("rt"), p: z.string(), d: z.record(z.string(), z.unknown()) }),
   z.strictObject({ k: z.literal("end"), counts: z.record(z.string(), z.number()) }),
 ]);
 export type BackupLine = z.infer<typeof LineSchema>;
 
-/** Only what JSON keeps exactly; anything else must be handled here before it can be stored. */
-function plain(value: unknown, path: string): void {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return;
-  if (typeof value === "number" && Number.isFinite(value)) return;
-  if (Array.isArray(value)) {
-    for (const v of value) plain(v, path);
-    return;
+/** Marks a value JSON does not have: `{ "$t": <type>, "v": … }`. */
+const TAG = "$t";
+
+/**
+ * Every value Firestore can hold, as JSON. People write their own profile and settings, so a type
+ * MuonHub itself never uses must not stop the backup of everybody.
+ */
+export function encode(value: unknown): unknown {
+  const tag = (t: string, v: unknown): object => ({ [TAG]: t, v });
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number")
+    return Number.isFinite(value) && !Object.is(value, -0)
+      ? value
+      : tag("number", Object.is(value, -0) ? "-0" : String(value));
+  if (Array.isArray(value)) return value.map(encode);
+  if (value instanceof Timestamp) return tag("time", [value.seconds, value.nanoseconds]);
+  if (value instanceof GeoPoint) return tag("place", [value.latitude, value.longitude]);
+  if (value instanceof DocumentReference) return tag("ref", value.path);
+  if (value instanceof Uint8Array) return tag("bytes", Buffer.from(value).toString("base64"));
+  if (typeof value === "object") {
+    // A Firestore vector is known by its method only: its class is not exported.
+    if ("toArray" in value && typeof value.toArray === "function")
+      return tag("vector", (value.toArray() as number[]).map(encode));
+    if (Object.getPrototypeOf(value) === Object.prototype) {
+      const map = encodeFields(value);
+      return TAG in map ? tag("map", map) : map;
+    }
   }
-  if (typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
-    for (const v of Object.values(value)) plain(v, path);
-    return;
-  }
-  throw new Error(`${path} holds a value a backup cannot keep`);
+  throw new Error(`a value of type ${typeof value} cannot be kept`);
 }
+
+const encodeFields = (d: object): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(d).map(([k, v]) => [k, encode(v)]));
+
+/** The inverse of `encode`, for the project of `fs`. */
+export function decode(value: unknown, fs: Firestore): unknown {
+  if (Array.isArray(value)) return value.map((v) => decode(v, fs));
+  if (typeof value !== "object" || value === null) return value;
+  if (!(TAG in value)) return decodeFields(value, fs);
+  const { [TAG]: type, v } = value as { [TAG]: unknown; v?: unknown };
+  switch (type) {
+    case "number":
+      return Number(v);
+    case "time":
+      return new Timestamp(...(v as [number, number]));
+    case "place":
+      return new GeoPoint(...(v as [number, number]));
+    case "ref":
+      return fs.doc(String(v));
+    case "bytes":
+      return Buffer.from(String(v), "base64");
+    case "vector":
+      return FieldValue.vector(decode(v, fs) as number[]);
+    case "map":
+      return decodeFields(v as object, fs);
+    default:
+      throw new Error(`the backup holds a type this version does not know: ${String(type)}`);
+  }
+}
+
+const decodeFields = (d: object, fs: Firestore): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(d).map(([k, v]) => [k, decode(v, fs)]));
 
 const countKey = (line: BackupLine): string =>
   line.k === "fs"
@@ -125,6 +182,11 @@ export async function* readAll(app: App, project: string, now: number): AsyncGen
           ...(u.email === undefined ? {} : { email: u.email }),
           emailVerified: u.emailVerified,
           disabled: u.disabled,
+          ...(u.displayName === undefined ? {} : { displayName: u.displayName }),
+          // Who signs in with Google keeps doing so.
+          providerData: u.providerData
+            .filter((p) => p.providerId !== "password")
+            .map((p) => ({ uid: p.uid, providerId: p.providerId, email: p.email })),
         },
       });
     token = page.pageToken;
@@ -136,11 +198,7 @@ export async function* readAll(app: App, project: string, now: number): AsyncGen
       if (after !== null) q = q.startAfter(fs.doc(after));
       const snap = await q.get();
       for (const doc of snap.docs) {
-        const d = doc.data();
-        const b = Object.keys(d).filter((f) => Buffer.isBuffer(d[f]) || d[f] instanceof Uint8Array);
-        for (const f of b) d[f] = Buffer.from(d[f] as Uint8Array).toString("base64");
-        plain(d, doc.ref.path);
-        yield counted({ k: "fs", p: doc.ref.path, d, ...(b.length === 0 ? {} : { b }) });
+        yield counted({ k: "fs", p: doc.ref.path, d: encodeFields(doc.data()) });
       }
       if (snap.size < PAGE) break;
       after = snap.docs[snap.size - 1]!.ref.path;
@@ -269,14 +327,15 @@ export async function restoreBackup(app: App, file: string, identity: string): P
       const r = await getAuth(app).importUsers([line.d as { uid: string }]);
       if (r.failureCount > 0) failed.push(`account ${line.d.uid}`);
     } else if (line.k === "fs") {
-      const d = { ...line.d };
-      for (const f of line.b ?? []) d[f] = Buffer.from(String(d[f]), "base64");
-      const done = (
-        line.b === undefined ? writer.create(fs.doc(line.p), d) : fs.doc(line.p).create(d)
-      ).catch(() => failed.push(line.p));
-      // Recordings go one by one: twenty together, as the writer groups them, exceed the 10 MB
-      // Firestore takes in a request. The others are waited for now and then, to bound the memory.
-      if (line.b !== undefined) await done;
+      const d = decodeFields(line.d, fs);
+      // Large documents (recordings) go one by one: twenty together, as the writer groups them,
+      // exceed the 10 MB Firestore takes in a request. The others are waited for now and then, to
+      // bound the memory.
+      const large = Buffer.byteLength(JSON.stringify(line.d)) > LARGE;
+      const done = (large ? fs.doc(line.p).create(d) : writer.create(fs.doc(line.p), d)).catch(() =>
+        failed.push(line.p),
+      );
+      if (large) await done;
       else if (++queued % 2000 === 0) await writer.flush();
     } else if (line.k === "rt") await db.ref(line.p).update(line.d);
   }

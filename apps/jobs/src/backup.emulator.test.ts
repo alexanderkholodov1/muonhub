@@ -7,7 +7,7 @@ import { generateX25519Identity, identityToRecipient } from "age-encryption";
 import { deleteApp, type App } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getDatabase } from "firebase-admin/database";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, GeoPoint, Timestamp, getFirestore } from "firebase-admin/firestore";
 import { readAll, restoreBackup, writeBackup, type BackupLine } from "./backup.js";
 import { connect } from "./store.js";
 
@@ -50,6 +50,17 @@ describe.skipIf(!on)("restore drill", () => {
       });
     void writer.create(fs.doc("stations/a/members/u1"), { uid: "u1" });
     void writer.create(fs.doc("streams/s1/raw/p1/contents/v1"), { data: Buffer.from([0, 255, 7]) });
+    // What a person can write in their own documents with any client.
+    void writer.create(fs.doc("users/odd"), {
+      when: new Timestamp(1_767_225_600, 123_456_000),
+      where: new GeoPoint(-0.2, -78.5),
+      ref: fs.doc("stations/a"),
+      numbers: [NaN, Infinity, -Infinity, -0, 1.5],
+      vector: FieldValue.vector([1, 2.5]),
+      nested: { bytes: Buffer.from([0, 255]), list: [{ at: new Timestamp(1, 0) }] },
+      $t: "time",
+      map: { $t: "bytes", v: "not bytes" },
+    });
     await writer.close();
     // Recordings of the largest size, back to back: more than one request can carry.
     for (let i = 0; i < 15; i++)
@@ -80,6 +91,15 @@ describe.skipIf(!on)("restore drill", () => {
       "data",
     ) as Buffer;
     expect([...bytes]).toEqual([0, 255, 7]);
+    const odd = (await getFirestore(to).doc("users/odd").get()).data()!;
+    expect(odd["when"]).toEqual(new Timestamp(1_767_225_600, 123_456_000));
+    expect(odd["where"]).toEqual(new GeoPoint(-0.2, -78.5));
+    expect((odd["ref"] as { path: string }).path).toBe("stations/a");
+    expect(odd["numbers"]).toEqual([NaN, Infinity, -Infinity, -0, 1.5]);
+    expect((odd["vector"] as { toArray(): number[] }).toArray()).toEqual([1, 2.5]);
+    expect([...(odd["nested"] as { bytes: Buffer }).bytes]).toEqual([0, 255]);
+    expect(odd["$t"]).toBe("time");
+    expect(odd["map"]).toEqual({ $t: "bytes", v: "not bytes" });
     await expect(restoreBackup(to, file, key)).rejects.toThrow(/not empty/);
   }, 60_000);
 });

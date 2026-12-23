@@ -51,6 +51,8 @@ function fakeStore(init: {
     purgePiece: async () => undefined,
     recountStorage: async () => [],
     repairAccess: async () => [],
+    orphanAccess: async () => [],
+    adminMismatch: async () => 0,
     stationOwners: async () => OWNERS,
   };
 }

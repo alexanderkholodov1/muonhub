@@ -34,6 +34,10 @@ export interface JobsStore {
   stationOwners(): Promise<Map<string, string>>;
   /** Realtime Database access that differs from Firestore, by station; corrected with `apply`. */
   repairAccess(apply: boolean): Promise<string[]>;
+  /** Realtime Database access of stations and streams that Firestore does not have. */
+  orphanAccess(apply: boolean): Promise<string[]>;
+  /** How many accounts are administrators in one database and not in the other. */
+  adminMismatch(): Promise<number>;
   /** Removes a deleted station with everything recorded under it; false if it is not due. */
   purgeStation(stationId: string, cutoff: number): Promise<boolean>;
 }
@@ -200,6 +204,44 @@ export function adminStore(app: App): JobsStore {
           await now.ref.update(Object.fromEntries(differ.map((k) => [k, right[k] ?? null])));
       }
       return wrong;
+    },
+    async orphanAccess(apply) {
+      const [access, mirrors] = await Promise.all([
+        db.ref("stationAccess").get(),
+        db.ref("streamStation").get(),
+      ]);
+      const closed = new Set<string>();
+      const orphans: { path: string; doc: string }[] = [];
+      access.forEach((c) => {
+        // A removed station keeps its entry, in custody, so nobody can claim its id again.
+        if (c.child("ownerUid").val() === v2.CUSTODY_UID) closed.add(c.key!);
+        else orphans.push({ path: `stationAccess/${c.key!}`, doc: `stations/${c.key!}` });
+      });
+      mirrors.forEach((c) => {
+        if (!closed.has(String(c.child("stationId").val())))
+          orphans.push({ path: `streamStation/${c.key!}`, doc: `streams/${c.key!}` });
+      });
+      const out: string[] = [];
+      for (let i = 0; i < orphans.length; i += 100) {
+        const part = orphans.slice(i, i + 100);
+        const docs = await fs.getAll(...part.map((o) => fs.doc(o.doc)), { fieldMask: [] });
+        for (const [k, o] of part.entries()) {
+          if (docs[k]!.exists) continue;
+          out.push(o.path);
+          if (apply) await db.ref(o.path).remove();
+        }
+      }
+      return out;
+    },
+    async adminMismatch() {
+      const [docs, node] = await Promise.all([
+        fs.collection("admins").get(),
+        db.ref("admins").get(),
+      ]);
+      const a = new Set(docs.docs.map((d) => d.id));
+      const b = new Set<string>();
+      node.forEach((c) => void (c.val() === true && b.add(c.key!)));
+      return [...a].filter((u) => !b.has(u)).length + [...b].filter((u) => !a.has(u)).length;
     },
     async recountStorage(apply) {
       // Metadata only: the contents live in their own documents (spec 0108).

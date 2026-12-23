@@ -1,10 +1,9 @@
 # Jobs (specs 0105, 0106)
 
-Four jobs run outside Firebase, in GitHub Actions, with an identity that bypasses the security
+Five jobs run outside Firebase, in GitHub Actions, with an identity that bypasses the security
 rules: **silence** (tells a station's owner that a live stream stopped producing minutes),
-**usage** (stores the Cloud Monitoring figures as a usage reading for the quota monitor) and
-**integrity** (compares yesterday's minutes with the day summaries; it only reports) and
-**purge** (removes the stations their owners deleted over 30 days ago, spec 0106). They are
+**usage** (stores the Cloud Monitoring figures as a usage reading for the quota monitor) **integrity** (compares yesterday's minutes with the day summaries; it only reports), **access**
+(compares who may read each station in the two databases) and **purge** (removes the stations their owners deleted over 30 days ago, spec 0106). They are
 started by hand, from **Actions → Jobs → Run workflow**; unticked `apply` is a dry run that only
 prints.
 
@@ -19,8 +18,10 @@ No key is stored: GitHub proves who it is to Google Cloud (Workload Identity Fed
 2. **Workload Identity pool.** IAM → Workload Identity Federation → *Create pool* `github`, provider
    *OpenID Connect* `github-actions`, issuer `https://token.actions.githubusercontent.com`,
    attribute mapping `google.subject = assertion.sub`, `attribute.repository = assertion.repository`,
-   and the **attribute condition** `assertion.repository == 'alexanderkholodov1/muonhub'` (no other
-   repository can use it).
+   and the **attribute condition** (in one line)
+   `assertion.repository == 'alexanderkholodov1/muonhub' && assertion.ref == 'refs/heads/main' && assertion.workflow_ref == 'alexanderkholodov1/muonhub/.github/workflows/jobs.yml@refs/heads/main'`:
+   no other repository, branch or workflow can use it. With the repository alone, anyone who can push
+   a branch could run their own code with this identity.
 3. **Let the repository act as the account.** On the service account → *Principals with access* →
    grant **Workload Identity User** to
    `principalSet://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/github/attribute.repository/alexanderkholodov1/muonhub`.
@@ -41,7 +42,10 @@ Until these exist, a run stops at its first step and names what is missing.
   (**Firebase Realtime Database Admin** instead of Viewer). What it removes cannot be recovered.
 - **access:** compares who may read each station's data in the Realtime Database with Firestore, which
   decides; with `apply` it corrects the difference. Run it after a transfer that stopped halfway, or
-  when somebody reports a station they cannot reach. It needs the same write access as purge.
+  when somebody reports a station they cannot reach. It also names the access entries of stations or
+  streams that do not exist (removed with `apply`; run it twice before, a station being created shows
+  for a moment) and says when an account is administrator in one database only, which only a person
+  corrects. It needs the same write access as purge.
 - The lines a job prints are public (public repository): only ids of stations and streams.
 - **usage:** Realtime Database storage, download (month) and connections (peak), Firestore reads,
   writes and deletes (since midnight Pacific time). Firestore storage and egress, Hosting and
@@ -58,7 +62,8 @@ MUONHUB_BACKUP_RECIPIENTS="age1…" muonhub-jobs backup muonhub-2027-01-01.age
 MUONHUB_BACKUP_IDENTITY="…" muonhub-jobs check-backup muonhub-2027-01-01.age
 ```
 
-The recipients are age public keys, one or more; keep a private key off every machine. The backup
+The recipients are age public keys, one or more; keep a private key off every machine. It keeps every type
+of value Firestore can hold, and the Google sign-in of each account. The backup
 reads every document once: look first at how many of the day's 50 000 reads are left.
 `restore-backup <file>` works only into an empty project, and people then ask for a new password.
 

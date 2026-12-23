@@ -22,14 +22,55 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: jobs-${{ inputs.job }}
   cancel-in-progress: false
 
 jobs:
+  # Installs and builds without any right over the cloud: a dependency's install script runs here.
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the jobs
+        run: pnpm turbo run build --filter=@muonhub/jobs
+
+      - name: Pack the jobs with their dependencies
+        run: |
+          pnpm --filter @muonhub/jobs deploy --prod --legacy "$RUNNER_TEMP/jobs"
+          tar -czf "$RUNNER_TEMP/jobs.tar.gz" -C "$RUNNER_TEMP" jobs
+
+      - name: Hand them over
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: jobs
+          path: ${{ runner.temp }}/jobs.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
   run:
+    needs: build
+    # The identity is only given to `main`; elsewhere the run would fail later, with less to say.
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      id-token: write
     name: "${{ inputs.job }}${{ inputs.apply && ' (apply)' || ' (dry run)' }}"
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -50,23 +91,14 @@ jobs:
             exit 1
           fi
 
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Take the jobs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          node-version: 24
-          cache: pnpm
+          name: jobs
+          path: ${{ runner.temp }}
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build the jobs
-        run: pnpm turbo run build --filter=@muonhub/jobs
+      - name: Unpack them
+        run: tar -xzf "$RUNNER_TEMP/jobs.tar.gz" -C "$RUNNER_TEMP"
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
@@ -78,4 +110,4 @@ jobs:
         env:
           JOB: ${{ inputs.job }}
           APPLY: ${{ inputs.apply }}
-        run: node apps/jobs/dist/cli.js "$JOB" $([ "$APPLY" = "true" ] && echo --apply)
+        run: node "$RUNNER_TEMP/jobs/dist/cli.js" "$JOB" $([ "$APPLY" = "true" ] && echo --apply)

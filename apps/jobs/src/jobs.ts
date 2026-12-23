@@ -115,7 +115,17 @@ export async function runAccess(store: JobsStore, o: RunOptions): Promise<number
   const wrong = await store.repairAccess(o.apply);
   for (const line of wrong) o.log(`${o.apply ? "corrected" : "differs"} ${line}`);
   o.log(`${String(wrong.length)} station(s) whose access differed from Firestore`);
-  return wrong.length;
+  // An id somebody else already holds stops its real owner from creating it.
+  const orphans = await store.orphanAccess(o.apply);
+  for (const path of orphans) o.log(`${o.apply ? "removed" : "without a document:"} ${path}`);
+  o.log(`${String(orphans.length)} entr(ies) of stations or streams that do not exist`);
+  // Never corrected here: who is an administrator is decided by a person, in the console.
+  const admins = await store.adminMismatch();
+  if (admins > 0)
+    o.log(
+      `ATTENTION: ${String(admins)} account(s) administrator in one database only: compare admins/ in both`,
+    );
+  return wrong.length + orphans.length + admins;
 }
 
 /** Removes the stations whose restore window ended, and the recordings in the trash (specs 0106, 0108). */
