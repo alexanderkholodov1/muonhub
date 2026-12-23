@@ -7,6 +7,11 @@ import {
   collection,
   deleteDoc,
   doc,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  Timestamp,
   type DocumentReference,
   type DocumentSnapshot,
   type Firestore,
@@ -15,7 +20,7 @@ import {
 import { v2 } from "@muonhub/shared";
 import { DataProviderError } from "./errors.js";
 import type { ListResult } from "./quarantine.js";
-import { byIdThenVersion, type ScienceApi } from "./science-api.js";
+import { PLAN_LIMIT, byIdThenVersion, type ScienceApi } from "./science-api.js";
 
 export interface FirebaseScienceHelpers {
   readonly fs: Firestore;
@@ -25,6 +30,15 @@ export interface FirebaseScienceHelpers {
   listParsed<T>(q: Query, schema: { parse(value: unknown): T }): Promise<ListResult<T>>;
   serverDoc(ref: DocumentReference): Promise<DocumentSnapshot>;
 }
+
+/** A stored plan, with the server's time as every other time of the contracts. */
+const StoredPlan = {
+  parse(value: unknown): v2.SeismicPlan {
+    const at = (value as { registeredAt?: unknown }).registeredAt;
+    if (!(at instanceof Timestamp)) throw new TypeError("the time is not the server's");
+    return v2.SeismicPlanSchema.parse({ ...(value as object), registeredAt: at.toMillis() });
+  },
+};
 
 export function firebaseScience(h: FirebaseScienceHelpers): ScienceApi {
   const { fs, guard } = h;
@@ -66,6 +80,20 @@ export function firebaseScience(h: FirebaseScienceHelpers): ScienceApi {
           v2.DerivedSeriesSchema,
         );
         return { ...r, items: r.items.sort((a, b) => b.createdAt - a.createdAt) };
+      }),
+    registerSeismicPlan: (input) =>
+      guard(async () => {
+        const plan = h.parse(v2.NewSeismicPlanSchema, input, "seismic plan");
+        const ref = doc(fs, "streams", plan.streamId, "plans", plan.id);
+        await h.createStrict([[ref, { ...plan, registeredAt: serverTimestamp() }]]);
+        return StoredPlan.parse((await h.serverDoc(ref)).data());
+      }),
+    listSeismicPlans: (streamId) =>
+      guard(async () => {
+        const plans = collection(fs, "streams", streamId, "plans");
+        const newest = query(plans, orderBy("registeredAt", "desc"), limit(PLAN_LIMIT));
+        const r = await h.listParsed(newest, StoredPlan);
+        return { ...r, truncated: r.items.length + r.quarantine.count >= PLAN_LIMIT };
       }),
     deleteDerived: (streamId, derivedId) =>
       guard(async () => {

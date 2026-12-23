@@ -139,6 +139,11 @@ it was produced, so you can compare, for example, a pure view and a filtered vie
 - To correct for dead time and pressure, create a recipe on the stream page. The raw data stays as it is,
   and the page always says which view you are looking at.
 
+### Compare with a seismic sensor
+**Seismic channel** puts the sensor beside the particle rate. The plan of the test is stored before its data are
+read, with the time of the server, and nobody can change it. Choose **Next 7 days** (or more) if you want to be
+able to show that you fixed the plan before the data existed; run it when those days have passed.
+
 ### Keep every event
 On the detector's page, **What this detector saves in the cloud** has two choices:
 

@@ -66,6 +66,7 @@
 | `streams/{streamId}` | Stream |
 | `streams/{streamId}/sessions/{sessionId}` | Session |
 | `streams/{streamId}/days/{YYYY-MM-DD}` | Day summary |
+| `streams/{streamId}/plans/{sha256}` | Plan of a seismic analysis (append-only, spec 0115). `registeredAt` is a Firestore timestamp written by the server, not epoch ms; the data layer gives it as epoch ms |
 | `publicStations/{stationId}` | Public station projection; `streams` lists the recordings whose minutes anybody may read (spec 0107) |
 | `admins/{uid}` | Admin entry |
 | `audit/{id}` | Audit entry |

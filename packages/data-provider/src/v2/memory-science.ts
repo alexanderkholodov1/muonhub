@@ -6,12 +6,13 @@
 import { v2 } from "@muonhub/shared";
 import { DataProviderError } from "./errors.js";
 import type { ListResult } from "./quarantine.js";
-import { byIdThenVersion, type ScienceApi } from "./science-api.js";
+import { PLAN_LIMIT, byIdThenVersion, type ScienceApi } from "./science-api.js";
 
 export interface MemoryScienceHelpers {
   validate<T>(schema: { parse(v: unknown): T }, value: unknown, what: string): T;
   createDoc(path: string, value: unknown): void;
   listDocs<T>(prefix: string, schema: { parse(v: unknown): T }): ListResult<T>;
+  now(): number;
   hasDoc(path: string): boolean;
   deleteDoc(path: string): void;
 }
@@ -41,6 +42,17 @@ export function memoryScience(h: MemoryScienceHelpers): ScienceApi {
     async listDerived(streamId) {
       const r = h.listDocs(`streams/${streamId}/derived`, v2.DerivedSeriesSchema);
       return { ...r, items: r.items.sort((a, b) => b.createdAt - a.createdAt) };
+    },
+    async registerSeismicPlan(input) {
+      const plan = h.validate(v2.NewSeismicPlanSchema, input, "seismic plan");
+      const stored: v2.SeismicPlan = { ...plan, registeredAt: h.now() };
+      h.createDoc(`streams/${plan.streamId}/plans/${plan.id}`, stored);
+      return stored;
+    },
+    async listSeismicPlans(streamId) {
+      const r = h.listDocs(`streams/${streamId}/plans`, v2.SeismicPlanSchema);
+      const items = r.items.sort((a, b) => b.registeredAt - a.registeredAt).slice(0, PLAN_LIMIT);
+      return { ...r, items, truncated: r.items.length + r.quarantine.count >= PLAN_LIMIT };
     },
     async deleteDerived(streamId, derivedId) {
       const path = `streams/${streamId}/derived/${derivedId}`;

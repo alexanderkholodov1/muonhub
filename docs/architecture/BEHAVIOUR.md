@@ -41,4 +41,6 @@ permissions and answers `null` or `not-found` there: treat the three alike.
   its owner.
 - **An editor** may change a station's time zone, and its name only while it is not public. The rest of a station is
   its owner's.
+- **The plan of a seismic analysis** is stored before its data are read, and what is run is what was stored. If it
+  cannot be stored, read nothing. Show "fixed before the data existed" only when `beforeData` says so.
 - **Text is kept as written** (accents, emoji, markup): it is data, to be shown as text.

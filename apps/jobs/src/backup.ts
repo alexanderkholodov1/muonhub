@@ -46,6 +46,7 @@ export const COLLECTIONS = [
   "ownStorage",
   "ownershipOffers",
   "ownershipTransfers",
+  "plans",
   "publicProfiles",
   "publicStations",
   "raw",

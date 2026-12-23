@@ -113,6 +113,21 @@ async function recording(w: ContractWorld, over: Partial<v2.Station> = {}) {
   return { s, d, streamId, session };
 }
 
+/** A seismic plan over two of Ana's streams; its id is the hash of its text. */
+async function planOf(w: ContractWorld): Promise<v2.NewSeismicPlan> {
+  const [particle, seismic] = [await recording(w), await recording(w)];
+  const protocol = JSON.stringify({ made: unique(), particleStreamId: particle.streamId });
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(protocol));
+  return {
+    schemaVersion: 2,
+    id: [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join(""),
+    streamId: particle.streamId,
+    seismicStreamId: seismic.streamId,
+    protocol,
+    authorUid: w.ana.uid,
+  };
+}
+
 /** Runs an operation: its value (nothing as "done"), or the code of its error. */
 export async function outcome(run: () => Promise<unknown>): Promise<unknown> {
   try {
@@ -749,6 +764,43 @@ export const CONTRACT: readonly ContractCase[] = [
       "the space of who never recorded",
       0,
       async (w) => (await w.ben.provider.getStorageOverview()).stations.length,
+    ],
+    [
+      "the plan of a seismic analysis stored twice",
+      "already-exists",
+      async (w) => {
+        const plan = await planOf(w);
+        return twice(() => w.ana.provider.registerSeismicPlan(plan));
+      },
+    ],
+    [
+      "a plan, with a time nobody chose",
+      true,
+      async (w) => {
+        const plan = await planOf(w);
+        const stored = await w.ana.provider.registerSeismicPlan(plan);
+        const [listed] = (await w.ana.provider.listSeismicPlans(plan.streamId)).items;
+        return (
+          listed?.protocol === plan.protocol &&
+          listed.registeredAt === stored.registeredAt &&
+          Math.abs(stored.registeredAt - Date.now()) < 60_000
+        );
+      },
+    ],
+    [
+      "a plan that brings its own time",
+      "invalid-argument",
+      async (w) => {
+        const plan = { ...(await planOf(w)), registeredAt: 1 };
+        return w.ana.provider.registerSeismicPlan(plan);
+      },
+    ],
+    [
+      "a plan on somebody else's stream",
+      "permission-denied",
+      async (w) =>
+        w.ben.provider.registerSeismicPlan({ ...(await planOf(w)), authorUid: w.ben.uid }),
+      "rules",
     ],
     ["own storage never set", "null", (w) => none(w.ben.provider.getOwnStorage())],
     ["own storage forgotten when there is none", "done", (w) => w.ben.provider.setOwnStorage(null)],

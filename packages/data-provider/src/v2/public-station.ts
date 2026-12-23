@@ -176,10 +176,17 @@ export function buildStationAccess(
   return v2.StationAccessSchema.parse(access);
 }
 
-/** Recursively removes `undefined` (Firestore and RTDB reject it); never turns it into 0. */
+/**
+ * Recursively removes `undefined` (Firestore and RTDB reject it); never turns it into 0. What is not a
+ * plain object (the server's time, bytes) is left as it is.
+ */
 export function stripUndefined<T>(value: T): T {
   if (Array.isArray(value)) return value.map((v: unknown) => stripUndefined(v)) as T;
-  if (typeof value === "object" && value !== null) {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    [Object.prototype, null].includes(Object.getPrototypeOf(value) as object | null)
+  ) {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
       if (v !== undefined) out[k] = stripUndefined(v);

@@ -2,50 +2,43 @@
 
 /**
  * The seismic channel beside the particle rate (spec 0097 FR13–FR15): aligned charts, the minutes
- * the seismic channel flags as suspect, and the pre-registered exploratory correlation. The protocol
- * is frozen (hashed) with its span and streams before anything is computed; the honesty notice is
- * always shown. Nothing here is, or is presented as, earthquake prediction.
+ * the seismic channel flags as suspect, and the pre-registered exploratory correlation. Its plan is
+ * stored before any data are read (spec 0115); the honesty notice is always shown. Nothing here is, or is presented as, earthquake prediction.
  */
 import React, { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import type { v2 } from "@muonhub/shared";
+import { v2 as dp } from "@muonhub/data-provider";
+import { familySize, templateHash, type CorrelationResult } from "@muonhub/seismic";
 import {
-  EXPLORATORY_TEMPLATE_V2,
-  familySize,
-  freezePreRegistration,
-  instantiateProtocol,
-  runExploratoryCorrelation,
-  templateHash,
-  type CorrelationResult,
-  type FrozenPreRegistration,
-} from "@muonhub/seismic";
+  canRun,
+  listPlans,
+  readPlanData,
+  registerPlan,
+  runPlan,
+  templateOf,
+  type PlanData,
+  type SpanChoice,
+  type StoredPlan,
+} from "@muonhub/app-core/seismic/plans";
 import { REASONS, countFlags } from "@muonhub/app-core/seismic/flags";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
+import { errorMessage as providerMessage } from "@/lib/errors";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { formatTime } from "@muonhub/app-core/dashboard/format";
 import { t, type MessageKey } from "@/i18n/t";
 import { TimeChart } from "@/features/dashboard/TimeChart";
-import {
-  listReadableStreams,
-  readMinutes,
-  type StreamOption,
-} from "@muonhub/app-core/science/data";
+import { listReadableStreams, type StreamOption } from "@muonhub/app-core/science/data";
 import { MINUTE_MS, featureSeries, isSampledDeviceType } from "@muonhub/app-core/seismic/series";
-import { readAllPages } from "@muonhub/app-core/seismic/pages";
 
-const DAY_MS = 86_400_000;
+/** What the analysis itself says of its data is shown as it is. */
+const errorMessage = (e: unknown): string =>
+  e instanceof Error && !(e instanceof dp.DataProviderError) ? e.message : providerMessage(e);
+
 const RANGE_DAYS = [7, 14, 30] as const;
-
-interface Loaded {
-  readonly frozen: FrozenPreRegistration;
-  readonly particle: v2.MinuteRecord[];
-  readonly seismic: v2.SampledMinuteRecord[];
-  readonly fromTs: number;
-  readonly toTs: number;
-  /** Clock source of every session in the data; "none" for a session that cannot be read. */
-  readonly timeSources: string[];
-}
-
-const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const CHOICES: readonly SpanChoice[] = (["past", "next"] as const).flatMap((when) =>
+  RANGE_DAYS.map((days) => ({ when, days })),
+);
 
 /** A plain-SVG histogram of the null distribution with the observed value marked. */
 function NullHistogram(props: { values: readonly number[]; observed: number }): ReactNode {
@@ -81,6 +74,7 @@ function NullHistogram(props: { values: readonly number[]; observed: number }): 
 
 export function SeismicComparison(): ReactNode {
   const provider = useDataProvider();
+  const { user } = useAuth();
   const params = useSearchParams();
   const streams = useResource<StreamOption[]>(
     provider === null ? null : "seismic-streams",
@@ -91,12 +85,21 @@ export function SeismicComparison(): ReactNode {
   );
   const [particleId, setParticleId] = useState(params.get("particle") ?? "");
   const [seismicId, setSeismicId] = useState(params.get("seismic") ?? "");
-  const [days, setDays] = useState<number>(7);
+  const [choice, setChoice] = useState(0);
   const [busy, setBusy] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loaded, setLoaded] = useState<PlanData | null>(null);
   const [result, setResult] = useState<CorrelationResult | null>(null);
+
+  const plansKey =
+    provider === null || particleId === "" || seismicId === ""
+      ? null
+      : `seismic-plans:${particleId}:${seismicId}`;
+  const plans = useResource(plansKey, async () => {
+    if (provider === null) throw new Error("no provider");
+    return listPlans(provider, particleId, seismicId);
+  });
 
   const notice = (
     <p role="note" className="rounded-md border border-border bg-surface px-4 py-3">
@@ -129,46 +132,42 @@ export function SeismicComparison(): ReactNode {
   const sampled = streams.data.filter((s) => isSampledDeviceType(s.device?.deviceType.id));
   const particles = streams.data.filter((s) => !isSampledDeviceType(s.device?.deviceType.id));
 
-  async function load(): Promise<void> {
-    if (provider === null || particleId === "" || seismicId === "") return;
+  async function open(plan: StoredPlan): Promise<void> {
+    if (provider === null) return;
+    setLoaded(null);
+    setResult(null);
+    setLoaded(await readPlanData(provider, plan, Date.now()));
+  }
+
+  /** One thing at a time, with its error shown. */
+  async function busyWith(work: () => Promise<void>): Promise<void> {
     setBusy(true);
     setError(null);
-    setResult(null);
     try {
-      const toTs = Math.floor(Date.now() / (60 * MINUTE_MS)) * 60 * MINUTE_MS;
-      const fromTs = toTs - days * DAY_MS;
-      // Frozen before any data is read: the hash fixes what will be tested.
-      const frozen = freezePreRegistration(
-        instantiateProtocol(EXPLORATORY_TEMPLATE_V2, {
-          fromTs,
-          toTs,
-          registeredAt: new Date().toISOString(),
-          particleStreamId: particleId,
-          seismicStreamId: seismicId,
-        }),
-      );
-      const [particle, seismic] = await Promise.all([
-        readMinutes(provider, particleId, fromTs, toTs),
-        readAllPages((q) => provider.readSampledMinutes(seismicId, q), fromTs, toTs),
-      ]);
-      const sources = async (id: string, rows: readonly { sessionId: string }[]) =>
-        Promise.all(
-          [...new Set(rows.map((r) => r.sessionId))].map((s) =>
-            provider.getSession(id, s).then(
-              (x) => x?.timeProvenance.source ?? "none",
-              () => "none",
-            ),
-          ),
-        );
-      const timeSources = (
-        await Promise.all([sources(particleId, particle), sources(seismicId, seismic)])
-      ).flat();
-      setLoaded({ frozen, particle, seismic, fromTs, toTs, timeSources });
+      await work();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
+  }
+
+  /** The plan is stored first; if that fails, nothing is read. */
+  async function store(): Promise<void> {
+    const span = CHOICES[choice];
+    if (provider === null || user === null || span === undefined) return;
+    setLoaded(null);
+    setResult(null);
+    const now = Date.now();
+    const plan = await registerPlan(provider, {
+      particleId,
+      seismicId,
+      choice: span,
+      authorUid: user.uid,
+      now,
+    });
+    plans.reload();
+    if (canRun(plan, now)) await open(plan);
   }
 
   function run(): void {
@@ -178,15 +177,7 @@ export function SeismicComparison(): ReactNode {
     // Yield first so the busy state is painted before the surrogate loop blocks the thread.
     setTimeout(() => {
       try {
-        setResult(
-          runExploratoryCorrelation(loaded.frozen, {
-            particleStreamId: particleId,
-            seismicStreamId: seismicId,
-            timeSources: loaded.timeSources,
-            particle: loaded.particle,
-            seismic: loaded.seismic,
-          }),
-        );
+        setResult(runPlan(loaded));
       } catch (e) {
         setError(errorMessage(e));
       } finally {
@@ -222,7 +213,8 @@ export function SeismicComparison(): ReactNode {
     </label>
   );
 
-  const binHours = EXPLORATORY_TEMPLATE_V2.aggregation.binMinutes / 60;
+  const plan = loaded?.plan ?? null;
+  const binHours = (plan?.frozen.protocol.aggregation.binMinutes ?? 60) / 60;
   const pSeries =
     loaded === null
       ? null
@@ -230,7 +222,7 @@ export function SeismicComparison(): ReactNode {
           const byTs = new Map(loaded.particle.map((m) => [m.ts, m.n]));
           const x: number[] = [];
           const y: (number | null)[] = [];
-          for (let ts = loaded.fromTs; ts < loaded.toTs; ts += MINUTE_MS) {
+          for (let ts = loaded.plan.fromTs; ts < loaded.plan.toTs; ts += MINUTE_MS) {
             x.push(ts / 1000);
             y.push(byTs.get(ts) ?? null);
           }
@@ -239,7 +231,7 @@ export function SeismicComparison(): ReactNode {
   const sSeries =
     loaded === null
       ? null
-      : featureSeries(loaded.seismic, 0, "bandRms", loaded.fromTs, loaded.toTs);
+      : featureSeries(loaded.seismic, 0, "bandRms", loaded.plan.fromTs, loaded.plan.toTs);
   const flags = loaded === null ? null : countFlags(loaded.particle, loaded.seismic);
 
   return (
@@ -255,17 +247,17 @@ export function SeismicComparison(): ReactNode {
           <label className="flex flex-col gap-1">
             {t("seismic.compare.range")}
             <select
-              value={days}
+              value={choice}
               onChange={(e) => {
-                setDays(Number(e.target.value));
+                setChoice(Number(e.target.value));
                 setLoaded(null);
                 setResult(null);
               }}
               className="rounded-md border border-border bg-surface px-2 py-1"
             >
-              {RANGE_DAYS.map((d) => (
-                <option key={d} value={d}>
-                  {t("seismic.compare.days", { days: d })}
+              {CHOICES.map((c, i) => (
+                <option key={`${c.when}${String(c.days)}`} value={i}>
+                  {t(`seismic.compare.${c.when}`, { days: c.days })}
                 </option>
               ))}
             </select>
@@ -273,12 +265,53 @@ export function SeismicComparison(): ReactNode {
           <button
             className="rounded-md border border-accent px-3 py-1.5 text-accent disabled:opacity-50"
             disabled={busy || particleId === "" || seismicId === ""}
-            onClick={() => void load()}
+            onClick={() => void busyWith(store)}
           >
             {t("seismic.compare.load")}
           </button>
         </div>
       )}
+
+      {plans.status === "ready" && plansKey !== null && (
+        <section aria-labelledby="plans-heading" className="space-y-2">
+          <h2 id="plans-heading" className="text-xl font-semibold">
+            {t("seismic.plans")}
+          </h2>
+          <p className="text-secondary">{t("seismic.plans.note")}</p>
+          <p>
+            {t("seismic.plans.count", { count: plans.data.plans.length })}
+            {plans.data.more && ` ${t("seismic.plans.more")}`}
+            {plans.data.damaged > 0 &&
+              ` ${t("seismic.plans.damaged", { count: plans.data.damaged })}`}
+          </p>
+          <ul className="space-y-2">
+            {plans.data.plans.map((p) => (
+              <li key={p.frozen.hash} className="flex flex-wrap items-center gap-3">
+                <span>
+                  {t("seismic.plans.item", {
+                    from: formatTime(p.fromTs),
+                    to: formatTime(p.toTs),
+                    at: formatTime(p.registeredAt),
+                  })}{" "}
+                  {t(p.beforeData ? "seismic.plans.before" : "seismic.plans.after")}
+                </span>
+                {canRun(p, Date.now()) ? (
+                  <button
+                    className="rounded-md border border-accent px-3 py-1.5 text-accent disabled:opacity-50"
+                    disabled={busy}
+                    onClick={() => void busyWith(() => open(p))}
+                  >
+                    {t("seismic.plans.open")}
+                  </button>
+                ) : (
+                  <span className="text-secondary">{t("seismic.plans.waiting")}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {plans.status === "error" && plansKey !== null && <p role="alert">{plans.error}</p>}
 
       {busy && <p role="status">{t("state.loading")}</p>}
       {error !== null && <p role="alert">{error}</p>}
@@ -325,21 +358,29 @@ export function SeismicComparison(): ReactNode {
             <h2 id="protocol-heading" className="text-xl font-semibold">
               {t("seismic.protocol")}
             </h2>
-            <p className="text-secondary">{t("seismic.protocol.note")}</p>
+            <p className="text-secondary">
+              {t(
+                loaded.plan.beforeData
+                  ? "seismic.protocol.noteBefore"
+                  : "seismic.protocol.noteAfter",
+              )}
+            </p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              <dt>{t("seismic.protocol.registered")}</dt>
+              <dd>{formatTime(loaded.plan.registeredAt)}</dd>
               <dt>{t("seismic.protocol.hash")}</dt>
-              <dd className="break-all font-mono text-sm">{loaded.frozen.hash}</dd>
+              <dd className="break-all font-mono text-sm">{loaded.plan.frozen.hash}</dd>
               <dt>{t("seismic.protocol.template")}</dt>
               <dd className="break-all font-mono text-sm">
-                {templateHash(EXPLORATORY_TEMPLATE_V2)}
+                {templateHash(templateOf(loaded.plan.frozen.protocol))}
               </dd>
               <dt>{t("seismic.protocol.family")}</dt>
-              <dd>{familySize(loaded.frozen.protocol)}</dd>
+              <dd>{familySize(loaded.plan.frozen.protocol)}</dd>
             </dl>
             <details>
               <summary className="cursor-pointer underline">{t("seismic.protocol.show")}</summary>
               <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all text-xs">
-                {loaded.frozen.canonical}
+                {loaded.plan.frozen.canonical}
               </pre>
             </details>
             <button
@@ -351,7 +392,7 @@ export function SeismicComparison(): ReactNode {
             </button>
             {running && (
               <p role="status">
-                {t("seismic.running", { surrogates: EXPLORATORY_TEMPLATE_V2.null.surrogates })}
+                {t("seismic.running", { surrogates: loaded.plan.frozen.protocol.null.surrogates })}
               </p>
             )}
           </section>

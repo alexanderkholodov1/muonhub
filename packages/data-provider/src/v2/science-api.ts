@@ -2,7 +2,7 @@
  * Science records of the data layer (spec 0095 FR14): station-scoped recipes, stream views and
  * labelled derived series. Recipes and views are versioned and append-only; a derived series is
  * created only by an explicit request and may be deleted by the station owner; raw data is never
- * touched.
+ * touched. The plan of a seismic analysis is stored once and never changed (spec 0115).
  */
 import type { v2 } from "@muonhub/shared";
 import type { ListResult } from "./quarantine.js";
@@ -20,9 +20,18 @@ export interface ScienceApi {
   materializeView(series: v2.DerivedSeries): Promise<void>;
   /** Derived series of the stream, newest first. */
   listDerived(streamId: string): Promise<ListResult<v2.DerivedSeries>>;
+  /**
+   * Stores the plan of a seismic analysis and returns it with the time the server gave it. Create-only
+   * at `streams/{streamId}/plans/{id}`: a plan is never changed nor deleted.
+   */
+  registerSeismicPlan(plan: v2.NewSeismicPlan): Promise<v2.SeismicPlan>;
+  /** The newest plans of the particle stream (at most 100), newest first. */
+  listSeismicPlans(streamId: string): Promise<ListResult<v2.SeismicPlan>>;
   /** Removes a derived series (station owner only); raw data is not affected. */
   deleteDerived(streamId: string, derivedId: string): Promise<void>;
 }
+
+export const PLAN_LIMIT = 100;
 
 export const byIdThenVersion = <T extends { id: string; version: number }>(a: T, b: T): number =>
   a.id < b.id ? -1 : a.id > b.id ? 1 : a.version - b.version;

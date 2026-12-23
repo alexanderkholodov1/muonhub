@@ -1042,6 +1042,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       validate,
       createDoc,
       listDocs,
+      now,
       hasDoc: (path) => store.docs.has(path),
       deleteDoc: (path) => void store.docs.delete(path),
     }),

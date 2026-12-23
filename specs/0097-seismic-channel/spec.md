@@ -65,6 +65,7 @@ condition. A local association is exploratory and may be instrumental.
   - A **pre-registration** object (observables, span, aggregation, lag range, nuisance model,
     missing-data policy, statistic, null model, trial family, α) is frozen by SHA-256 of its
     canonical JSON before results are computed. The run refuses an object whose hash differs.
+    It is stored with the time of the server before the data are read (spec 0115).
     The default pre-registration is committed in `packages/seismic/src/protocol/preregistrations.ts`
     and a test pins its hash.
   - Particle rates are live-time corrected where the record allows; pressure, temperature and an

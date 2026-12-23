@@ -1223,6 +1223,35 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // The plan of a seismic analysis (spec 0115): what it proves is that it was fixed first, so its time is
+    // the server's own and its id is the hash of its text. Whoever may run the analysis may store it.
+    function validPlan(d, streamId, hash) {
+      return d.keys().hasAll(['schemaVersion', 'id', 'streamId', 'seismicStreamId', 'protocol',
+          'authorUid', 'registeredAt'])
+        && d.keys().hasOnly(['schemaVersion', 'id', 'streamId', 'seismicStreamId', 'protocol',
+          'authorUid', 'registeredAt'])
+        && d.schemaVersion == 2
+        && str(d.protocol, 2, 8000)
+        && d.id == hash
+        && hash == hashing.sha256(d.protocol).toHexString().lower()
+        && d.streamId == streamId
+        && isId(d.seismicStreamId)
+        && d.authorUid == me()
+        && d.registeredAt == request.time;
+    }
+
+    match /streams/{streamId}/plans/{hash} {
+      allow get: if signedIn() && canReadStation(streamDoc(streamId).data.stationId);
+      allow list: if signedIn() && request.query.limit <= 100
+        && canReadStation(streamDoc(streamId).data.stationId);
+      allow create: if signedIn()
+        && validPlan(request.resource.data, streamId, hash)
+        && !('deletedAt' in get(stationPath(streamDoc(streamId).data.stationId)).data)
+        && canReadStation(streamDoc(streamId).data.stationId)
+        && canReadStation(streamDoc(request.resource.data.seismicStreamId).data.stationId);
+      allow update, delete: if false;
+    }
+
     // ── Muography hours (spec 0096 FR16) ─────────────────────────────────────────────────────
     //
     // One create-only document per stream, session and UTC hour: tracks per direction bin over the

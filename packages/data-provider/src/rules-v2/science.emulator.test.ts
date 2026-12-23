@@ -2,19 +2,33 @@
  * Rules v2 — recipes, views and derived series (spec 0095 FR11–FR14), with real client identities
  * and negative cases (ADR-009).
  */
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import {
   assertFails,
   assertSucceeds,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
+import {
+  Timestamp,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
 import type { v2 } from "@muonhub/shared";
 import {
   ST_OTHER,
   ST_PRIV,
   S_OTHER,
   S_PRIV,
+  S_PUB,
   UID,
   emulatorOn,
   fsAs,
@@ -186,5 +200,78 @@ describeEmu("streams/{id}/derived", () => {
     await assertSucceeds(getDoc(derivedRef("viewer", S_PRIV)));
     await assertFails(getDoc(derivedRef("stranger", S_PRIV)));
     await assertSucceeds(deleteDoc(derivedRef("owner", S_PRIV)));
+  });
+});
+
+describeEmu("streams/{id}/plans (spec 0115)", () => {
+  const text = `{"particleStreamId":"${S_PRIV}","title":"Prueba — ρ ≠ 0"}`;
+  const hashOf = (t: string): string => createHash("sha256").update(t).digest("hex");
+  const plan = (author: string, over: object = {}) => ({
+    schemaVersion: 2,
+    id: hashOf(text),
+    streamId: S_PRIV,
+    seismicStreamId: S_PUB,
+    protocol: text,
+    authorUid: author,
+    registeredAt: serverTimestamp(),
+    ...over,
+  });
+  const ref = (who: Who, id = hashOf(text), stream = S_PRIV) =>
+    doc(fsAs(env, who), `streams/${stream}/plans/${id}`);
+
+  for (const who of ["owner", "editor", "viewer"] as const)
+    it(`${who} stores a plan once; nobody changes or deletes it`, async () => {
+      await assertSucceeds(setDoc(ref(who), plan(UID[who])));
+      await assertFails(setDoc(ref(who), plan(UID[who])));
+      for (const other of ["owner", who, "admin"] as const) {
+        await assertFails(updateDoc(ref(other), { registeredAt: serverTimestamp() }));
+        await assertFails(deleteDoc(ref(other)));
+      }
+    });
+
+  it("refuses strangers, and a plan in somebody else's name", async () => {
+    await assertFails(setDoc(ref("stranger"), plan(UID.stranger)));
+    await assertFails(setDoc(ref("anon"), plan(UID.owner)));
+    await assertFails(setDoc(ref("editor"), plan(UID.owner)));
+  });
+
+  it("refuses a time the client chose, even the present", async () => {
+    const day = 86_400_000;
+    for (const ms of [now() - day, now(), now() + day])
+      await assertFails(
+        setDoc(ref("owner"), plan(UID.owner, { registeredAt: Timestamp.fromMillis(ms) })),
+      );
+    await assertFails(setDoc(ref("owner"), plan(UID.owner, { registeredAt: now() })));
+  });
+
+  it("refuses an id that is not the hash of the text", async () => {
+    const other = hashOf("other");
+    await assertFails(setDoc(ref("owner", other), plan(UID.owner)));
+    await assertFails(setDoc(ref("owner", other), plan(UID.owner, { id: other })));
+    await assertFails(setDoc(ref("owner"), plan(UID.owner, { protocol: `${text} ` })));
+    const long = "x".repeat(8001);
+    await assertFails(
+      setDoc(ref("owner", hashOf(long)), plan(UID.owner, { id: hashOf(long), protocol: long })),
+    );
+  });
+
+  it("refuses another shape, another stream, and a seismic stream its author cannot read", async () => {
+    await assertFails(setDoc(ref("owner"), plan(UID.owner, { result: "significant" })));
+    await assertFails(setDoc(ref("owner"), plan(UID.owner, { streamId: S_PUB })));
+    await assertFails(setDoc(ref("owner"), plan(UID.owner, { seismicStreamId: S_OTHER })));
+    await assertFails(setDoc(ref("owner"), plan(UID.owner, { seismicStreamId: "none" })));
+    await assertFails(
+      setDoc(ref("owner", hashOf(text), S_OTHER), plan(UID.owner, { streamId: S_OTHER })),
+    );
+  });
+
+  it("is read by the station's readers, at most 100 at a time", async () => {
+    await assertSucceeds(setDoc(ref("owner"), plan(UID.owner)));
+    await assertSucceeds(getDoc(ref("viewer")));
+    await assertFails(getDoc(ref("stranger")));
+    const all = (who: Who) => collection(fsAs(env, who), `streams/${S_PRIV}/plans`);
+    await assertSucceeds(getDocs(query(all("viewer"), limit(100))));
+    await assertFails(getDocs(all("viewer")));
+    await assertFails(getDocs(query(all("stranger"), limit(1))));
   });
 });

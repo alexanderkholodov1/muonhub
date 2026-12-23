@@ -46,8 +46,20 @@ export const enSeismic = {
   "seismic.compare.noSeismic":
     "None of your stations has a seismic sensor yet. A seismic sensor is added like any other device, with a seismic device type.",
   "seismic.compare.range": "Range",
-  "seismic.compare.days": "{days} days",
-  "seismic.compare.load": "Load",
+  "seismic.compare.past": "Last {days} days",
+  "seismic.compare.next": "Next {days} days",
+  "seismic.compare.load": "Store the plan and continue",
+  "seismic.plans": "Stored plans",
+  "seismic.plans.note":
+    "The plan of each analysis is stored before its data are read, with the time of the server. Nobody can change or delete it. For the strongest evidence, choose days to come: the test can be run once they have passed.",
+  "seismic.plans.count": "Plans stored for these two streams: {count}.",
+  "seismic.plans.more": "There may be older ones that are not shown.",
+  "seismic.plans.damaged": "Plans of this particle stream that cannot be read: {count}.",
+  "seismic.plans.item": "{from} to {to}. Stored {at}.",
+  "seismic.plans.before": "Fixed before the data existed.",
+  "seismic.plans.after": "The data already existed.",
+  "seismic.plans.open": "Open",
+  "seismic.plans.waiting": "Can be run when its days have passed.",
   "seismic.compare.particleRate": "Particle rate",
   "seismic.compare.particleUnit": "events/min",
   "seismic.compare.bandRms": "Band-limited RMS, channel 0",
@@ -61,9 +73,12 @@ export const enSeismic = {
   "seismic.compare.reason.no-signal": "Sensor without signal",
   "seismic.compare.reason.no-seismic-data": "No seismic data",
   "seismic.compare.reason.warmup": "Filter warm-up",
-  "seismic.protocol": "Fixed protocol, existing data",
-  "seismic.protocol.note":
-    "The protocol, this span and these streams were fixed before any result was computed, but the data already existed. Its hash identifies exactly what was tested. Trying another range or stream is a new trial, and the more trials, the easier it is to find a low p-value by chance.",
+  "seismic.protocol": "Fixed plan",
+  "seismic.protocol.noteBefore":
+    "The server stored this plan before its days began, so nobody could have seen the data. Its hash identifies exactly what is tested. Every other plan for these streams is one more trial.",
+  "seismic.protocol.noteAfter":
+    "The server stored this plan before MuonHub read the data for it, but the data already existed and may have been seen. Its hash identifies exactly what is tested. Another range or stream is a new trial, and the more trials, the easier it is to find a low p-value by chance.",
+  "seismic.protocol.registered": "Stored",
   "seismic.protocol.hash": "Protocol hash",
   "seismic.protocol.template": "Template hash",
   "seismic.protocol.family": "Trials in the family",

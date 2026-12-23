@@ -162,6 +162,26 @@ export const DerivedSeriesSchema = z
     }
   });
 
+/** Longest canonical text of a seismic plan; today's templates take about 1.5 kB. */
+export const MAX_PLAN_TEXT = 8000;
+
+/**
+ * The plan of a seismic analysis as it is asked to be stored (spec 0115): the canonical text of its
+ * protocol, whose SHA-256 is the id. Append-only at `streams/{streamId}/plans/{id}`.
+ */
+export const NewSeismicPlanSchema = z.strictObject({
+  schemaVersion: SchemaVersionSchema,
+  id: z.string().regex(/^[0-9a-f]{64}$/),
+  /** The particle stream. */
+  streamId: StreamIdSchema,
+  seismicStreamId: StreamIdSchema,
+  protocol: z.string().min(2).max(MAX_PLAN_TEXT),
+  authorUid: UidSchema,
+});
+
+/** A stored plan. `registeredAt` is written by the server; nobody chooses it. */
+export const SeismicPlanSchema = NewSeismicPlanSchema.extend({ registeredAt: EpochMsSchema });
+
 /** Document id of a versioned recipe or view. */
 export function versionedDocId(id: string, version: number): string {
   return `${id}_v${version}`;
@@ -171,3 +191,5 @@ export type RecipeStep = z.infer<typeof RecipeStepSchema>;
 export type Recipe = z.infer<typeof RecipeSchema>;
 export type View = z.infer<typeof ViewSchema>;
 export type DerivedSeries = z.infer<typeof DerivedSeriesSchema>;
+export type NewSeismicPlan = z.infer<typeof NewSeismicPlanSchema>;
+export type SeismicPlan = z.infer<typeof SeismicPlanSchema>;
