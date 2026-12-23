@@ -9,6 +9,7 @@
  * Firebase configuration the data stays local (nothing is uploaded).
  */
 import { mkdirSync } from "node:fs";
+import { uptime } from "node:os";
 import { v2 as dp } from "@muonhub/data-provider";
 import { v2 } from "@muonhub/shared";
 import { createSystemClockProbe } from "../clock/clock.js";
@@ -24,6 +25,7 @@ import { AuthManager } from "../sync/auth.js";
 import { createFileCredentialStore } from "../sync/credentials.js";
 import { newSessionId } from "../session/pipeline.js";
 import { SampledIngest } from "./ingest.js";
+import { recoverSampledSessions } from "./recovery.js";
 import { runSampled } from "./runner.js";
 import { SampledStore } from "./store.js";
 import { SampledUploader } from "./uploader.js";
@@ -32,7 +34,7 @@ const PRESETS = ["quiet", "events", "disruptions"] as const;
 
 export async function runSampledCommand(
   configPath: string,
-  options: { retentionDays?: number; print: (line: string) => void },
+  options: { retentionDays?: number; print: (line: string) => void; signal?: AbortSignal },
 ): Promise<number> {
   const config = await loadConfig(configPath);
   mkdirSync(config.stateDir, { recursive: true, mode: 0o700 });
@@ -70,6 +72,8 @@ export async function runSampledCommand(
     };
   }
   const store = new SampledStore(await openNodeSqlite(stateFile(config, "sampled.db")));
+  for (const id of recoverSampledSessions(store, Date.now() - uptime() * 1000))
+    options.print(`closed a session left open by a crash: ${id}`);
   const reporter = new Reporter(createLogger({ level: config.logLevel }));
   let uploader: SampledUploader | null = null;
   const fb = config.firebase;
@@ -103,7 +107,7 @@ export async function runSampledCommand(
     auth.start();
     const restored = await auth.restore();
     options.print(`sign-in: ${restored} (data is stored locally in any case)`);
-    uploader = new SampledUploader({ store, provider, streamId });
+    uploader = new SampledUploader({ store, provider, streamId, session: () => auth.validate() });
   } else {
     options.print("no binding or Firebase configuration: the data stays on this machine");
   }
@@ -122,6 +126,7 @@ export async function runSampledCommand(
     source,
     store,
     uploader,
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
     ...(options.retentionDays === undefined ? {} : { retentionDays: options.retentionDays }),
     ingest: new SampledIngest({
       store,

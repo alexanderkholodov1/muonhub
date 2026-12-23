@@ -84,8 +84,12 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     case "sampled": {
       const days = flag(args, "--retention-days");
+      const stop = new AbortController();
+      process.once("SIGTERM", () => stop.abort());
+      process.once("SIGINT", () => stop.abort());
       return runSampledCommand(configPath(args), {
         print: out,
+        signal: stop.signal,
         ...(days === undefined ? {} : { retentionDays: Number(days) }),
       });
     }

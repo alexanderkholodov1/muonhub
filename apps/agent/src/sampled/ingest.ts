@@ -24,6 +24,7 @@ import {
 import { v2 } from "@muonhub/shared";
 import { LineFramer } from "../framing/framer.js";
 import { createFrameParser, type FrameParser } from "./frames.js";
+import { sampledCloudCounters } from "./recovery.js";
 import type { SampledCounters, SampledSessionRow, SampledStore } from "./store.js";
 
 /** Largest disagreement (ms) between the device's counter and the host's clock. */
@@ -158,16 +159,6 @@ export class SampledIngest {
     return `${rate.toFixed(3)} samples/s received and the device type declares ${this.rateHz}: samples are being lost or the declared rate is wrong; minutes whose count does not match are discarded`;
   }
 
-  private cloudCounters(): v2.SessionCounters {
-    const c = this.session.counters;
-    return {
-      completeMinutes: c.completeMinutes,
-      discardedPartialMinutes: c.discardedMinutes,
-      quarantinedLines: c.malformedLines,
-      eventIdGaps: 0,
-    };
-  }
-
   /** Feeds one read of the source. */
   push(bytes: Uint8Array, hostTs: number): void {
     if (this.closed) throw new Error("the session is closed");
@@ -256,7 +247,11 @@ export class SampledIngest {
     this.releaseGap();
     const endedAt = Math.max(at, this.session.startedAt);
     this.session = { ...this.session, endedAt, endReason: reason };
-    const end = { endedAt, endReason: reason, counters: this.cloudCounters() };
+    const end = {
+      endedAt,
+      endReason: reason,
+      counters: sampledCloudCounters(this.session.counters),
+    };
     this.o.store.transaction(() => {
       this.o.store.upsertSession(this.session);
       this.o.store.enqueue(

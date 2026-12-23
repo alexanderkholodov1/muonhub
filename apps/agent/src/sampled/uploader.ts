@@ -5,8 +5,9 @@
  *  - transient (`unavailable`, `rate-limited`, `outcome-unknown`, `unauthenticated`, `internal`)
  *    → retried with exponential backoff (max 5 min); write-once keys make a replay harmless;
  *  - a stored minute/event of the same session → our own earlier write: uploaded;
+ *  - a denial while the account's session is not known to be good → nothing is parked, all waits;
  *  - anything else (denied, invalid, a different session at the key) → parked with its reason,
- *    counted, never retried blindly, never dropped.
+ *    counted, never retried blindly, never dropped. An unreadable record never holds its batch.
  *
  * Order: session start, then minutes and events, then the session end once nothing of the session
  * is pending.
@@ -43,6 +44,8 @@ type Provider = Pick<
 
 export class SampledUploader {
   private readonly now: () => number;
+  /** Items set aside before sending: a failure of their batch does not touch them again. */
+  private readonly unreadable = new Set<number>();
 
   constructor(
     private readonly o: {
@@ -50,6 +53,8 @@ export class SampledUploader {
       provider: Provider;
       streamId: string;
       now?: () => number;
+      /** Is the account's session good? Without it every denial is final. */
+      session?: () => Promise<"valid" | "invalid" | "unknown">;
     },
   ) {
     this.now = o.now ?? Date.now;
@@ -57,22 +62,26 @@ export class SampledUploader {
 
   async flushOnce(): Promise<SampledFlushResult> {
     const result: SampledFlushResult = { uploaded: 0, retried: 0, parked: 0 };
+    if (this.o.store.outboxCounts().pending === 0 || !(await this.sessionGood())) return result;
     for (const kind of SAMPLED_OUTBOX_KINDS) {
       for (let round = 0; round < 40; round++) {
-        const items = this.o.store.pending(
-          kind,
-          this.now(),
-          kind === "sampled-minute" || kind === "seismic-event" ? BATCH : 1,
-        );
+        const items = this.o.store.pending(kind, this.now(), kind === "session-start" ? 1 : BATCH);
+        // One end at a time; a session still uploading does not hold the end of the others.
         const ready =
-          kind === "session-end" ? items.filter((i) => this.sessionDrained(i.sessionId)) : items;
+          kind === "session-end"
+            ? items.filter((i) => this.sessionDrained(i.sessionId)).slice(0, 1)
+            : items;
         if (ready.length === 0) break;
         const before = { ...result };
         await this.send(kind, ready, result);
-        if (result.uploaded === before.uploaded) break;
+        if (result.uploaded + result.parked === before.uploaded + before.parked) break;
       }
     }
     return result;
+  }
+
+  private async sessionGood(): Promise<boolean> {
+    return this.o.session === undefined || (await this.o.session()) === "valid";
   }
 
   private sessionDrained(sessionId: string): boolean {
@@ -95,19 +104,13 @@ export class SampledUploader {
           await this.sendStart(items[0] as SampledOutboxItem, r);
           return;
         case "sampled-minute":
-          await this.sendWriteOnce(items, r, (payloads) =>
-            this.o.provider.writeSampledMinutes(
-              this.o.streamId,
-              payloads.map((p) => v2.SampledMinuteRecordSchema.parse(p)),
-            ),
+          await this.sendWriteOnce(items, r, v2.SampledMinuteRecordSchema, (records) =>
+            this.o.provider.writeSampledMinutes(this.o.streamId, records),
           );
           return;
         case "seismic-event":
-          await this.sendWriteOnce(items, r, (payloads) =>
-            this.o.provider.writeSeismicEvents(
-              this.o.streamId,
-              payloads.map((p) => v2.SeismicEventSchema.parse(p)),
-            ),
+          await this.sendWriteOnce(items, r, v2.SeismicEventSchema, (records) =>
+            this.o.provider.writeSeismicEvents(this.o.streamId, records),
           );
           return;
         case "session-end":
@@ -119,18 +122,27 @@ export class SampledUploader {
         }
       }
     } catch (error) {
-      if (items.length > 1 && !TRANSIENT.has(dp.mapError(error).code)) {
+      const err = dp.mapError(error);
+      const transient =
+        TRANSIENT.has(err.code) ||
+        (err.code === "permission-denied" && !(await this.sessionGood()));
+      const sent = items.filter((i) => !this.unreadable.has(i.id));
+      if (sent.length > 1 && !transient) {
         // A rejected batch is narrowed to single items so one bad record does not park the rest.
-        for (const item of items) await this.send(kind, [item], r);
+        for (const item of sent) await this.send(kind, [item], r);
         return;
       }
-      this.fail(items, error, r);
+      this.fail(sent, err, transient, r);
     }
   }
 
-  private fail(items: SampledOutboxItem[], error: unknown, r: SampledFlushResult): void {
-    const err = dp.mapError(error);
-    if (TRANSIENT.has(err.code)) {
+  private fail(
+    items: SampledOutboxItem[],
+    err: dp.DataProviderError,
+    transient: boolean,
+    r: SampledFlushResult,
+  ): void {
+    if (transient) {
       for (const i of items) {
         const delay = Math.min(BACKOFF_MAX_MS, 1000 * 2 ** i.attempts);
         this.o.store.markRetry([i.id], `${err.code}: ${err.message}`, this.now() + delay);
@@ -142,19 +154,32 @@ export class SampledUploader {
     r.parked += items.length;
   }
 
-  private async sendWriteOnce(
+  /** The record of an item, or null after setting an unreadable one aside. */
+  private read<T>(
+    item: SampledOutboxItem,
+    schema: { parse(value: unknown): T },
+    r: SampledFlushResult,
+  ): T | null {
+    try {
+      return schema.parse(JSON.parse(item.payload));
+    } catch {
+      this.o.store.park(item.id, "invalid-data: unreadable payload");
+      this.unreadable.add(item.id);
+      r.parked += 1;
+      return null;
+    }
+  }
+
+  private async sendWriteOnce<T>(
     items: SampledOutboxItem[],
     r: SampledFlushResult,
-    write: (payloads: unknown[]) => Promise<dp.WriteMinutesResult>,
+    schema: { parse(value: unknown): T },
+    write: (records: T[]) => Promise<dp.WriteMinutesResult>,
   ): Promise<void> {
-    const parsed: { item: SampledOutboxItem; payload: unknown }[] = [];
+    const parsed: { item: SampledOutboxItem; payload: T }[] = [];
     for (const item of items) {
-      try {
-        parsed.push({ item, payload: JSON.parse(item.payload) as unknown });
-      } catch {
-        this.o.store.park(item.id, "invalid-data: unreadable payload");
-        r.parked += 1;
-      }
+      const payload = this.read(item, schema, r);
+      if (payload !== null) parsed.push({ item, payload });
     }
     if (parsed.length === 0) return;
     const result = await write(parsed.map((p) => p.payload));
@@ -177,8 +202,10 @@ export class SampledUploader {
   }
 
   private async sendStart(item: SampledOutboxItem, r: SampledFlushResult): Promise<void> {
+    const session = this.read(item, v2.SessionSchema, r);
+    if (session === null) return;
     try {
-      await this.o.provider.startSession(v2.SessionSchema.parse(JSON.parse(item.payload)));
+      await this.o.provider.startSession(session);
     } catch (error) {
       if (dp.mapError(error).code !== "already-exists") throw error;
     }
@@ -187,7 +214,9 @@ export class SampledUploader {
   }
 
   private async sendEnd(item: SampledOutboxItem, r: SampledFlushResult): Promise<void> {
-    const end = JSON.parse(item.payload) as dp.SessionEnd;
+    // The provider validates its fields.
+    const end = this.read(item, { parse: (v) => v as dp.SessionEnd }, r);
+    if (end === null) return;
     try {
       await this.o.provider.endSession(this.o.streamId, item.sessionId, end);
     } catch (error) {

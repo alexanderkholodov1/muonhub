@@ -254,6 +254,16 @@ export class SampledStore {
     return this.db.all("SELECT * FROM sampled_sessions WHERE ended_at IS NULL").map(sessionFrom);
   }
 
+  /** Start and end of each block of a session that ends at or after `fromTs`, without its samples. */
+  blockSpans(sessionId: string, fromTs: number): { startTs: number; endTs: number }[] {
+    return this.db
+      .all(
+        "SELECT start_ts, end_ts FROM sample_blocks WHERE session_id = ? AND end_ts >= ? ORDER BY id",
+        [sessionId, fromTs],
+      )
+      .map((r) => ({ startTs: Number(r["start_ts"]), endTs: Number(r["end_ts"]) }));
+  }
+
   /** A minute and its outbox item; "duplicate" when the minute exists (never replaced). */
   commitMinute(streamId: string, record: v2.SampledMinuteRecord): "stored" | "duplicate" {
     const payload = JSON.stringify(record);

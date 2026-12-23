@@ -6,6 +6,7 @@ import { createVirtualSeismometer, type SeismometerConfig } from "@muonhub/simul
 import { openNodeSqlite } from "../store/sqlite.js";
 import { createFrameParser } from "./frames.js";
 import { SampledIngest } from "./ingest.js";
+import { recoverSampledSessions } from "./recovery.js";
 import { runSampled } from "./runner.js";
 import { SampledStore } from "./store.js";
 import { SampledUploader } from "./uploader.js";
@@ -30,7 +31,7 @@ const CONFIG: SeismometerConfig = {
 
 let extra = 0;
 
-async function setup(withProvider: boolean) {
+async function setup(withProvider: boolean, startedAt = T0 + 480_000) {
   const store = new SampledStore(await openNodeSqlite(":memory:"), () => T0);
   const provider = dp.createMemoryProviderV2();
   if (withProvider) await provider.createAccount("seis@example.org", "correct-horse-1");
@@ -43,7 +44,7 @@ async function setup(withProvider: boolean) {
     agentVersion: "test",
     timeProvenance: { source: "gps", offsetMs: 0, measuredAt: T0 },
     synthetic: true,
-    now: () => T0 + 480_000,
+    now: () => startedAt,
   });
   return { store, provider, ingest };
 }
@@ -322,5 +323,137 @@ describe("sampled-stream ingest in the agent", () => {
     ingest.finish("stop");
     expect(() => ingest.push(new Uint8Array([49]), T0)).toThrow(/closed/);
     expect(() => ingest.finish("stop")).toThrow(/already closed/);
+  });
+});
+
+describe("a sampled stream when something fails", () => {
+  const line = (i: number) => ({
+    bytes: new TextEncoder().encode(`${i * 10} 5 1 2\n`),
+    hostReceivedAtMs: T0 + i * 10,
+  });
+
+  it("keeps reading the device while an upload waits for the network", async () => {
+    const { store, ingest } = await setup(false);
+    let clock = T0;
+    let read = 0;
+    let answer: () => void = () => undefined;
+    const network = new Promise<void>((resolve) => (answer = resolve));
+    const provider = {
+      startSession: () => network,
+      endSession: () => network,
+      writeSampledMinutes: () => Promise.reject(new dp.DataProviderError("unavailable")),
+      writeSeismicEvents: () => Promise.reject(new dp.DataProviderError("unavailable")),
+    };
+    async function* chunks() {
+      for (let i = 0; i < 50; i++) {
+        clock += 1000;
+        read += 1;
+        yield line(i);
+      }
+    }
+    const done = runSampled({
+      source: { synthetic: true, [Symbol.asyncIterator]: chunks, close: async () => {} },
+      ingest,
+      store,
+      uploader: new SampledUploader({ store, provider, streamId: STREAM, now: () => clock }),
+      now: () => clock,
+    });
+    await new Promise((r) => setTimeout(r, 200));
+    const readBeforeTheAnswer = read;
+    answer();
+    await done;
+    expect(readBeforeTheAnswer).toBe(50);
+    expect(store.outboxCounts()).toMatchObject({ pending: 0, uploaded: 2 });
+  });
+
+  it("asked to stop, it closes the session instead of leaving it open", async () => {
+    const { store, ingest } = await setup(false);
+    let close: () => void = () => undefined;
+    const closed = new Promise<void>((resolve) => (close = resolve));
+    async function* chunks() {
+      yield line(0);
+      await closed;
+    }
+    const stop = new AbortController();
+    const done = runSampled({
+      source: {
+        synthetic: true,
+        [Symbol.asyncIterator]: chunks,
+        close: async () => {
+          close();
+        },
+      },
+      ingest,
+      store,
+      uploader: null,
+      signal: stop.signal,
+    });
+    setTimeout(() => stop.abort(), 20);
+    await done;
+    expect(store.getSession(SESSION)).toMatchObject({ endReason: "stop" });
+    expect(store.sampleCount()).toBe(1);
+  });
+
+  it("closes at the next start a session that a crash left open, and counts what was lost", async () => {
+    const { store, ingest } = await setup(false, T0);
+    for (let i = 0; i < 15_000; i++) ingest.push(line(i).bytes, line(i).hostReceivedAtMs);
+    expect(store.openSessions()).toHaveLength(1);
+    expect(recoverSampledSessions(store, T0 - 1)).toEqual([SESSION]);
+    expect(store.openSessions()).toEqual([]);
+    // 150 s: two complete minutes; the third only existed in memory.
+    expect(store.getSession(SESSION)).toMatchObject({
+      endedAt: T0 + 149_990,
+      endReason: "unknown",
+      counters: { completeMinutes: 2, discardedMinutes: 1 },
+    });
+    const [item] = store.pending("session-end", 1e15, 5);
+    expect(JSON.parse(item?.payload ?? "")).toMatchObject({
+      endedAt: T0 + 149_990,
+      endReason: "unknown",
+      counters: { completeMinutes: 2, discardedPartialMinutes: 1 },
+    });
+    expect(recoverSampledSessions(store, T0 - 1)).toEqual([]);
+  });
+
+  it("a revoked session sets nothing aside: everything waits until someone signs in", async () => {
+    const { store, ingest } = await setup(false);
+    for (let i = 0; i < 13_000; i++) ingest.push(line(i).bytes, line(i).hostReceivedAtMs);
+    ingest.finish("stop");
+    const waiting = store.outboxCounts().pending;
+    const denied = () => Promise.reject(new dp.DataProviderError("permission-denied"));
+    // Good when the pass begins, revoked when the denial is checked.
+    const answers: ("valid" | "invalid" | "unknown")[] = ["valid", "invalid", "unknown"];
+    let now = T0;
+    const uploader = new SampledUploader({
+      store,
+      provider: {
+        startSession: denied,
+        endSession: denied,
+        writeSampledMinutes: denied,
+        writeSeismicEvents: denied,
+      },
+      streamId: STREAM,
+      now: () => now,
+      session: async () => answers.shift() ?? "valid",
+    });
+    await uploader.flushOnce();
+    await uploader.flushOnce();
+    expect(store.outboxCounts()).toMatchObject({ parked: 0, pending: waiting });
+    // With a good session a denial is final.
+    now += 10 * 60_000;
+    await uploader.flushOnce();
+    expect(store.outboxCounts().parked).toBeGreaterThan(0);
+  });
+
+  it("one unreadable record is set aside; the rest of its batch is uploaded", async () => {
+    const { store, provider, ingest } = await setup(true);
+    store.enqueue(STREAM, "sampled-minute", "1", SESSION, "{}");
+    store.enqueue(STREAM, "session-start", "bad", "bad", "not json");
+    for (let i = 0; i < 13_000; i++) ingest.push(line(i).bytes, line(i).hostReceivedAtMs);
+    ingest.finish("stop");
+    await new SampledUploader({ store, provider, streamId: STREAM, now: () => T0 }).flushOnce();
+    expect(store.outboxCounts()).toMatchObject({ pending: 0, parked: 2 });
+    const page = await provider.readSampledMinutes(STREAM, { fromTs: T0, toTs: T0 + 180_000 });
+    expect(page.items).toHaveLength(2);
   });
 });

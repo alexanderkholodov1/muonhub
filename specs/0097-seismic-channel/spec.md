@@ -201,3 +201,11 @@ consumes the aligned series this spec exposes); translations and polish.
   pause of the device, the minutes stored in those 30 s are placed early by the length of the pause. A
   rate that differs from the declared one is said after five minutes, not only at the end.
 - **FR8:** joint surrogates keep the dependence between series.
+
+## Amendment (2026-12-23, review of the ingest)
+
+- **FR11:** uploads run beside the reading and never hold it: samples not read in time would be lost. An order
+  to stop (SIGTERM, Ctrl+C) ends the session as `stop` and gives the last upload 5 s. A session that a crash
+  left open is closed at the next start (`powerLoss` or `unknown`), at its last sample, and its unstored minutes
+  are counted as discarded. While the account's session is not known to be good, nothing is sent or set aside.
+  An unreadable record is set aside alone; a session still uploading does not hold the end of the others.
