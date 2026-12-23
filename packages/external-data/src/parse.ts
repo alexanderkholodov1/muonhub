@@ -48,6 +48,10 @@ function finish(
   return { ...base, points, skipped };
 }
 
+/** Kp goes from 0 to 9; services print −1 for a value they do not have yet. */
+const kpValue = (v: number | null | undefined): number | null =>
+  v === null || v === undefined || v < 0 || v > 9 ? null : v;
+
 const SwpcKp = z.array(z.looseObject({ time_tag: z.string(), Kp: z.number().nullable() })).min(1);
 
 /** NOAA SWPC `products/noaa-planetary-k-index.json` (objects with `time_tag` and `Kp`). */
@@ -55,7 +59,7 @@ export function parseSwpcKp(input: unknown): ExternalSeries {
   const rows = shape(SwpcKp, input, "the SWPC planetary K index");
   return finish(
     { source: "swpcKp", key: "Kp", unit: "index", cadenceMs: 3 * HOUR_MS },
-    rows.map((r) => ({ t: utc(r.time_tag), v: r.Kp })),
+    rows.map((r) => ({ t: utc(r.time_tag), v: kpValue(r.Kp) })),
   );
 }
 
@@ -68,7 +72,7 @@ export function parseGfzKp(input: unknown): ExternalSeries {
   const d = shape(GfzKp, input, "the GFZ Kp JSON");
   return finish(
     { source: "gfzKp", key: "Kp", unit: "index", cadenceMs: 3 * HOUR_MS },
-    d.datetime.map((t, i) => ({ t: utc(t), v: d.Kp[i] ?? null })),
+    d.datetime.map((t, i) => ({ t: utc(t), v: kpValue(d.Kp[i]) })),
   );
 }
 
@@ -89,7 +93,7 @@ export function parseDonkiGst(input: unknown): ExternalEvent[] {
   const rows = shape(DonkiGst, input, "a DONKI storm list");
   return rows
     .map((r): ExternalEvent => {
-      const kps = (r.allKpIndex ?? []).map((k) => k.kpIndex);
+      const kps = (r.allKpIndex ?? []).map((k) => k.kpIndex).filter((k) => k >= 0 && k <= 9);
       return {
         source: "donkiGst",
         kind: "geomagneticStorm",
@@ -102,10 +106,13 @@ export function parseDonkiGst(input: unknown): ExternalEvent[] {
     .sort((a, b) => a.start - b.start);
 }
 
-const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const NMDB_ROW = /^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d);(.*)$/;
 
-/** NMDB NEST ASCII output: `#` comments, a line of station codes, then `time;v1;v2…` rows. */
+/**
+ * NMDB NEST ASCII output: `#` comments, a line of station codes, then `time;v1;v2…` rows. A station
+ * without a single value in the range comes with no points, after the others; it does not spoil them.
+ */
 export function parseNmdbAscii(text: string): ExternalSeries[] {
   if (text.length > MAX_TEXT) throw new ExternalDataError("too-large", "file too large");
   let stations: string[] | null = null;
@@ -128,15 +135,20 @@ export function parseNmdbAscii(text: string): ExternalSeries[] {
   if (rows.some((r) => r.values.length !== names.length)) {
     throw new ExternalDataError("unexpected-shape", "rows do not match the stations");
   }
-  return names.map((key, j) =>
-    finish(
-      { source: "nmdb", key, unit: "counts/s", cadenceMs: cadenceOf(rows.map((r) => r.t)) },
-      rows.map((r) => {
-        const v = r.values[j]!;
-        return { t: r.t, v: NUMBER.test(v) ? Number(v) : null };
-      }),
-    ),
-  );
+  const cadenceMs = cadenceOf(rows.map((r) => r.t));
+  const all = names.map((key, j): ExternalSeries => {
+    const base = { source: "nmdb", key, unit: "counts/s", cadenceMs } as const;
+    const raw = rows.map((r) => {
+      const v = r.values[j]!;
+      return { t: r.t, v: NUMBER.test(v) ? Number(v) : null };
+    });
+    return raw.some((r) => r.v !== null && Number.isFinite(r.v))
+      ? finish(base, raw)
+      : { ...base, points: [], skipped: raw.length };
+  });
+  const live = all.filter((s) => s.points.length > 0);
+  if (live.length === 0) throw new ExternalDataError("empty", "no station has values");
+  return [...live, ...all.filter((s) => s.points.length === 0)];
 }
 
 function cadenceOf(ts: readonly number[]): number {
@@ -167,8 +179,14 @@ export function parseKyotoDst(text: string): ExternalSeries {
     }
     const row = /^\s?(\d{1,2})\s+(-?\d.*)$/.exec(line);
     if (row === null || month === null) continue;
-    // Values are 4 characters wide; negative ones may touch ("-33-131"), which the pattern splits.
-    const values = row[2]!.match(/-?\d+/g) ?? [];
+    // Values are 4 characters wide and may touch: "-33-131" is two, "99999999" two missing hours.
+    const values = (row[2]!.match(/-?\d+/g) ?? []).flatMap((run) => {
+      const cut: string[] = [];
+      let rest = run;
+      for (; rest.replace("-", "").length > 4; rest = rest.slice(0, -4))
+        cut.unshift(rest.slice(-4));
+      return [rest, ...cut];
+    });
     if (values.length !== 24) {
       throw new ExternalDataError("unexpected-shape", `day ${row[1]} has ${values.length} hours`);
     }

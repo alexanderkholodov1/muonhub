@@ -79,6 +79,14 @@ describe("parsers on recorded answers", () => {
     expect(b?.skipped).toBe(1);
     const dst = `JANUARY 2024\n 1${" 9999".repeat(23)}   -5\n`;
     expect(parseKyotoDst(dst).skipped).toBe(23);
+    // As the current month is printed: hours still to come touch, also after a negative value.
+    const month = ` 1  -5 -12-123${"9999".repeat(21)}\n`;
+    const current = parseKyotoDst(`JANUARY 2024\n${month}`);
+    expect(current.points.map((p) => p.v)).toEqual([-5, -12, -123]);
+    expect(current.skipped).toBe(21);
+    expect(
+      parseGfzKp({ Kp: [-1, 3], datetime: ["2024-01-01T00:00:00Z", "2024-01-01T03:00:00Z"] }),
+    ).toMatchObject({ skipped: 1, points: [{ v: 3 }] });
     expect(
       parseSwpcKp([
         { time_tag: "2024-01-01T00:00:00", Kp: null },
@@ -102,6 +110,12 @@ describe("parsers on recorded answers", () => {
     refused(() => parseNmdbAscii("AAAA\n<html>\n"), "unexpected-shape");
     refused(() => parseNmdbAscii("AAAA BBBB\n2024-01-01 00:00:00;1\n"), "unexpected-shape");
     refused(() => parseNmdbAscii("AAAA\n2024-01-01 00:00:00;null\n"), "empty");
+    // One station switched off does not take the others with it.
+    const some = parseNmdbAscii("AAAA BBBB\n2024-01-01 00:00:00;null;5\n");
+    expect(some.map((s) => [s.key, s.points.length, s.skipped])).toEqual([
+      ["BBBB", 1, 0],
+      ["AAAA", 0, 1],
+    ]);
     refused(() => parseKyotoDst(" 1  -5\n"), "unexpected-shape");
     refused(() => parseKyotoDst("MAY 2024\n 1  -5  -6\n"), "unexpected-shape");
     refused(() => parseNmdbAscii("x".repeat(5_000_001)), "too-large");
@@ -193,7 +207,46 @@ describe("Forbush-decrease detector", () => {
       expect(p.v).toBeCloseTo([-10, 0, 10][i]!, 12),
     );
     expect(relativeToMedian([])).toEqual([]);
-    expect(relativeToMedian(hourly([0, 0])).map((p) => p.v)).toEqual([0, 0]);
+    expect(relativeToMedian(hourly([0, 0, 5]))).toEqual([]);
+  });
+
+  it("finds nothing in counting noise, nor in an instrument that stops", () => {
+    let seed = 1;
+    const uniform = (): number => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed / 2_147_483_647;
+    };
+    const normal = (): number =>
+      Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
+    let found = 0;
+    for (let trial = 0; trial < 200; trial++) {
+      // 30 days of a steady 2.4 s⁻¹: one hour scatters 1.08 %.
+      const points = Array.from({ length: 720 }, (_, i) => {
+        const n = 8640 + Math.sqrt(8640) * normal();
+        return { t: i * HOUR_MS, v: n / 3600, sigma: Math.sqrt(n) / 3600 };
+      });
+      found += detectForbushDecreases(points, { thresholdPct: 1 }).length;
+    }
+    expect(found).toBe(0);
+    const glitch = hourly([...Array(40).fill(100), 0, 0, 0, 0, NaN, 40, ...Array(40).fill(100)]);
+    expect(detectForbushDecreases(glitch)).toEqual([]);
+  });
+
+  it("finds a real 5 % decrease of a small detector, and stays fast on minutes", () => {
+    const points = Array.from({ length: 200 }, (_, i) => {
+      const v = 2.4 * (i >= 100 && i < 130 ? 0.95 : 1);
+      return { t: i * HOUR_MS, v, sigma: Math.sqrt(v * 3600) / 3600 };
+    });
+    expect(detectForbushDecreases(points, { thresholdPct: 1 })).toMatchObject([
+      { crossing: 100 * HOUR_MS },
+    ]);
+    const minutes = Array.from({ length: 30 * 1440 }, (_, i) => ({
+      t: i * 60_000,
+      v: 100 + (i % 7),
+    }));
+    const start = performance.now();
+    expect(detectForbushDecreases(minutes)).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(5000); // it took 56 s
   });
 });
 

@@ -6,6 +6,8 @@ export interface ExternalPoint {
   /** Start of the interval the value describes (epoch ms, UTC). */
   readonly t: number;
   readonly v: number;
+  /** Its 1σ counting uncertainty, when known. */
+  readonly sigma?: number;
 }
 
 export interface ExternalSeries {
@@ -15,7 +17,10 @@ export interface ExternalSeries {
   readonly unit: "index" | "nT" | "counts/s";
   /** Nominal spacing of the points (ms). */
   readonly cadenceMs: number;
-  /** Sorted by time, one point per interval; missing values are left out, never invented. */
+  /**
+   * Sorted by time, one point per interval; missing values are left out, never invented. Empty only
+   * for a station without values in a file where others have them.
+   */
   readonly points: readonly ExternalPoint[];
   /** Values the source marked missing or that were not finite numbers. */
   readonly skipped: number;
