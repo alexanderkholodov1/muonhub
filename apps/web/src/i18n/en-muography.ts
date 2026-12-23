@@ -62,8 +62,9 @@ export const enMuography = {
   "muography.opacity": "Opacity (g/cm², standard rock)",
   "muography.opacity.note":
     "First-order opacity from the transmission of each direction, assuming standard rock. An empty cell has no value: point at it to see the limit the data give, if any.",
-  "muography.opacity.atLeast": "at least {value} (no track came through)",
-  "muography.opacity.atMost": "at most {value} (as many tracks as under the open sky)",
+  "muography.opacity.atLeast": "at least {value} (95 % confidence; no track came through)",
+  "muography.opacity.atMost":
+    "at most {value} (95 % confidence; as many tracks as under the open sky)",
   "muography.opacity.inconsistent": "more tracks than under the open sky: the runs do not match",
   "muography.grid.axes":
     "Rows: X offset Δi. Columns: Y offset Δj. The centre is the telescope's axis.",

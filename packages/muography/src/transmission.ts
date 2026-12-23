@@ -16,7 +16,15 @@ import type { BinQuadrature } from "./acceptance.js";
 import type { DirectionPoint } from "./geometry.js";
 import type { IntegralFluxTable } from "./flux.js";
 import { minimumMomentum } from "./opacity.js";
-import { clopperPearson, CL_1SIGMA, type Interval } from "./stats.js";
+import {
+  clopperPearson,
+  CL_1SIGMA,
+  CL_3SIGMA,
+  CL_95,
+  incompleteBeta,
+  inverseIncompleteBeta,
+  type Interval,
+} from "./stats.js";
 
 export interface TransmissionResult {
   readonly value: number | null;
@@ -25,6 +33,8 @@ export interface TransmissionResult {
   readonly relativeErrorLargeCount: number | null;
   readonly nTarget: number;
   readonly nSky: number;
+  /** Share of the target's run in N_t + N_s if the target were open sky: r·k / (1 + r·k). */
+  readonly openSkyShare: number;
 }
 
 export function transmissionRatio(
@@ -52,6 +62,7 @@ export function transmissionRatio(
     relativeErrorLargeCount: nTarget > 0 && nSky > 0 ? Math.sqrt(1 / nTarget + 1 / nSky) : null,
     nTarget,
     nSky,
+    openSkyShare: (r * k) / (1 + r * k),
   };
 }
 
@@ -87,8 +98,9 @@ export const OPACITY_SEARCH_MAX = 1e6;
  * - `value`: an estimate with its interval.
  * - `lower-limit` / `upper-limit`: the data only bound the opacity from that side (no track came
  *   through; or no fewer than under the open sky, within the errors).
- * - `inconsistent`: significantly more tracks than under the open sky; no opacity explains it.
- * - `not-computable`: no tracks, or a direction that sees no sky.
+ * - `inconsistent`: more tracks than under the open sky at 3σ; no opacity explains it. (At 1σ the same
+ *   sky seen twice would be called inconsistent in about 15 % of the bins.)
+ * - `not-computable`: no tracks, too few to bound anything, or a direction that sees no sky.
  */
 export type OpacityKind =
   "value" | "lower-limit" | "upper-limit" | "inconsistent" | "not-computable";
@@ -100,6 +112,7 @@ export interface OpacityResult {
   /** Interval mapped from the transmission interval (lower from the upper T). */
   readonly lower: number | null;
   readonly upper: number | null;
+  /** Of a value, the central level of its interval; of a limit, its one-sided level (`CL_95`). */
   readonly cl: number;
 }
 
@@ -110,6 +123,33 @@ const noOpacity = (kind: OpacityKind, cl: number): OpacityResult => ({
   upper: null,
   cl,
 });
+
+/** Whether the target's run has more tracks than the open sky allows (central 99.73 % interval). */
+const exceedsOpenSky = (nTarget: number, nSky: number, openSkyShare: number): boolean =>
+  clopperPearson(nTarget, nTarget + nSky, CL_3SIGMA).lower > openSkyShare;
+
+/** Transmission from the target's share p of all the tracks. */
+const transmissionOfShare = (p: number, openSkyShare: number): number =>
+  p >= 1 ? Infinity : (p / (1 - p)) * ((1 - openSkyShare) / openSkyShare);
+
+/**
+ * One-sided 95 % lower limit of T when T ≤ 1 (CLs; A. L. Read, J. Phys. G 28 (2002) 2693): the T with
+ * P(N_t ≥ n | T) = 5 % of P(N_t ≥ n | open sky). The plain limit is above 1 after an upward fluctuation
+ * of 1.64σ and would say "at most 0 g/cm²"; this one stays below 1 and covers at least 95 %.
+ */
+function lowerLimitOfTransmission(t: TransmissionResult): number {
+  if (t.nTarget === 0) return 0;
+  const a = t.nTarget;
+  const b = t.nSky + 1;
+  const tail = (1 - CL_95) * incompleteBeta(t.openSkyShare, a, b);
+  return transmissionOfShare(inverseIncompleteBeta(tail, a, b), t.openSkyShare);
+}
+
+/** One-sided 95 % upper limit of T (Clopper–Pearson). */
+function upperLimitOfTransmission(t: TransmissionResult): number {
+  if (t.nSky === 0) return Infinity;
+  return transmissionOfShare(inverseIncompleteBeta(CL_95, t.nTarget + 1, t.nSky), t.openSkyShare);
+}
 
 /**
  * Invert the bin's model transmission for a single value (monotone decreasing in X): 0 for T ≥ 1 and
@@ -149,15 +189,22 @@ export function invertOpacity(
   const cl = t.interval.cl;
   const sees = binModelTransmission(q, table, 0, detectorOpacityGcm2) !== null;
   if (!sees || t.nTarget + t.nSky === 0) return noOpacity("not-computable", cl);
-  if (t.interval.lower > 1) return noOpacity("inconsistent", cl);
+  if (exceedsOpenSky(t.nTarget, t.nSky, t.openSkyShare))
+    return noOpacity("inconsistent", CL_3SIGMA);
   const at = (transmission: number): number =>
     opacityForTransmission(q, table, transmission, detectorOpacityGcm2);
-  const lower = at(t.interval.upper);
-  const upper = at(t.interval.lower);
   const value = t.value === null ? 0 : at(t.value);
-  if (value === 0) return { ...noOpacity("upper-limit", cl), upper: finite(upper) };
-  if (!Number.isFinite(value)) return { ...noOpacity("lower-limit", cl), lower: finite(lower) };
-  return { kind: "value", value, lower, upper: finite(upper), cl };
+  if (value === 0) {
+    const upper = Math.max(OPACITY_SEARCH_MIN, at(lowerLimitOfTransmission(t)));
+    return { ...noOpacity("upper-limit", CL_95), upper: finite(upper) };
+  }
+  if (!Number.isFinite(value)) {
+    const lower = at(upperLimitOfTransmission(t));
+    if (lower === 0) return noOpacity("not-computable", cl);
+    return { ...noOpacity("lower-limit", CL_95), lower: finite(lower) };
+  }
+  const lower = at(t.interval.upper);
+  return { kind: "value", value, lower, upper: finite(at(t.interval.lower)), cl };
 }
 
 const finite = (v: number): number | null => (Number.isFinite(v) ? v : null);
@@ -171,6 +218,9 @@ export interface RegionBinData {
 /**
  * Maximum-likelihood common opacity of a region of bins (conditional binomial likelihood of each
  * bin), with the interval where −2ΔlnL ≤ 1 (68.3 %). Scan on a log grid, then golden refinement.
+ * Limits are one-sided at 95 %: the upper one where −2ΔlnL from the best opacity ≥ 0 reaches 2.71
+ * (Cowan et al., Eur. Phys. J. C 71 (2011) 1554); the lower one, without tracks, where the
+ * probability of seeing none falls to 5 %.
  */
 export function regionOpacity(
   bins: readonly RegionBinData[],
@@ -187,9 +237,8 @@ export function regionOpacity(
   if (seen.length === 0) return noOpacity("not-computable", CL_1SIGMA);
   const nTarget = seen.reduce((s, b) => s + b.nTarget, 0);
   const nSky = seen.reduce((s, b) => s + b.nSky, 0);
-  if (transmissionRatio(nTarget, liveTargetS, nSky, liveSkyS).interval.lower > 1)
-    return noOpacity("inconsistent", CL_1SIGMA);
   const r = liveTargetS / liveSkyS;
+  if (exceedsOpenSky(nTarget, nSky, r / (1 + r))) return noOpacity("inconsistent", CL_3SIGMA);
   const nll = (x: number): number => {
     let s = 0;
     for (const b of seen) {
@@ -222,13 +271,13 @@ export function regionOpacity(
   }
   const xHat = Math.exp((lo + hi) / 2);
   const nMin = nll(xHat);
-  const cross = (from: number, to: number): number => {
+  const cross = (from: number, to: number, rise = 0.5): number => {
     let a = Math.log(from);
     let b = Math.log(to);
-    if (nll(to) - nMin < 0.5) return to;
+    if (nll(to) - nMin < rise) return to;
     for (let i = 0; i < 80; i++) {
       const m = (a + b) / 2;
-      if (nll(Math.exp(m)) - nMin < 0.5) a = m;
+      if (nll(Math.exp(m)) - nMin < rise) a = m;
       else b = m;
     }
     return Math.exp((a + b) / 2);
@@ -237,12 +286,24 @@ export function regionOpacity(
   const lower = cross(xHat, OPACITY_SEARCH_MIN);
   const upper = cross(xHat, OPACITY_SEARCH_MAX);
   // An edge of the search is where the scan stopped, not something that was measured.
-  if (nTarget === 0) return { ...noOpacity("lower-limit", cl), lower };
-  if (best === 0 && lower <= OPACITY_SEARCH_MIN) return { ...noOpacity("upper-limit", cl), upper };
+  if (nTarget === 0) {
+    // Without tracks e^(−nll) is that probability itself, so the limit does not depend on the best X.
+    const limit = cross(OPACITY_SEARCH_MAX, OPACITY_SEARCH_MIN, -Math.log(1 - CL_95) - nMin);
+    return limit > OPACITY_SEARCH_MIN
+      ? { ...noOpacity("lower-limit", CL_95), lower: limit }
+      : noOpacity("not-computable", cl);
+  }
+  if (best === 0 && lower <= OPACITY_SEARCH_MIN) {
+    const limit = cross(xHat, OPACITY_SEARCH_MAX, 2.7055 / 2);
+    return {
+      ...noOpacity("upper-limit", CL_95),
+      upper: limit < OPACITY_SEARCH_MAX ? limit : null,
+    };
+  }
   return {
     kind: "value",
     value: xHat,
-    lower,
+    lower: lower > OPACITY_SEARCH_MIN ? lower : 0,
     upper: upper < OPACITY_SEARCH_MAX ? upper : null,
     cl,
   };

@@ -192,7 +192,12 @@ consumes the aligned series this spec exposes); translations and polish.
   two impossible lines in a row end the session.
 - **FR6:** thresholds are per channel; a channel without signal says so.
 - **FR7:** the default protocol is `EXPLORATORY_TEMPLATE_V2`: Spearman, time as a covariate, and the phase
-  null. Measured false positives: about 5 %, also with a shared drift or daily cycle. Protocols name the
+  null. Measured false positives: about 5 %, also with a shared straight drift or daily cycle; but 7–41 %
+  with 3σ steps at different times in the two series and 14 % with random walks, so the result names a step
+  or a curved drift as a limitation. Protocols name the
   streams they were written for; a covariate absent, constant or present in under 75 % of the minutes is
   left out and stated.
+- **FR11:** a counter that falls behind the host's clock is given 30 s to catch up (a slow read). If it was a
+  pause of the device, the minutes stored in those 30 s are placed early by the length of the pause. A
+  rate that differs from the declared one is said after five minutes, not only at the end.
 - **FR8:** joint surrogates keep the dependence between series.

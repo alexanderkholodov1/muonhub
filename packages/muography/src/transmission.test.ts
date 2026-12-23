@@ -3,6 +3,7 @@ import { binIndex, binQuadrature } from "./acceptance.js";
 import { IntegralFluxTable, USFQ_SITE } from "./flux.js";
 import { plannedMuograph } from "./geometry.js";
 import { minimumMomentum } from "./opacity.js";
+import { lnGamma } from "./stats.js";
 import {
   binModelTransmission,
   exposureForContrast,
@@ -105,6 +106,13 @@ describe("opacity (FR10)", () => {
     );
     expect(() => opacityForTransmission(below, table, 0.5, 10)).toThrow(/no open sky/);
 
+    // Limits state one level, 95 % one-sided: none of 100 tracks means T < 1 − 0.05^(1/100).
+    const none = of(0, 100);
+    expect(none.cl).toBe(0.95);
+    const p = 1 - 0.05 ** (1 / 100);
+    expect(none.lower! / opacityForTransmission(q, table, p / (1 - p), 10)).toBeCloseTo(1, 6);
+    expect(of(0, 1)).toMatchObject({ kind: "not-computable", ...nothing }); // one track bounds nothing
+
     const region = (nTarget: number, nSky: number) =>
       regionOpacity([{ quadrature: q, nTarget, nSky }], 3600, 3600, table, 10);
     expect(regionOpacity([], 1, 1, table, 10)).toMatchObject({
@@ -116,6 +124,45 @@ describe("opacity (FR10)", () => {
     expect(region(0, 100)).toMatchObject({ kind: "lower-limit", value: null, upper: null });
     expect(region(0, 100).lower).toBeGreaterThan(1000);
     expect(region(105, 100)).toMatchObject({ kind: "upper-limit", value: null, lower: null });
+    expect(region(105, 100).cl).toBe(0.95);
+    expect(region(0, 100).lower! / none.lower!).toBeCloseTo(1, 3);
+    expect(region(0, 1)).toMatchObject({ kind: "not-computable", ...nothing });
+  });
+
+  it("the same sky seen twice is almost never inconsistent, and a limit is never zero", () => {
+    // Every outcome of n = 200 tracks split between two equal runs, with its binomial probability.
+    const n = 200;
+    let inconsistent = 0;
+    let previous = Infinity;
+    for (let k = 0; k <= n; k++) {
+      const weight = Math.exp(
+        lnGamma(n + 1) - lnGamma(k + 1) - lnGamma(n - k + 1) - n * Math.log(2),
+      );
+      if (weight < 1e-9) continue;
+      const t = transmissionRatio(k, 3600, n - k, 3600);
+      const bin = invertOpacity(q, table, t, 10);
+      const region = regionOpacity(
+        [{ quadrature: q, nTarget: k, nSky: n - k }],
+        3600,
+        3600,
+        table,
+        10,
+      );
+      expect(region.kind === "inconsistent").toBe(bin.kind === "inconsistent");
+      if (bin.kind === "inconsistent") inconsistent += weight;
+      if (bin.kind !== "upper-limit") continue;
+      expect(bin.upper).toBeGreaterThan(1);
+      expect(region.upper).toBeGreaterThan(1);
+      expect(bin.upper).toBeLessThan(previous); // more tracks, a tighter limit
+      previous = bin.upper!;
+    }
+    expect(inconsistent).toBeGreaterThan(0);
+    expect(inconsistent).toBeLessThan(0.00135);
+  });
+
+  it("a known difference of the open-sky rates enters the decision and the limits", () => {
+    const pointed = transmissionRatio(200, 3600, 100, 3600, { targetOverSkyModelRatio: 2 });
+    expect(invertOpacity(q, table, pointed, 10).kind).toBe("upper-limit");
   });
 
   it("region ML opacity recovers the X behind noiseless expected counts", () => {

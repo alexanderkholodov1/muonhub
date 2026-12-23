@@ -7,12 +7,12 @@
 > timing are not yet identified).
 
 - Result: **all asserted bounds met** (13/13 asserted; 1 reported only)
-- Bounds: `validation/bounds.json`, SHA-256 `ae6ebffdd5d349df213850b1333b4ed8892fa31bb807af264a6a9a786530f9dc`. Declared before run 1 (commit 587b6b2); amendment 1 declared after run 1 (commit c89a7ae), amendment 2 on 2026-12-22 after an independent review and before its run — see `REPORT-run1.md` for the failed pairwise bound.
+- Bounds: `validation/bounds.json`, SHA-256 `ae6ebffdd5d349df213850b1333b4ed8892fa31bb807af264a6a9a786530f9dc`. Declared before run 1 (commit 587b6b2); amendment 1 declared after run 1 (commit c89a7ae), amendment 2 on 2026-12-22 after an independent review and committed together with its run, under the bound of amendment 1 — see `REPORT-run1.md` for the failed pairwise bound.
 - Reconstruction version 1; window 1 µs; max cluster 2; ambiguity "reject"
 - Geometry usfq-muograph-assumed, pointing zenith 60°, azimuth 90°; site 2400 m; detector opacity 10 g/cm²
 - Open sky 10 d: 287720 tracks (6 ambiguous, 10171124 incomplete events); target 10 d: 270776 tracks; planted muons crossing both stations: 353810 (sky), 331929 of 353866 surviving (target)
 - Expected open-sky rate (folded, efficiencies 0.95): 0.3333 s⁻¹
-- Run time 144 s
+- Run time 153 s
 
 ## Checks
 
@@ -33,7 +33,7 @@
 | coverage: seeds whose 68.3 % interval covers the planted inside opacity | 8/8 | ≥ 4 | yes |
 | coverage: mean pull | -0.184 | \|mean\| ≤ 1 | yes |
 
-## Per-bin transmission and opacity (68.3 % intervals; inside bins and the dj = 0 row)
+## Per-bin transmission and opacity (68.3 % intervals, and 95 % one-sided limits where there is no value; inside bins and the dj = 0 row)
 
 | Bin (Δi, Δj) | N sky | N target | T planted | T measured [interval] | X (g/cm²) [interval] | X planted |
 |---|---|---|---|---|---|---|
@@ -49,7 +49,7 @@
 | (1, 0) | 10060 | 9012 | 0.8973 | 0.8958 [0.8828, 0.9090] | 605.1 [560.5, 648.6] | 600 |
 | (1, 1) | 10729 | 9216 | 0.8664 | 0.8590 [0.8468, 0.8714] | 621.0 [586.0, 655.4] | 600 |
 | (2, 0) | 6805 | 6500 | 0.9423 | 0.9552 [0.9386, 0.9720] | 390.7 [309.0, 458.4] | edge |
-| (4, 0) | 1579 | 1626 | 0.9907 | 1.0298 [0.9934, 1.0675] | — [—, 170.6] | 200 |
+| (4, 0) | 1579 | 1626 | 0.9907 | 1.0298 [0.9934, 1.0675] | — [—, 444.8] | 200 |
 
 ## Coverage seeds (inside region, 1 d + 1 d each)
 

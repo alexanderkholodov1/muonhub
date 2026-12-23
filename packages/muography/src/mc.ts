@@ -8,6 +8,7 @@
  *    directions inside the cone that can still reach the rear plane, density ∝ cosα dΩ, at rate
  *    λ = A · I_max · π sin²α_max; each candidate is kept with probability Φ(>p₀, θ)/I_max (thinning),
  *    which yields a Poisson process with the true rate A ∫ Φ(>p₀, θ) cosα dΩ.
+ *    Muons that cross one station only are not generated: single-station rates are understated.
  * 2. The track is propagated straight to every station; a strip fires when the crossing point is
  *    on its sensitive width, with the strip's efficiency; a neighbour fires by crosstalk.
  * 3. An optional target with an opacity map X(direction) absorbs the muon with probability

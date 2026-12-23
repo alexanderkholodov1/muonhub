@@ -257,3 +257,4 @@ export function gaussLegendre(n: number): { nodes: number[]; weights: number[] }
 /** Central confidence levels used in reports. */
 export const CL_1SIGMA = 0.6827;
 export const CL_95 = 0.95;
+export const CL_3SIGMA = 0.9973;

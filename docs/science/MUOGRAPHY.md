@@ -39,7 +39,9 @@ its settings are the same, and an hour cannot be both open sky and target.
    station.
 5. A silence of more than 10 s ends a minute; a shorter one counts as live time. Near the horizon a
    telescope sees about one event per second, so a shorter limit would discard good minutes. A
-   detector that stops for a few seconds therefore lowers the rate unnoticed.
+   detector that stops for a few seconds therefore lowers the rate unnoticed. The limit holds down to about
+  0.7 events per second: at 0.5 per second, minutes with a long natural silence are discarded and the
+  rate of those that remain is too high.
 
 ## Expected open-sky counts (FR5–FR7)
 
@@ -49,7 +51,8 @@ its settings are the same, and an hour cannot be both open sky and target.
 - **Flux model:** Reyna (2006) parametrization of Bugaev et al., `I(p, θ) = cos³θ · I_V(p cos θ)`,
   times the Hebbeker–Timmermans (2002) altitude factor `exp(h / (4900 m + 750 m · p/GeV))`. That
   factor was fitted for p > 10 GeV and h < 1000 m; at 2400 m it is a **declared extrapolation** with a
-  20 % normalization uncertainty.
+  20 % normalization uncertainty. The parametrization is for a flat Earth and degrades beyond about 80°
+  from the vertical: near the horizon, compare only runs of the same directions.
 - **Comparison:** expected counts per bin = model rate × live time; Poisson deviance with the
   normalization fitted and reported, p-value from χ² with nbins − 1 degrees of freedom, and per-bin
   pulls. The p-value is about the shape only: a detector that counts a tenth of what it should has a
@@ -68,11 +71,14 @@ its settings are the same, and an hour cannot be both open sky and target.
   integral flux above that momentum to the open-sky flux above the detector's own threshold. It is
   inverted monotonically and the interval of T is mapped to an interval of X. A mean density needs a
   path length, which MuonHub does not assume.
-- The result says what the data allow: a value; only a **lower limit** (no track came through); only an
-  **upper limit** (as many tracks as under the open sky, within the errors); **inconsistent**
-  (significantly more tracks than under the open sky, which no opacity explains); or **not
-  computable** (no tracks, or a direction below the horizon). An edge of the search is never shown as
-  a number.
+- The result says what the data allow: a value with its 68.3 % interval; only a **lower limit** (no track
+  came through); only an **upper limit** (as many tracks as under the open sky, within the errors);
+  **inconsistent** (more tracks than under the open sky at 3σ, which no opacity explains; the same sky
+  seen twice gives it in under 0.14 % of the directions); or **not computable** (no tracks, too few to
+  bound anything, or a direction below the horizon). An edge of the search is never shown as a number.
+- **Limits are one-sided at 95 % confidence.** The upper limit of one direction uses CLs (Read 2002), so an
+  upward fluctuation of the target's run never gives "at most 0 g/cm²"; that of a region uses the
+  likelihood with the opacity kept ≥ 0.
 - Accidental tracks are in both counts and are not subtracted: they make a thick target look more
   transparent. Their share of each run is stated beside the result.
 - For thin targets the transmission depends on the sub-GeV part of the spectrum, where the model is
@@ -89,6 +95,9 @@ its settings are the same, and an hour cannot be both open sky and target.
   accepts hits in the same or the next microsecond. The estimate takes the clock's tick δ: with
   m = ⌊τc/δ⌋, R = [Πⱼ(1 − e^(−Rⱼ(m+1)δ)) − Πⱼ(1 − e^(−Rⱼmδ))]/δ, up to 3.75 times the continuous
   formula for four planes. In the validation: 37.8 ± 2.2 measured, 43.0 predicted (amendment 2).
+- At high noise the estimate is slightly high, by a fraction of about the total rate of hits × the window.
+- The simulator plants only muons that cross the front plane inside the cone towards the rear one, so its
+  rates of a single station, and the accidentals that come from them, are lower than a real detector's.
 - The feasibility calculator gives, per direction, the open-sky rate, the transmission of a target
   and the live time needed for a chosen relative precision on T. It takes the open sky as perfectly
   known, and its accidentals come from muons only, without detector noise: both make it optimistic.

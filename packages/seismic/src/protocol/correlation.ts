@@ -444,7 +444,7 @@ export function runExploratoryCorrelation(
   );
   if (method.kind === "phase") {
     limitations.push(
-      "The null assumes stationary, roughly Gaussian series: a drift or a few extreme bins can pass for a signal.",
+      "The null assumes stationary, roughly Gaussian series: a step, a curved drift or a few extreme bins can pass for a signal.",
     );
   }
   limitations.push(
