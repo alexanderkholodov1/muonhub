@@ -82,6 +82,10 @@ const derived = (streamId: string, by: string, id = "d1"): v2.DerivedSeries => (
   ts: [0],
   value: [2.4],
   sigma: [0.03],
+  uncorrected: [false],
+  applied: ["deadTime"],
+  notApplied: [],
+  excludedCells: 0,
   createdAt: now() - 1000,
 });
 

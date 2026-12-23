@@ -30,7 +30,7 @@ import {
   nextCalibrationVersion,
   toStored,
 } from "./calibration-helpers";
-import { DAY_MS, HOUR_MS, histogramEdges, readHourEntries } from "./data";
+import { DAY_MS, HOUR_MS, histogramBinning, readHourEntries } from "./data";
 
 function paramLine(
   name: string,
@@ -84,19 +84,21 @@ export function CalibrationManager(props: {
     try {
       const toTs = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
       const fromTs = toTs - days * DAY_MS;
-      const hours = (
-        await Promise.all(props.streamIds.map((id) => readHourEntries(provider, id, fromTs, toTs)))
-      ).flat();
-      const edges = await histogramEdges(provider, props.device);
-      const unit = props.device.saturation?.unit === "adc" ? "adc" : "mV";
+      const perStream = await Promise.all(
+        props.streamIds.map((id) => readHourEntries(provider, id, fromTs, toTs)),
+      );
+      // One stream at a time: hours of two places or setups fitted together give a false β.
+      const hours = perStream.reduce((a, b) => (b.length > a.length ? b : a), []);
+      const binning = await histogramBinning(provider, props.device);
       const out: CalibrationProposal[] = [];
-      if (edges !== undefined) {
-        const h = mergeHourHistograms(hours, edges, unit);
+      if (binning !== undefined) {
+        const h = mergeHourHistograms(hours, binning.edges, binning.unit);
         out.push(proposeNoiseThreshold(h), proposeMpv(h));
       }
       out.push(proposeBeta(hourlyPoints(hours)));
       setProposals(out);
       if (hours.length === 0) setMsg(t("science.cal.noHours"));
+      else if (perStream.filter((h) => h.length > 0).length > 1) setMsg(t("science.cal.oneStream"));
     } catch (e) {
       setMsg(errorMessage(e));
     } finally {

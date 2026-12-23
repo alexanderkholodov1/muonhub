@@ -1270,9 +1270,11 @@ service cloud.firestore {
 
     function validDerived(d, streamId, derivedId) {
       return d.keys().hasAll(['schemaVersion', 'id', 'streamId', 'derived', 'label', 'requestedBy', 'producedBy',
-          'source', 'quantity', 'unit', 'binMs', 'ts', 'value', 'sigma', 'createdAt'])
+          'source', 'quantity', 'unit', 'binMs', 'ts', 'value', 'sigma', 'uncorrected', 'applied',
+          'notApplied', 'excludedCells', 'createdAt'])
         && d.keys().hasOnly(['schemaVersion', 'id', 'streamId', 'derived', 'label', 'requestedBy', 'producedBy',
-          'source', 'quantity', 'unit', 'binMs', 'ts', 'value', 'sigma', 'createdAt'])
+          'source', 'quantity', 'unit', 'binMs', 'ts', 'value', 'sigma', 'uncorrected', 'applied',
+          'notApplied', 'excludedCells', 'effectiveThreshold', 'createdAt'])
         && d.schemaVersion == 2
         && d.id == derivedId && isId(derivedId)
         && d.streamId == streamId
@@ -1287,6 +1289,11 @@ service cloud.firestore {
         && d.ts is list && d.value is list && d.sigma is list
         && d.ts.size() <= 10080
         && d.value.size() == d.ts.size() && d.sigma.size() == d.ts.size()
+        && d.uncorrected is list && d.uncorrected.size() == d.ts.size()
+        && d.applied is list && d.applied.size() <= 16
+        && d.notApplied is list && d.notApplied.size() <= 16
+        && d.excludedCells is int && d.excludedCells >= 0
+        && (!('effectiveThreshold' in d) || d.effectiveThreshold is number)
         && pastMs(d.createdAt);
     }
 

@@ -124,14 +124,17 @@ export function toRecipeCalibrations(cals: readonly v2.Calibration[]): RecipeCal
   }));
 }
 
-/** Histogram edges of the device's type (fixed binning), when it declares them. */
-export async function histogramEdges(
+/** Fixed histogram edges of the device's type and their unit, when it declares them. */
+export async function histogramBinning(
   provider: dp.DataProviderV2,
   device: v2.Device | null,
-): Promise<readonly number[] | undefined> {
+): Promise<{ edges: readonly number[]; unit: "mV" | "adc" } | undefined> {
   if (device === null) return undefined;
   const type = await provider.getDeviceType(device.deviceType.id, device.deviceType.version);
-  return type?.defaults.histogramEdges;
+  const edges = type?.defaults.histogramEdges;
+  if (type === null || edges === undefined) return undefined;
+  const saturation = type.defaults.saturation ?? device.saturation;
+  return { edges, unit: saturation?.unit === "adc" ? "adc" : "mV" };
 }
 
 export interface ViewOption {
@@ -170,20 +173,22 @@ export async function loadRecipeInput(
   toTs: number,
   needHours: boolean,
 ): Promise<RecipeInput> {
-  const [minutes, hours, cals, edges] = await Promise.all([
+  const [minutes, hours, cals, binning] = await Promise.all([
     readMinutes(provider, stream.streamId, fromTs, toTs),
     needHours ? readHours(provider, stream.streamId, fromTs, toTs) : Promise.resolve(undefined),
     stream.device === null
       ? Promise.resolve([])
       : provider.listCalibrations(stream.device.id).then((r) => r.items),
-    needHours ? histogramEdges(provider, stream.device) : Promise.resolve(undefined),
+    needHours ? histogramBinning(provider, stream.device) : Promise.resolve(undefined),
   ]);
   return {
     fromTs,
     toTs,
     minutes,
     ...(hours === undefined ? {} : { hours }),
-    ...(edges === undefined ? {} : { histogramEdges: edges }),
+    ...(binning === undefined
+      ? {}
+      : { histogramEdges: binning.edges, histogramUnit: binning.unit }),
     calibrations: toRecipeCalibrations(cals),
   };
 }

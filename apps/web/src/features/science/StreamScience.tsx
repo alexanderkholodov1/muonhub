@@ -32,7 +32,7 @@ import {
   DAY_MS,
   HOUR_MS,
   appBuild,
-  histogramEdges,
+  histogramBinning,
   loadRecipeInput,
   readHourEntries,
   viewOptions,
@@ -78,13 +78,18 @@ export interface RecipeDraft {
   binMinutes: number;
 }
 
-export function draftToSteps(d: RecipeDraft): v2.RecipeStep[] {
+export function draftToSteps(d: RecipeDraft, unit?: "mV" | "adc"): v2.RecipeStep[] {
   const steps: v2.RecipeStep[] = [];
   if (d.calibration) steps.push({ kind: "calibration", mode: "valid-at-time" });
   if (d.threshold !== "off") {
     steps.push(
       d.threshold === "value"
-        ? { kind: "amplitudeThreshold", source: "value", value: d.thresholdValue }
+        ? {
+            kind: "amplitudeThreshold",
+            source: "value",
+            value: d.thresholdValue,
+            ...(unit === undefined ? {} : { unit }),
+          }
         : { kind: "amplitudeThreshold", source: "calibration" },
     );
   }
@@ -147,7 +152,7 @@ function ViewsPanel({ stream, canWrite }: { stream: StreamOption; canWrite: bool
     if (provider === null || user === null) return;
     setMsg(null);
     try {
-      const steps = draftToSteps(d);
+      const steps = draftToSteps(d, input.histogramUnit);
       const id =
         d.name
           .toLowerCase()
@@ -217,6 +222,11 @@ function ViewsPanel({ stream, canWrite }: { stream: StreamOption; canWrite: bool
         ts: r.points.map((p) => p.start),
         value: r.points.map((p) => p.value),
         sigma: r.points.map((p) => p.sigma),
+        uncorrected: r.points.map((p) => p.uncorrected),
+        applied: [...r.applied],
+        notApplied: [...r.notApplied],
+        excludedCells: r.excludedCells,
+        ...(r.effectiveThreshold === undefined ? {} : { effectiveThreshold: r.effectiveThreshold }),
         createdAt: Date.now(),
       });
       setLabel("");
@@ -533,11 +543,11 @@ function SpectrumPanel({ stream }: { stream: StreamOption }): ReactNode {
       if (provider === null) throw new Error("no provider");
       const toTs = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
       const fromTs = toTs - days * DAY_MS;
-      const [hours, edges] = await Promise.all([
+      const [hours, binning] = await Promise.all([
         readHourEntries(provider, stream.streamId, fromTs, toTs),
-        histogramEdges(provider, stream.device),
+        histogramBinning(provider, stream.device),
       ]);
-      return { hours, edges, fromTs, toTs };
+      return { hours, binning, fromTs, toTs };
     },
   );
   if (res.status === "loading") return <p role="status">{t("state.loading")}</p>;
@@ -546,9 +556,9 @@ function SpectrumPanel({ stream }: { stream: StreamOption }): ReactNode {
       <p className="text-secondary">{t("science.spectrum.unavailable", { error: res.error })}</p>
     );
   }
-  const { hours, edges, fromTs, toTs } = res.data;
-  const unit = stream.device?.saturation?.unit === "adc" ? "adc" : "mV";
-  const h = edges === undefined ? undefined : mergeHourHistograms(hours, edges, unit);
+  const { hours, binning, fromTs, toTs } = res.data;
+  const unit = binning?.unit ?? "mV";
+  const h = binning === undefined ? undefined : mergeHourHistograms(hours, binning.edges, unit);
   const fit = h === undefined || h.status !== "ok" ? undefined : fitMpv(h);
   const centers =
     h === undefined

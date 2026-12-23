@@ -77,11 +77,23 @@ describe("science contracts (spec 0095)", () => {
       ts: [0],
       value: [2.4],
       sigma: [0.02],
+      uncorrected: [false],
+      applied: ["deadTime"],
+      notApplied: [],
+      excludedCells: 0,
       createdAt: 1,
     };
     expect(DerivedSeriesSchema.parse(d).derived).toBe(true);
     expect(() => DerivedSeriesSchema.parse({ ...d, derived: false })).toThrow();
     expect(() => DerivedSeriesSchema.parse({ ...d, value: [] })).toThrow();
+    expect(() => DerivedSeriesSchema.parse({ ...d, uncorrected: [] })).toThrow();
+    const twice = [
+      { kind: "bin", minutes: 5 },
+      { kind: "bin", minutes: 60 },
+    ];
+    expect(() =>
+      DerivedSeriesSchema.parse({ ...d, source: { ...d.source, steps: twice } }),
+    ).toThrow();
     expect(() => DerivedSeriesSchema.parse({ ...d, source: { ...d.source, toTs: 0 } })).toThrow();
   });
 });

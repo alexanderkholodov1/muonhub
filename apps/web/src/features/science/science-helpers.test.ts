@@ -58,6 +58,67 @@ describe("compare (spec 0095 FR4–FR7)", () => {
     expect(r.card.inputs).toHaveLength(2);
   });
 
+  it("one bin width for all, bins of one grid, and no hour made of one minute", () => {
+    const data = { fromTs: T0, toTs: T0 + 24 * HOUR, minutes: minutes(1) };
+    const view = (label: string, steps: v2.RecipeStep[], d: typeof data = data) => ({
+      label,
+      streamId: label,
+      viewId: "v",
+      steps,
+      data: d,
+    });
+    for (const [fine, coarse] of [
+      [30, 60],
+      [10, 60],
+    ]) {
+      const r = compare(
+        [
+          view("A", [{ kind: "bin", minutes: fine as number }]),
+          view("B", [{ kind: "bin", minutes: coarse as number }]),
+        ],
+        { ...options, binMinutes: 10 },
+      );
+      expect(r.starts).toHaveLength(24);
+      for (const p of r.ratio) expect(p.value).toBeCloseTo(1, 12);
+      expect(r.series[0]?.map((p) => p.counts)).toEqual(r.series[1]?.map((p) => p.counts));
+      expect(r.notes.join()).toContain("Bins of 60 min");
+    }
+    const late = compare(
+      [view("A", []), view("B", [{ kind: "timeWindow", fromTs: T0 + HOUR / 2 }])],
+      options,
+    );
+    expect(late.starts).toHaveLength(24); // half of the first hour is enough here
+    const sparse = { ...data, minutes: data.minutes.filter((m, i) => i >= 60 || i === 0) };
+    expect(compare([view("A", []), view("B", [], sparse)], options).starts).toHaveLength(23);
+  });
+
+  it("the diurnal profile is that of the view, not of the raw minutes", () => {
+    const beta = -0.2;
+    const wave = minutes(1).map((m, i) => {
+      const pressureHpa = 768 + 5 * Math.sin((2 * Math.PI * i) / 1440);
+      return {
+        ...m,
+        n: Math.round(60_000 * Math.exp((beta / 100) * (pressureHpa - 768))),
+        pressureHpa,
+      };
+    });
+    const data = { fromTs: T0, toTs: T0 + 24 * HOUR, minutes: wave };
+    const steps: v2.RecipeStep[] = [
+      { kind: "pressure", enabled: true, source: "fixed", betaPercentPerHpa: beta, p0Hpa: 768 },
+    ];
+    const r = compare(
+      [
+        { label: "raw", streamId: "a", viewId: "raw", steps: [], data },
+        { label: "corrected", streamId: "a", viewId: "p", steps, data },
+      ],
+      options,
+    );
+    const spread = (i: number): number =>
+      Math.max(...(r.diurnal[i] ?? []).map((b) => Math.abs((b.relative as number) - 1)));
+    expect(spread(0)).toBeGreaterThan(0.008);
+    expect(spread(1)).toBeLessThan(0.0002);
+  });
+
   it("refuses fewer than two series", () => {
     expect(() => compare([], options)).toThrow(RangeError);
   });

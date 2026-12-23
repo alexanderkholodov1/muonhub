@@ -48,7 +48,7 @@ export function readExternalFile(text: string): Loaded {
 }
 
 /**
- * The stream's rate (counts per live second) on bins of `binMs`, only where at least half the bin
+ * The stream's rate (counts per live second, with its counting σ) on bins of `binMs`, only where at least half the bin
  * has minutes. Not corrected for pressure: a pressure change moves the muon rate too.
  */
 export function muonRate(
@@ -60,7 +60,15 @@ export function muonRate(
   if (minutes.length === 0 || toTs <= fromTs) return [];
   const start = Math.floor(fromTs / binMs) * binMs;
   return binSeries(minutes, { fromTs: start, toTs, binMs, minCoverage: 0.5 }).flatMap((b) =>
-    b === undefined || b.liveS <= 0 ? [] : [{ t: b.start, v: b.counts / b.liveS }],
+    b === undefined || b.liveS <= 0
+      ? []
+      : [
+          {
+            t: b.start,
+            v: b.counts / b.liveS,
+            sigma: Math.sqrt(Math.max(b.counts, 1)) / b.liveS,
+          },
+        ],
   );
 }
 

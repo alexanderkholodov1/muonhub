@@ -82,7 +82,10 @@ const UNITS: Record<CompareNormalization, string> = {
 };
 
 /** The view's steps with the comparison's bin width and, if asked, live-time correction. */
-export function stepsFor(steps: readonly v2.RecipeStep[], o: CompareOptions): v2.RecipeStep[] {
+export function stepsFor(
+  steps: readonly v2.RecipeStep[],
+  o: Pick<CompareOptions, "binMinutes" | "liveTime">,
+): v2.RecipeStep[] {
   const viewBin = steps.find((s): s is Extract<v2.RecipeStep, { kind: "bin" }> => s.kind === "bin");
   const minutes = Math.max(o.binMinutes, viewBin?.minutes ?? 1);
   const out: v2.RecipeStep[] = steps.filter((s) => s.kind !== "bin");
@@ -96,8 +99,17 @@ export function compare(inputs: readonly CompareInput[], o: CompareOptions): Com
   if (inputs.length < 2) throw new RangeError("compare needs at least two series");
   const provs: Provenance[] = [];
   const notes: string[] = [];
+  // One bin width for all, the widest any view asks for: half an hour is not compared with an hour.
+  const binMinutes = Math.max(
+    ...inputs.flatMap((inp) =>
+      stepsFor(inp.steps, o).map((s) => (s.kind === "bin" ? s.minutes : 1)),
+    ),
+  );
+  if (binMinutes !== o.binMinutes)
+    notes.push(`Bins of ${binMinutes} min: a view uses them, so every series does.`);
+  const common = { liveTime: o.liveTime, binMinutes };
   const results = inputs.map((inp) => {
-    const r = applyRecipe(inp.data, stepsFor(inp.steps, o));
+    const r = applyRecipe(inp.data, stepsFor(inp.steps, common));
     provs.push(r.provenance);
     for (const n of r.notApplied) notes.push(`${inp.label}: ${n.step} not applied (${n.reason})`);
     if (r.excludedCells > 0)
@@ -105,14 +117,15 @@ export function compare(inputs: readonly CompareInput[], o: CompareOptions): Com
     return r;
   });
   const binMs = Math.max(...results.map((r) => r.binMs));
-  // Coverage: cells over the cells a full bin holds.
-  const present = results.map((r) => {
-    const cellMs = r.cellKind === "hour" ? 3_600_000 : MINUTE_MS;
-    const full = binMs / cellMs;
-    return new Map(
-      r.points.filter((p) => p.cells / full >= o.minCoverage).map((p) => [p.start, p]),
-    );
-  });
+  // Coverage: complete minutes over those a full bin holds (an hour with one minute is not full).
+  const present = results.map(
+    (r) =>
+      new Map(
+        r.points
+          .filter((p) => p.liveS > 0 && (p.nominalS * 1000) / binMs >= o.minCoverage)
+          .map((p) => [p.start, p]),
+      ),
+  );
   const allStarts = new Set<number>();
   for (const r of results) for (const p of r.points) allStarts.add(p.start);
   const starts = [...allStarts].filter((s) => present.every((m) => m.has(s))).sort((a, b) => a - b);
@@ -163,12 +176,19 @@ export function compare(inputs: readonly CompareInput[], o: CompareOptions): Com
     Math.min(5, o.rollingBins),
   );
   const diurnal = inputs.map((inp) => {
+    // The same view as the rest, in the finest bins it allows (hours when it cuts histograms).
+    const hourly = inp.steps.some((s) => s.kind === "amplitudeThreshold");
+    const view = applyRecipe(inp.data, [
+      ...stepsFor(inp.steps, common).filter((s) => s.kind !== "bin"),
+      { kind: "bin", minutes: hourly ? 60 : 1 },
+    ]);
     const d = diurnalProfile(
-      inp.data.minutes.map((m) =>
-        o.liveTime && m.liveMs !== undefined
-          ? { ts: m.ts, n: m.n, liveMs: m.liveMs }
-          : { ts: m.ts, n: m.n },
-      ),
+      view.points.map((p) => ({
+        ts: p.start,
+        n: p.counts,
+        liveMs: p.liveS * 1000,
+        corrected: p.value * p.liveS,
+      })),
       o.offsetMinutes,
     );
     provs.push(d.provenance);
@@ -196,7 +216,7 @@ export function compare(inputs: readonly CompareInput[], o: CompareOptions): Com
       maxLagBins: o.maxLagBins,
       rollingBins: o.rollingBins,
       diurnalOffsetMinutes: o.offsetMinutes,
-      steps: inputs.map((inp) => stepsFor(inp.steps, o)),
+      steps: inputs.map((inp) => stepsFor(inp.steps, common)),
       areasCm2: inputs.map((inp) => inp.areaCm2 ?? null),
     },
     provenances: provs,

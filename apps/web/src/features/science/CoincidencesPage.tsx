@@ -36,7 +36,15 @@ interface Channel {
   role: Role;
 }
 
-const pm = (value: string, sigma: string): string => t("science.pm", { value, sigma });
+/** "value ± σ", or a dash for what the data cannot give. */
+const pmOf = (
+  value: number | undefined,
+  sigma: number | undefined,
+  format: (v: number) => string,
+): string =>
+  value === undefined || sigma === undefined
+    ? t("science.none")
+    : t("science.pm", { value: format(value), sigma: format(sigma) });
 
 const DEFAULT_WINDOWS = "1, 2, 4, 6, 8, 12, 16, 24, 32, 50, 100";
 
@@ -65,6 +73,7 @@ export function CoincidencesPage(): ReactNode {
   const [anyMin, setAnyMin] = useState(1);
   const [maxLag, setMaxLag] = useState(100);
   const [error, setError] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState(0);
   const [result, setResult] = useState<{
     scan: WindowScan;
     delays: DelayHistogram[];
@@ -119,11 +128,14 @@ export function CoincidencesPage(): ReactNode {
   async function loadFiles(files: FileList | null): Promise<void> {
     if (files === null) return;
     const list: Channel[] = [];
+    let left = 0;
     for (const f of [...files]) {
-      const { times } = parseEventFile(await f.text());
+      const { times, skipped: bad } = parseEventFile(await f.text());
+      left += bad;
       list.push({ id: f.name, label: f.name, times, offsetMs: 0, role: "require" });
     }
     setChannels(list);
+    setSkipped(left);
     setResult(null);
   }
 
@@ -282,6 +294,7 @@ export function CoincidencesPage(): ReactNode {
             />
           </label>
           <p className="text-sm text-secondary">{t("science.coinc.filesNote")}</p>
+          {skipped > 0 && <p role="status">{t("science.coinc.skipped", { count: skipped })}</p>}
         </section>
       )}
       {source === "demo" && (
@@ -421,27 +434,29 @@ export function CoincidencesPage(): ReactNode {
               {
                 label: t("science.coinc.observed"),
                 kind: "line",
-                points: result.scan.results.map((r) => ({
-                  x: r.halfWindowMs,
-                  y: r.observed / (r.observationMs / 1000),
-                })),
+                points: result.scan.results.flatMap((r) =>
+                  r.observationMs > 0
+                    ? [{ x: r.halfWindowMs, y: r.observed / (r.observationMs / 1000) }]
+                    : [],
+                ),
               },
               {
                 label: t("science.coinc.accidental"),
                 kind: "line",
-                points: result.scan.results.map((r) => ({
-                  x: r.halfWindowMs,
-                  y: r.accidental / (r.observationMs / 1000),
-                })),
+                points: result.scan.results.flatMap((r) =>
+                  r.accidental === undefined
+                    ? []
+                    : [{ x: r.halfWindowMs, y: r.accidental / (r.observationMs / 1000) }],
+                ),
               },
               {
                 label: t("science.coinc.net"),
                 kind: "points",
-                points: result.scan.results.map((r) => ({
-                  x: r.halfWindowMs,
-                  y: r.netRate,
-                  err: r.netRateSigma,
-                })),
+                points: result.scan.results.flatMap((r) =>
+                  r.netRate === undefined || r.netRateSigma === undefined
+                    ? []
+                    : [{ x: r.halfWindowMs, y: r.netRate, err: r.netRateSigma }],
+                ),
               },
             ]}
             {...(plateau === undefined
@@ -482,9 +497,9 @@ export function CoincidencesPage(): ReactNode {
                         ? t("science.none")
                         : r.accidentalLinear.toFixed(1)}
                     </td>
-                    <td>{pm(r.accidental.toFixed(1), r.accidentalSigma.toFixed(1))}</td>
-                    <td>{pm(r.net.toFixed(1), r.netSigma.toFixed(1))}</td>
-                    <td>{pm(r.netRate.toExponential(3), r.netRateSigma.toExponential(1))}</td>
+                    <td>{pmOf(r.accidental, r.accidentalSigma, (v) => v.toFixed(1))}</td>
+                    <td>{pmOf(r.net, r.netSigma, (v) => v.toFixed(1))}</td>
+                    <td>{pmOf(r.netRate, r.netRateSigma, (v) => v.toExponential(2))}</td>
                   </tr>
                 ))}
               </tbody>

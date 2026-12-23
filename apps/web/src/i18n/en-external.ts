@@ -3,9 +3,11 @@ export const enExternal = {
   "nav.external": "Space weather",
   "external.title": "Space weather and neutron monitors",
   "external.lead":
-    "Put your muon rate beside the geomagnetic indices, solar storms and neutron monitors of the same days.",
+    "Put the charged-particle rate of your detector beside the geomagnetic indices, solar storms and neutron monitors of the same days.",
   "external.notice":
-    "The muon rate here is corrected for dead time but not for pressure, and a pressure change moves it too. A correlation is exploratory: it does not show that one causes the other.",
+    "The detector's rate here is corrected for dead time where the detector measures it, but not for pressure, and a pressure change moves it too. A correlation is exploratory: it does not show that one causes the other.",
+  "external.nominal":
+    "This detector did not report its live time for all of this range: that part has no dead-time correction.",
   "external.streamSection": "Your stream",
   "external.stream": "Stream",
   "external.noStream": "Choose a stream",
@@ -22,9 +24,9 @@ export const enExternal = {
   "external.chartRelative": "Change from the median (%)",
   "external.time": "Time (UTC)",
   "external.percent": "%",
-  "external.muonRate": "Muon rate",
+  "external.muonRate": "Detector rate",
   "external.storm": "Storm (Kp {kp})",
-  "external.fdMuon": "Muon decrease",
+  "external.fdMuon": "Detector decrease",
   "external.fdExternal": "Neutron decrease",
   "external.correlation": "Correlation",
   "external.tooFew": "Only {n} common intervals: too few to correlate.",
@@ -38,7 +40,7 @@ export const enExternal = {
   "external.lagValue": "{hours} h (r = {r})",
   "external.correlationNote":
     "Both series are on the external source's cadence. The p-value uses the effective number of independent intervals (Bretherton et al. 1999); with many lags tried, the strongest one is expected to look stronger than it is.",
-  "external.fdFound": "{count} decreases of the muon rate found (deepest {depth} %).",
+  "external.fdFound": "{count} decreases of the detector's rate found (deepest {depth} %).",
   "external.citations": "Sources",
   "external.error.unexpected-shape":
     "This file or answer is not in the format the source publishes. Download it again from the source's page.",

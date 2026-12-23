@@ -46,8 +46,8 @@ describe("external-data helpers", () => {
     const minutes = Array.from({ length: 120 }, (_, i) => ({ ts: i * MINUTE, n: 60 }));
     const rate = muonRate(minutes, 0, 2 * HOUR, HOUR);
     expect(rate).toEqual([
-      { t: 0, v: 1 },
-      { t: HOUR, v: 1 },
+      { t: 0, v: 1, sigma: 1 / 60 },
+      { t: HOUR, v: 1, sigma: 1 / 60 },
     ]);
     expect(muonRate([], 0, HOUR, HOUR)).toEqual([]);
     expect(muonRate(minutes.slice(0, 20), 0, HOUR, HOUR)).toEqual([]); // under half the hour
@@ -143,7 +143,7 @@ describe("external-data page (spec 0100)", () => {
     expect(r).toBeGreaterThan(0.99);
     // Both series move slowly: few independent hours, so no p-value is claimed.
     expect(screen.getByText(t("external.pNotComputable"))).toBeTruthy();
-    expect(screen.getByText(/decreases of the muon rate found/)).toBeTruthy();
+    expect(screen.getByText(/decreases of the detector's rate found/)).toBeTruthy();
     expect(screen.getByText(/We acknowledge the NMDB database/)).toBeTruthy();
   });
 

@@ -57,7 +57,13 @@ export const RecipeStepSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("bin"), minutes: z.number().int().min(1).max(1440) }),
 ]);
 
-export const RecipeStepsSchema = z.array(RecipeStepSchema).max(16);
+/** Each kind of step at most once: a recipe is applied by kind, so a repeated one would be ignored. */
+export const RecipeStepsSchema = z
+  .array(RecipeStepSchema)
+  .max(16)
+  .refine((steps) => new Set(steps.map((s) => s.kind)).size === steps.length, {
+    message: "a step appears twice",
+  });
 
 const NameSchema = z.string().min(1).max(120);
 
@@ -91,6 +97,15 @@ export const RAW_VIEW_ID = "raw";
 
 export const MAX_DERIVED_POINTS = 10_080;
 
+const StepKindSchema = z.enum([
+  "calibration",
+  "amplitudeThreshold",
+  "deadTime",
+  "pressure",
+  "timeWindow",
+  "bin",
+]);
+
 export const DerivedSeriesSchema = z
   .strictObject({
     schemaVersion: SchemaVersionSchema,
@@ -117,11 +132,30 @@ export const DerivedSeriesSchema = z
     ts: z.array(EpochMsSchema).max(MAX_DERIVED_POINTS),
     value: z.array(z.number()).max(MAX_DERIVED_POINTS),
     sigma: z.array(z.number().nonnegative()).max(MAX_DERIVED_POINTS),
+    /** Per point: true when part of it has no measured live time (no dead-time correction). */
+    uncorrected: z.array(z.boolean()).max(MAX_DERIVED_POINTS),
+    /** What the recipe really did (ADR-006): a requested step may not have been applicable. */
+    applied: z.array(StepKindSchema).max(16),
+    notApplied: z
+      .array(z.strictObject({ step: StepKindSchema, reason: z.string().min(1).max(40) }))
+      .max(16),
+    /** Source cells left out because a step needed something they lack. */
+    excludedCells: z.number().int().nonnegative(),
+    /** Amplitude threshold after snapping to a histogram edge. */
+    effectiveThreshold: z.number().optional(),
     createdAt: EpochMsSchema,
   })
   .superRefine((d, ctx) => {
-    if (d.value.length !== d.ts.length || d.sigma.length !== d.ts.length) {
-      ctx.addIssue({ code: "custom", path: ["value"], message: "ts, value and sigma align" });
+    if (
+      d.value.length !== d.ts.length ||
+      d.sigma.length !== d.ts.length ||
+      d.uncorrected.length !== d.ts.length
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["value"],
+        message: "ts, value, sigma and uncorrected align",
+      });
     }
     if (!(d.source.toTs > d.source.fromTs)) {
       ctx.addIssue({ code: "custom", path: ["source", "toTs"], message: "toTs after fromTs" });

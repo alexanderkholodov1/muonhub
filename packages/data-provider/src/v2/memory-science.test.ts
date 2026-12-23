@@ -48,6 +48,10 @@ const derived = (id: string, createdAt: number): v2.DerivedSeries => ({
   ts: [T0],
   value: [2.4],
   sigma: [0.03],
+  uncorrected: [false],
+  applied: ["deadTime"],
+  notApplied: [],
+  excludedCells: 0,
   createdAt,
 });
 

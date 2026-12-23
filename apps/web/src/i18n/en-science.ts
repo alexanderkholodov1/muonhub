@@ -60,6 +60,7 @@ export const enScience = {
   "science.coinc.title": "Coincidences",
   "science.coinc.intro":
     "Software coincidences between devices on the same computer. Choose the window from the delay histogram: the USB-serial latency can exceed 10 ms. Devices on different computers need GPS-grade time.",
+  "science.coinc.skipped": "{count} lines of the files had no time and were left out.",
   "science.coinc.source": "Event source",
   "science.coinc.source.live": "Live window",
   "science.coinc.source.file": "Local files",
@@ -100,7 +101,7 @@ export const enScience = {
   "science.coinc.plateau": "plateau",
   "science.coinc.result": "Result",
   "science.coinc.noPlateau":
-    "No plateau found: the net rate keeps changing with the window (no true coincidences, or the offsets need correcting).",
+    "No plateau found: the net rate keeps changing with the window, or stays within its uncertainty of zero. Either there are no true coincidences to see in this time, or the offsets need correcting.",
   "science.coinc.netRate":
     "Net coincidence rate {rate} ± {sigma} s⁻¹ (plateau from τc = {window} ms)",
   "science.coinc.delay": "Delay histogram: {channel} − reference",
@@ -108,7 +109,7 @@ export const enScience = {
   "science.coinc.axis.pairs": "Pairs",
   "science.coinc.applyOffset": "Apply offset {offset} ms",
   "science.coinc.honesty":
-    "Accidentals are 2·τc·R₁·R₂ for two channels (exact Poisson form for the net), or measured by shifting channels for other patterns. Coincidence data may be described as muons.",
+    "Accidentals come from the measured rates for two channels, and from shifting the reference in time for other patterns, where a real pair completed by chance also counts as accidental. A plateau is needed to claim true coincidences. Coincident events are mostly muons; a purity above 99 % needs an absorber between the detectors.",
   "science.assembly.title": "Assembly",
   "science.assembly.intro":
     "Positions in cm (z is height) and tilt of each device. Plates are taken as squares of the device's active area.",
@@ -160,6 +161,8 @@ export const enScience = {
   "science.cal.proposals": "Proposals",
   "science.cal.days": "Days of data",
   "science.cal.run": "Run the routines",
+  "science.cal.oneStream":
+    "This device has several streams: only the one with the most hours in this range was used, because places or setups must not be mixed.",
   "science.cal.noHours": "No hourly summaries in this range.",
   "science.cal.routine.noise": "Noise threshold",
   "science.cal.routine.mpv": "MPV (Moyal fit)",

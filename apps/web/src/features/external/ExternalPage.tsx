@@ -107,6 +107,7 @@ export function ExternalPage(): ReactNode {
   const rate = muon === null ? [] : muonRate(muon.minutes, fromTs, toTs, binMs);
   const ext = selected === undefined ? [] : within(selected.points, fromTs, toTs);
   const muonFd = detectForbushDecreases(rate, { thresholdPct: 1 });
+  const nominal = muon?.minutes.some((m) => m.liveMs === undefined) === true;
   const extFd = selected?.source === "nmdb" ? detectForbushDecreases(ext) : [];
   const paired = pairByTime(rate, ext);
   const corr = paired.x.length >= 5 ? correlationTest(paired.x, paired.y) : null;
@@ -150,6 +151,7 @@ export function ExternalPage(): ReactNode {
         <p className="text-secondary">{t("external.lead")}</p>
         <p role="note" className="rounded-md border border-border p-3 text-sm">
           {t("external.notice")}
+          {nominal && ` ${t("external.nominal")}`}
         </p>
       </div>
 
