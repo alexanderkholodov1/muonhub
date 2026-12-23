@@ -54,6 +54,19 @@ function Step([string]$What, [scriptblock]$Action) {
   & $Action
 }
 
+# Any user of the machine may create folders in ProgramData. One made beforehand by somebody else
+# would keep that person's rights and settings, so only what an administrator owns is accepted.
+function Assert-Trusted([string]$Path) {
+  $item = Get-Item -LiteralPath $Path -Force
+  if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+    Die "$Path is a link to another place; remove it and run again"
+  }
+  $owner = (Get-Acl -LiteralPath $Path).GetOwner([Security.Principal.SecurityIdentifier]).Value
+  if ($owner -ne $SidSystem -and $owner -ne $SidAdmins) {
+    Die "$Path belongs to another account ($owner): look at what it holds, move it away and run again"
+  }
+}
+
 # --- checks --------------------------------------------------------------------------------------
 if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") { Die "this installer is for Windows x64; got $env:PROCESSOR_ARCHITECTURE" }
 $IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
@@ -71,6 +84,8 @@ if (-not $DryRun -and (-not $Bundle -or -not (Test-Path -LiteralPath $Bundle -Pa
 }
 if (-not (Get-Command tar.exe -ErrorAction SilentlyContinue)) { Die "tar.exe is required (Windows 10 1803 or later)" }
 if ($NodeVersion -and $NodeVersion -notmatch '^24\.[0-9]+\.[0-9]+$') { Die "-NodeVersion must be 24.x.y" }
+
+if (Test-Path -LiteralPath $Data) { Assert-Trusted $Data }
 
 $Tmp = Join-Path ([IO.Path]::GetTempPath()) ("muonhub-install-" + [Guid]::NewGuid().ToString("N"))
 
@@ -125,6 +140,13 @@ try {
     New-Item -ItemType Directory -Force -Path $Data | Out-Null
     icacls.exe $Data /inheritance:r /grant:r "*${SidSystem}:(OI)(CI)F" "*${SidAdmins}:(OI)(CI)F" "*${SidLocalService}:(OI)(CI)RX" | Out-Null
     if ($LASTEXITCODE -ne 0) { Die "icacls failed on $Data" }
+    Assert-Trusted $Data
+    # Closed now: what was already inside cannot be changed any more, so it is checked here.
+    foreach ($child in Get-ChildItem -LiteralPath $Data -Force) {
+      Assert-Trusted $child.FullName
+      icacls.exe $child.FullName /reset /T /C /Q | Out-Null
+      if ($LASTEXITCODE -ne 0) { Die "icacls failed on $($child.FullName)" }
+    }
     $state = Join-Path $Data "state"
     New-Item -ItemType Directory -Force -Path $state | Out-Null
     icacls.exe $state /grant:r "*${SidLocalService}:(OI)(CI)M" | Out-Null

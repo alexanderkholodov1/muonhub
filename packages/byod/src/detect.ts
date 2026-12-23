@@ -39,7 +39,7 @@ export interface Detection {
   readonly columns: readonly ColumnStat[];
 }
 
-const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const SPLIT: Record<Separator, RegExp> = {
   whitespace: /[\t ]+/,
   tab: /\t/,

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -90,6 +91,21 @@ describe("sealed session bundles (spec 0100 FR7)", () => {
     const extra = await make();
     writeFileSync(join(extra, "notes.txt"), "hi");
     expect(() => readBundle(extra)).toThrow(/exactly/);
+
+    // Sealed again after a change: the numbers are still checked.
+    for (const bad of ["1.5", "-1", "1e300"]) {
+      const resealed = await make();
+      const file = join(resealed, "outbox.jsonl");
+      const text = readFileSync(file, "utf8").replace(/"rev":\d+/, `"rev":${bad}`);
+      writeFileSync(file, text);
+      const sums = join(resealed, "SHA256SUMS");
+      const sum = createHash("sha256").update(text).digest("hex");
+      writeFileSync(
+        sums,
+        readFileSync(sums, "utf8").replace(/^.*outbox\.jsonl$/m, `${sum}  outbox.jsonl`),
+      );
+      expect(() => readBundle(resealed)).toThrow(/not an upload item/);
+    }
 
     const missing = await make();
     rmSync(join(missing, "clock.jsonl"));

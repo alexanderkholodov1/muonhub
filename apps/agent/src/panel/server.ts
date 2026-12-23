@@ -3,7 +3,9 @@
  * header (blocks DNS rebinding); a local access token (0600 file, shown only by
  * `muonhub-agent panel-url`) is exchanged once for an HttpOnly/SameSite=Strict session cookie and
  * never appears in URLs afterwards or in logs; state-changing requests also validate `Origin` and
- * carry a per-session CSRF token. The panel never displays secrets. It is isolated from acquisition:
+ * carry a per-session CSRF token. Browsers send a cookie to every port of a host, so each session
+ * lives under a random path of its own and its cookie is limited to it: another local server never
+ * receives it. The panel never displays secrets. It is isolated from acquisition:
  * a crash or `EADDRINUSE` is logged, shown in status, and retried — recording never stops.
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -37,6 +39,8 @@ export interface PanelDeps {
 export type PanelState = "off" | "listening" | "port busy" | "error";
 
 interface Session {
+  /** Path of the session, `/p/<random>`; every page hangs from it. */
+  base: string;
   csrf: string;
   expires: number;
 }
@@ -160,15 +164,16 @@ export class PanelServer {
     return origin === `http://127.0.0.1:${p}` || origin === `http://localhost:${p}`;
   }
 
-  private cookieSession(req: IncomingMessage): { id: string; s: Session } | null {
+  private cookieSession(req: IncomingMessage, path: string): { id: string; s: Session } | null {
     const raw = req.headers.cookie ?? "";
     for (const part of raw.split(";")) {
       const [k, ...v] = part.trim().split("=");
       if (k === COOKIE) {
         const id = v.join("=");
         const s = this.sessions.get(id);
-        if (s !== undefined && s.expires > (this.d.now ?? Date.now)()) return { id, s };
-        this.sessions.delete(id);
+        if (s === undefined) continue;
+        if (s.expires <= (this.d.now ?? Date.now)()) this.sessions.delete(id);
+        else if (path.startsWith(`${s.base}/`)) return { id, s };
       }
     }
     return null;
@@ -192,7 +197,11 @@ export class PanelServer {
       this.send(res, 403, "text/plain", "Forbidden: unexpected Host");
       return;
     }
-    const url = new URL(req.url ?? "/", "http://localhost");
+    const url = URL.parse(req.url ?? "/", "http://localhost");
+    if (url === null) {
+      this.send(res, 400, "text/plain", "Bad request");
+      return;
+    }
     const method = req.method ?? "GET";
 
     // Token exchange: the only route that works without a session.
@@ -200,7 +209,7 @@ export class PanelServer {
       await this.exchange(url, res);
       return;
     }
-    const session = this.cookieSession(req);
+    const session = this.cookieSession(req, url.pathname);
     if (session === null) {
       this.send(
         res,
@@ -214,6 +223,7 @@ export class PanelServer {
       return;
     }
 
+    const path = url.pathname.slice(session.s.base.length);
     if (method === "POST") {
       if (!this.originOk(req)) {
         this.send(res, 403, "text/plain", "Forbidden: cross-origin request");
@@ -229,14 +239,14 @@ export class PanelServer {
         this.send(res, 403, "text/plain", "Forbidden: missing or wrong CSRF token");
         return;
       }
-      await this.post(url.pathname, form, session.s, res);
+      await this.post(path, form, session.s, res);
       return;
     }
     if (method !== "GET") {
       this.send(res, 405, "text/plain", "Method not allowed");
       return;
     }
-    await this.get(url.pathname, session.s, res);
+    await this.get(path, session.s, res);
   }
 
   private async exchange(url: URL, res: ServerResponse): Promise<void> {
@@ -250,11 +260,17 @@ export class PanelServer {
       return;
     }
     const id = randomBytes(24).toString("hex");
-    this.sessions.set(id, { csrf: randomBytes(24).toString("hex"), expires: now + SESSION_MS });
+    const base = `/p/${randomBytes(16).toString("hex")}`;
+    for (const [old, s] of this.sessions) if (s.expires <= now) this.sessions.delete(old);
+    this.sessions.set(id, {
+      base,
+      csrf: randomBytes(24).toString("hex"),
+      expires: now + SESSION_MS,
+    });
     // The token disappears from the address bar: redirect to a clean URL.
     res.writeHead(303, {
-      location: "/",
-      "set-cookie": `${COOKIE}=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${String(SESSION_MS / 1000)}`,
+      location: `${base}/`,
+      "set-cookie": `${COOKIE}=${id}; HttpOnly; SameSite=Strict; Path=${base}/; Max-Age=${String(SESSION_MS / 1000)}`,
       "cache-control": "no-store",
     });
     res.end();
@@ -262,7 +278,7 @@ export class PanelServer {
 
   private async get(path: string, s: Session, res: ServerResponse): Promise<void> {
     if (path === "/") {
-      this.send(res, 200, "text/html", page("Status", statusBody(this.d.status()), true));
+      this.send(res, 200, "text/html", page("Status", statusBody(this.d.status()), s.base, true));
     } else if (path === "/status.json") {
       this.send(res, 200, "application/json", JSON.stringify(this.d.status()));
     } else if (path === "/outbox") {
@@ -280,8 +296,9 @@ export class PanelServer {
         page(
           "Outbox",
           `<h2>Parked items (${String(items.length)})</h2>${items.length === 0 ? '<p class="ok">None.</p>' : `<table><tr><th>Kind</th><th>Time</th><th>Reason</th><th>Attempts</th></tr>${rows}</table>`}
-<form method="post" action="/outbox/retry"><input type="hidden" name="csrf" value="${esc(s.csrf)}"><button>Retry all parked items</button></form>
-<p><a href="/outbox/export">Export parked items (JSON lines)</a></p>`,
+<form method="post" action="${s.base}/outbox/retry"><input type="hidden" name="csrf" value="${esc(s.csrf)}"><button>Retry all parked items</button></form>
+<p><a href="${s.base}/outbox/export">Export parked items (JSON lines)</a></p>`,
+          s.base,
         ),
       );
     } else if (path === "/outbox/export") {
@@ -325,7 +342,8 @@ export class PanelServer {
         "text/html",
         page(
           "Outbox",
-          `<p>${esc(n)} parked items queued for retry.</p><p><a href="/outbox">Back</a></p>`,
+          `<p>${esc(n)} parked items queued for retry.</p><p><a href="${s.base}/outbox">Back</a></p>`,
+          s.base,
         ),
       );
       return;
@@ -350,7 +368,8 @@ export class PanelServer {
           "text/html",
           page(
             "Setup complete",
-            `<p class="ok">${esc(result.message)}</p><p><a href="/">Status</a></p>`,
+            `<p class="ok">${esc(result.message)}</p><p><a href="${s.base}/">Status</a></p>`,
+            s.base,
           ),
         );
       } else {
@@ -378,6 +397,7 @@ export class PanelServer {
         page(
           "Setup",
           "<p>Cloud sync is not configured on this machine (no Firebase settings in the agent configuration). The agent records locally.</p>",
+          s.base,
         ),
       );
       return;
@@ -393,10 +413,11 @@ export class PanelServer {
         page(
           "Setup - sign in",
           `${msg}<p>Sign in with the MuonHub account this machine will use (a dedicated agent account that the station owner added as an editor is recommended).</p>
-<form method="post" action="/setup/signin">${csrf}
+<form method="post" action="${s.base}/setup/signin">${csrf}
 <label>Email <input name="email" type="email" autocomplete="username" required></label>
 <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
 <button>Sign in</button></form>`,
+          s.base,
         ),
       );
       return;
@@ -420,8 +441,8 @@ export class PanelServer {
       page(
         "Setup",
         `${msg}<p>Signed in as <b>${esc(user)}</b>.</p>
-<form method="post" action="/setup/signout">${csrf}<button>Sign out and forget the credential</button></form>
-<form method="post" action="/setup/bind">${csrf}
+<form method="post" action="${s.base}/setup/signout">${csrf}<button>Sign out and forget the credential</button></form>
+<form method="post" action="${s.base}/setup/bind">${csrf}
 <h2>Station</h2>
 <label>Existing station <select name="stationId"><option value="">- create a new station -</option>${stationOptions}</select></label>
 <p>Or create a new one:</p>
@@ -442,6 +463,7 @@ export class PanelServer {
 <label>Material <input name="material" value="plastic scintillator"></label>
 <label>Orientation <select name="orientation"><option>horizontal</option><option>vertical</option><option>tilted</option></select></label>
 <p><button>Create the stream and save</button></p></form>`,
+        s.base,
       ),
     );
   }

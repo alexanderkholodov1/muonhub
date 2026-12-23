@@ -65,3 +65,12 @@ describe("device-type parser", () => {
     }
   });
 });
+
+describe("hostile lines", () => {
+  it("a long run of digits is refused at once", () => {
+    const parser = createParser(v2.MUNRA);
+    const at = performance.now();
+    expect(parser.parse(`${"1".repeat(200_000)}x\t1\t1`).kind).toBe("malformed");
+    expect(performance.now() - at).toBeLessThan(500);
+  });
+});

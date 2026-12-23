@@ -326,18 +326,39 @@ export class Uploader {
         }
         return "retry";
       }
+      case "not-found": {
+        // A session's counters and end need the session. While its start waits, only they wait; when
+        // the start was rejected or the session is gone, they can never land. Other sessions go on.
+        const item = pending[0];
+        if (!kind.startsWith("session-") || item?.sessionId == null)
+          return this.later(kind, pending, err.code);
+        if (!store.hasPending("session-start", item.sessionId))
+          return this.parkOrIsolate(kind, pending, err.code, "its session is not on the server");
+        store.markRetry(
+          pendingIds,
+          this.note(pending, err.code),
+          this.now() + this.jittered(item.attempts + 1),
+        );
+        return "parked";
+      }
       case "invalid-argument":
       case "invalid-data":
       case "conflict":
       case "already-exists":
         return this.parkOrIsolate(kind, pending, err.code, err.message);
-      default: {
-        const next = this.backoff(kind);
-        store.markRetry(pendingIds, this.note(pending, err.code), next);
-        reporter.report("warn", "upload-failed", `upload failed (${err.code}); retrying`, { kind });
-        return "retry";
-      }
+      default:
+        return this.later(kind, pending, err.code);
     }
+  }
+
+  private later(kind: OutboxKind, items: readonly OutboxItem[], code: string): Outcome {
+    this.o.store.markRetry(
+      items.map((i) => i.id),
+      this.note(items, code),
+      this.backoff(kind),
+    );
+    this.o.reporter.report("warn", "upload-failed", `upload failed (${code}); retrying`, { kind });
+    return "retry";
   }
 
   /**

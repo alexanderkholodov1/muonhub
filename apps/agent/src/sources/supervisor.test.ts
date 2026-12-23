@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SourceSupervisor, type SupervisorHandlers } from "./supervisor.js";
+import { until } from "../testing/harness.js";
 import type { AgentChunk, AgentLineSource, SourceFactory } from "./types.js";
 
 /** A source driven by the test: push chunks, end it, fail it, or leave it silent. */
@@ -117,7 +118,7 @@ describe("SourceSupervisor", () => {
     expect(sup.status).toBe("disconnected");
     expect(events).toContain("lost:error");
     failOpen(2);
-    await wait(80);
+    await until(() => sup.status === "connected");
     expect(events.filter((e) => e === "openFailed").length).toBeGreaterThanOrEqual(2);
     expect(sources).toHaveLength(2);
     expect(sup.status).toBe("connected");

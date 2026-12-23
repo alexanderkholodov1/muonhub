@@ -21,12 +21,13 @@ button{cursor:pointer;background:#27407f} label{display:block;margin-top:8px} na
 code{background:#141b34;padding:1px 4px;border-radius:4px}
 `;
 
-export function page(title: string, body: string, refresh = false): string {
+/** `base` is the path of the session; a page shown without one has no menu. */
+export function page(title: string, body: string, base?: string, refresh = false): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${refresh ? '<meta http-equiv="refresh" content="5">' : ""}
 <title>${esc(title)} - MuonHub agent</title><style>${STYLE}</style></head>
-<body><main><nav><a href="/">Status</a><a href="/outbox">Outbox</a><a href="/setup">Setup</a></nav>
+<body><main>${base === undefined ? "" : `<nav><a href="${base}/">Status</a><a href="${base}/outbox">Outbox</a><a href="${base}/setup">Setup</a></nav>`}
 <h1>${esc(title)}</h1>${body}</main></body></html>`;
 }
 

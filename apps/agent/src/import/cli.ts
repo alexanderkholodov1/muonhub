@@ -34,6 +34,7 @@ import {
   stageFile,
   type StageReport,
 } from "./importer.js";
+import { createStatfsProbe } from "../disk.js";
 import { describeV5, listV5Profiles, stageV5, type V5Report } from "./v5.js";
 
 /** Internal: the file is already on the server (the staging is discarded, exit 0). */
@@ -177,6 +178,7 @@ export async function runImport(args: ImportArgs, d: ImportDeps): Promise<number
       store.setMeta(META.stream, streamId);
       if (staged === null && args.stream === undefined) store.setMeta(META.created, "1");
       try {
+        const disk = createStatfsProbe(config.stateDir);
         report =
           args.v5Profile !== undefined
             ? await stageV5({
@@ -200,6 +202,7 @@ export async function runImport(args: ImportArgs, d: ImportDeps): Promise<number
                 streamId,
                 agentVersion: AGENT_VERSION,
                 gapMs: config.silenceWindowSec * 1000,
+                roomLeft: async () => (await disk.freeBytes()) > config.disk.floorBytes,
                 ...(args.format === undefined ? {} : { format: args.format }),
                 ...(args.utcOffsetMin === undefined ? {} : { utcOffsetMin: args.utcOffsetMin }),
                 ...(args.start === undefined ? {} : { start: args.start }),

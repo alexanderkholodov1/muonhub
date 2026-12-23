@@ -66,6 +66,23 @@ export const FieldMappingSchema = z.strictObject({
   note: z.string().max(500).optional(),
 });
 
+/**
+ * A header pattern runs on every line of a device, on other people's machines. Only patterns whose
+ * cost cannot explode are taken: anchored at the start, no repeated group, no back reference or
+ * lookaround, and at most one unbounded repetition.
+ */
+function safeHeaderPattern(source: string): boolean {
+  const s = source.replace(/\\[^1-9k]/g, "_").replace(/\[\^?[^\]]*\]/g, "_");
+  if (!s.startsWith("^") || /\\|\)[*+?{]|\(\?[^:]/.test(s)) return false;
+  if ((s.match(/[*+]|\{\d+,\}/g) ?? []).length > 1) return false;
+  try {
+    new RegExp(source);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const DeviceTypeSchema = z.strictObject({
   schemaVersion: SchemaVersionSchema,
   id: IdSchema,
@@ -84,7 +101,11 @@ export const DeviceTypeSchema = z.strictObject({
     /** Column separator for the `columns` parser. */
     separator: z.enum(["whitespace", "tab", "comma", "semicolon"]).optional(),
     /** Regular expression (source) identifying header/comment lines to skip. */
-    headerPattern: z.string().max(200).optional(),
+    headerPattern: z
+      .string()
+      .max(200)
+      .refine(safeHeaderPattern, "not a header pattern that can be run safely")
+      .optional(),
     /** Marker that ends a record and splits concatenated records (e.g. "COSMIC"). */
     recordMarker: z.string().max(32).optional(),
     fields: z.array(FieldMappingSchema).min(1).max(256),

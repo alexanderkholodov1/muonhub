@@ -1,4 +1,8 @@
 /** Spec 0104 CA1: paths, socket addresses, the w32tm parser and `usb-serial:` resolution. */
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir, userInfo } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolvePortPath } from "../sources/serial.js";
 import { parseW32tmStatus } from "./clock.js";
@@ -82,4 +86,42 @@ describe("panel-url listener check off Linux", () => {
     );
     expect(mac.ok).toBe(true);
   });
+});
+
+describe.skipIf(process.platform !== "win32")("Windows installer (spec 0104 FR5)", () => {
+  const script = join(import.meta.dirname, "../../deploy/windows/install.ps1");
+  const dryRun = (programData: string) =>
+    spawnSync(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-DryRun"],
+      {
+        env: {
+          // Windows names are one whatever their case; an object would carry both. The module path
+          // is that of the PowerShell the tests may run from, not of this one.
+          ...Object.fromEntries(
+            Object.entries(process.env).filter(
+              ([k]) => !["programdata", "psmodulepath"].includes(k.toLowerCase()),
+            ),
+          ),
+          ProgramData: programData,
+        },
+        encoding: "utf8",
+      },
+    );
+
+  it("refuses a data folder that another account made beforehand", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mh-install-"));
+    try {
+      expect(dryRun(dir).status).toBe(0);
+      const data = join(dir, "MuonHub");
+      mkdirSync(data);
+      // An elevated shell would make it the administrators'; here it belongs to a person.
+      spawnSync("icacls.exe", [data, "/setowner", userInfo().username]);
+      const r = dryRun(dir);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/belongs to another account/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

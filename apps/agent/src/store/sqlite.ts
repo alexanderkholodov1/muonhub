@@ -179,6 +179,9 @@ CREATE TABLE IF NOT EXISTS events_log (
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
+/** Rows of `events_log` kept. */
+export const EVENTS_KEPT = 50_000;
+
 const str = (v: SqlValue | undefined): string => String(v ?? "");
 const num = (v: SqlValue | undefined): number => Number(v ?? 0);
 
@@ -218,6 +221,7 @@ function toOutboxItem(r: Row): OutboxItem {
 export function createSqliteStore(driver: SqlDriver, now: () => number = Date.now): LocalStore {
   driver.exec(SCHEMA);
   let depth = 0;
+  let logged = 0;
 
   const transaction = <T>(fn: () => T): T => {
     if (depth > 0) return fn();
@@ -495,6 +499,12 @@ export function createSqliteStore(driver: SqlDriver, now: () => number = Date.no
         message.slice(0, 1000),
         data === undefined ? null : JSON.stringify(data).slice(0, 4000),
       ]);
+      // The newest are kept, whatever happens; looking now and then is enough.
+      if (logged++ % 500 === 0) {
+        driver.run("DELETE FROM events_log WHERE id <= (SELECT MAX(id) FROM events_log) - ?", [
+          EVENTS_KEPT,
+        ]);
+      }
     },
     recentEvents(limit) {
       return driver

@@ -242,20 +242,27 @@ describe("CA18: local surface", () => {
     // exchange
     const ex = await http(port, `/auth?token=${token}`);
     expect(ex.status).toBe(303);
-    expect(ex.headers["location"]).toBe("/");
+    const base = /^(\/p\/[0-9a-f]{32})\/$/.exec(String(ex.headers["location"]))![1]!;
     const setCookie = String(ex.headers["set-cookie"]);
     expect(setCookie).toMatch(/HttpOnly/);
     expect(setCookie).toMatch(/SameSite=Strict/);
+    // Another server of this machine never receives it.
+    expect(setCookie).toContain(`Path=${base}/;`);
     const cookie = setCookie.split(";")[0]!;
-    const page = await http(port, "/outbox", { headers: { cookie } });
+    // The cookie alone, without the path of its session, opens nothing.
+    expect((await http(port, "/outbox", { headers: { cookie } })).status).toBe(401);
+    expect((await http(port, "/p/0/outbox", { headers: { cookie } })).status).toBe(401);
+    const page = await http(port, `${base}/outbox`, { headers: { cookie } });
     expect(page.status).toBe(200);
     expect(page.body).not.toContain(token);
+    for (const [, link] of page.body.matchAll(/(?:href|action)="([^"]+)"/g))
+      expect(link!.startsWith(`${base}/`)).toBe(true);
     const csrf = /name="csrf" value="([0-9a-f]+)"/.exec(page.body)![1]!;
     const origin = `http://127.0.0.1:${String(port)}`;
     // cross-origin POST
     expect(
       (
-        await http(port, "/outbox/retry", {
+        await http(port, `${base}/outbox/retry`, {
           method: "POST",
           headers: { cookie, Origin: "http://evil.example" },
           body: `csrf=${csrf}`,
@@ -265,7 +272,7 @@ describe("CA18: local surface", () => {
     // missing Origin
     expect(
       (
-        await http(port, "/outbox/retry", {
+        await http(port, `${base}/outbox/retry`, {
           method: "POST",
           headers: { cookie },
           body: `csrf=${csrf}`,
@@ -275,7 +282,7 @@ describe("CA18: local surface", () => {
     // missing / wrong CSRF
     expect(
       (
-        await http(port, "/outbox/retry", {
+        await http(port, `${base}/outbox/retry`, {
           method: "POST",
           headers: { cookie, Origin: origin },
           body: "x=1",
@@ -284,7 +291,7 @@ describe("CA18: local surface", () => {
     ).toBe(403);
     expect(
       (
-        await http(port, "/outbox/retry", {
+        await http(port, `${base}/outbox/retry`, {
           method: "POST",
           headers: { cookie, Origin: origin },
           body: "csrf=wrong",
@@ -294,7 +301,7 @@ describe("CA18: local surface", () => {
     // all correct
     expect(
       (
-        await http(port, "/outbox/retry", {
+        await http(port, `${base}/outbox/retry`, {
           method: "POST",
           headers: { cookie, Origin: origin },
           body: `csrf=${csrf}`,
@@ -302,7 +309,7 @@ describe("CA18: local surface", () => {
       ).status,
     ).toBe(200);
     // status never shows secrets and carries security headers
-    const st = await http(port, "/status.json", { headers: { cookie } });
+    const st = await http(port, `${base}/status.json`, { headers: { cookie } });
     expect(st.headers["cache-control"]).toBe("no-store");
     expect(st.body).not.toContain(token);
     expect(JSON.parse(st.body).device.label).toBeDefined();

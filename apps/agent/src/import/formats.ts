@@ -52,13 +52,40 @@ export function parseZonedInstant(text: string, what: string): number {
     throw new ImportError(`${what} must carry its zone, e.g. 2024-03-01T08:00:00-05:00`);
   }
   const ms = Date.parse(text);
+  const day = /^(\d{4})-(\d{2})-(\d{2})T/.exec(text);
+  if (
+    day !== null &&
+    Number.isNaN(
+      checked(
+        [day[1], day[2], day[3], "0", "0", "0"],
+        Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])),
+      ),
+    )
+  )
+    throw new ImportError(`${what} is not a date that exists: ${text}`);
   if (!Number.isFinite(ms)) throw new ImportError(`${what} is not a valid time: ${text}`);
   return ms;
 }
 
 function localTime(parts: readonly (string | undefined)[], offsetMin: number): number {
   const [y, mo, d, h, mi, s, ms] = parts.map((p) => Number(p ?? 0));
-  return Date.UTC(y!, mo! - 1, d!, h!, mi!, s!, ms!) - offsetMin * 60_000;
+  return checked(parts, Date.UTC(y!, mo! - 1, d!, h!, mi!, s!, ms!)) - offsetMin * 60_000;
+}
+
+/** A date that does not exist (30 February, 25:00) is refused: JavaScript would move it. */
+function checked(parts: readonly (string | undefined)[], ms: number): number {
+  const at = new Date(ms);
+  const read = Number.isFinite(ms)
+    ? [
+        at.getUTCFullYear(),
+        at.getUTCMonth() + 1,
+        at.getUTCDate(),
+        at.getUTCHours(),
+        at.getUTCMinutes(),
+        at.getUTCSeconds(),
+      ]
+    : [];
+  return read.length === 6 && read.every((v, i) => v === Number(parts[i])) ? ms : Number.NaN;
 }
 
 /** A time from a header: zoned, or local with the offset the user gave. */
@@ -71,7 +98,13 @@ function headerTime(text: string, offsetMin: number | undefined): number {
       "the log header's time has no zone: give the lab's --utc-offset (e.g. -05:00)",
     );
   }
-  return localTime([m[1], m[2], m[3], m[4], m[5], m[6], (m[7] ?? "0").padEnd(3, "0")], offsetMin);
+  const at = localTime(
+    [m[1], m[2], m[3], m[4], m[5], m[6], (m[7] ?? "0").padEnd(3, "0")],
+    offsetMin,
+  );
+  if (Number.isNaN(at))
+    throw new ImportError(`the log header's time is not a date that exists: ${text}`);
+  return at;
 }
 
 /** The format of a file from its first non-blank lines. */
@@ -136,7 +169,8 @@ export class LineTimer {
       case "agent-mirror": {
         const m = MIRROR.exec(text);
         if (m === null) return text.trim() === "" ? { kind: "skip" } : { kind: "untimed" };
-        return this.timed(Date.parse(m[1]!), m[2]!);
+        const parts = m[1]!.slice(0, 19).split(/[-T:]/);
+        return this.timed(checked(parts, Date.parse(m[1]!)), m[2]!);
       }
       case "v5-bridge": {
         if (text.startsWith("#") || text.trim() === "") return { kind: "skip" };
@@ -153,6 +187,7 @@ export class LineTimer {
   }
 
   private timed(hostTs: number, text: string): TimedLine {
+    if (Number.isNaN(hostTs)) return { kind: "untimed" };
     this.lastTs = hostTs;
     return { kind: "line", hostTs, text };
   }

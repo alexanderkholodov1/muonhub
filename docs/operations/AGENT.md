@@ -81,7 +81,7 @@ installation is its check.
 ```bash
 sudo muonhub-agent panel-url        # prints http://127.0.0.1:8787/auth?token=...
 muonhub-agent status                # status JSON over /run/muonhub/control.sock (root or group muonhub)
-ssh -L 8787:localhost:8787 <host>   # from your laptop, then open the printed address
+ssh -L 8787:127.0.0.1:8787 <host>   # from your laptop, then open the printed address
 ```
 
 **Panel port protection.** The installer enables `muonhub-agent-panel.socket`; systemd keeps

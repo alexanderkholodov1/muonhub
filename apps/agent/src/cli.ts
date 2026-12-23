@@ -117,7 +117,8 @@ async function main(argv: string[]): Promise<number> {
       }
       const token = readPanelToken(stateFile(config, "panel-token"));
       out(`http://127.0.0.1:${String(config.panel.port)}/auth?token=${token}`);
-      out("From another machine: ssh -L 8787:localhost:8787 <host>, then open the address above.");
+      const p = String(config.panel.port);
+      out(`From another machine: ssh -L ${p}:127.0.0.1:${p} <host>, then open the address above.`);
       return 0;
     }
     case "status": {

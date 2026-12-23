@@ -18,7 +18,7 @@ import { createMemoryCredentialStore } from "../sync/credentials.js";
 import { munraLine } from "../testing/harness.js";
 import { runImport } from "./cli.js";
 import { ImportError, LineTimer, detectFormat, parseUtcOffset } from "./formats.js";
-import { hashFile, refusal, stageFile } from "./importer.js";
+import { hashFile, refusal, stageFile, textLines } from "./importer.js";
 
 const dirs: string[] = [];
 const tempDir = (): string => {
@@ -263,5 +263,49 @@ describe("upload (CA3)", () => {
     w.memory.rtdb.delete(last);
     expect(await w.run(true)).toBe(1);
     expect(w.out.at(-1)).toMatch(/only a part/);
+  });
+});
+
+describe("files that are not what they seem", () => {
+  const collect = async (chunks: string[]): Promise<string[]> => {
+    const out: string[] = [];
+    for await (const l of textLines(
+      (async function* () {
+        for (const c of chunks) yield Buffer.from(c);
+      })(),
+    ))
+      out.push(l);
+    return out;
+  };
+
+  it("reads every line end, also cut between two chunks", async () => {
+    expect(await collect(["a\r", "\nb\rc\n\nd", "e\r"])).toEqual(["a", "b", "c", "", "de"]);
+  });
+
+  it("a line without end never fills the memory, and is counted as unreadable", async () => {
+    const lines = await collect([...Array<string>(200).fill("1".repeat(100_000)), "\n5\n"]);
+    expect(lines.map((l) => l.length)).toEqual([4097, 1]);
+    const { report } = await stage(`${files.mirror()}\n${"9".repeat(1_000_000)}\n`);
+    expect(report).toMatchObject({ dataLines: LINES + 1, untimedLines: 1 });
+  });
+
+  it("a date that does not exist gives no time", () => {
+    const timer = new LineTimer({ format: "v5-bridge", utcOffsetMin: 0, deviceTimeMs: () => 0 });
+    expect(timer.next("2024-02-30 08:00:00.000\tx").kind).toBe("untimed");
+    expect(timer.next("2024-02-29 25:00:00.000\tx").kind).toBe("untimed");
+    expect(timer.next("2024-02-29 08:00:00.000\tx").kind).toBe("line");
+    const mirror = new LineTimer({ format: "agent-mirror", deviceTimeMs: () => 0 });
+    expect(mirror.next("2023-02-29T08:00:00Z\tx").kind).toBe("untimed");
+    const log = new LineTimer({ format: "detector-log", utcOffsetMin: 0, deviceTimeMs: () => 0 });
+    expect(() => log.next("--- Log started at 2023-02-31T08:00:00 ---")).toThrow(ImportError);
+    expect(() => log.next("--- Log started at 2023-02-31T08:00:00Z ---")).toThrow(/exists/);
+  });
+
+  it("stops before the disk is full", async () => {
+    const many = Array.from(
+      { length: 50_100 },
+      (_, i) => `${new Date(START + i).toISOString()}\t#`,
+    ).join("\n");
+    await expect(stage(many, { roomLeft: async () => false })).rejects.toThrow(/disk/);
   });
 });

@@ -166,8 +166,8 @@ export function readBundle(dir: string): { manifest: BundleManifest; items: Bund
       if (
         typeof v.streamId !== "string" ||
         !OUTBOX_KINDS.includes(v.kind as OutboxKind) ||
-        typeof v.ts !== "number" ||
-        typeof v.rev !== "number" ||
+        !(Number.isSafeInteger(v.ts) && v.ts! >= 0) ||
+        !(Number.isSafeInteger(v.rev) && v.rev! >= 0) ||
         typeof v.payload !== "string" ||
         !(v.sessionId === null || typeof v.sessionId === "string")
       ) {

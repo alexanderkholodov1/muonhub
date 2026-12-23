@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { Server } from "node:net";
+import { connect, Server } from "node:net";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -105,6 +105,47 @@ describe("bridge Origin policy", () => {
       });
       s.on("error", reject);
     });
+  });
+});
+
+describe("hostile neighbours on this machine", () => {
+  it("a client that resets the connection while it is refused does not end the agent", async () => {
+    const { daemon } = await daemonWith({ panel: false, bridge: true });
+    await until(() => daemon.bridge?.state === "listening");
+    const port = daemon.bridge!.port;
+    for (let i = 0; i < 20; i++) {
+      await new Promise<void>((resolve) => {
+        const s = connect(port, "127.0.0.1", () => {
+          s.write(
+            `GET / HTTP/1.1\r\nHost: 127.0.0.1:${String(port)}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,
+          );
+          setTimeout(() => s.resetAndDestroy(), i % 4);
+        });
+        s.on("error", () => undefined);
+        s.on("close", () => resolve());
+      });
+    }
+    await new Promise((r) => setTimeout(r, 50));
+    expect(daemon.bridge!.state).toBe("listening");
+  });
+
+  it("an address that cannot be read is a bad request, and leaves no trace on disk", async () => {
+    const { daemon } = await daemonWith({ bridge: false });
+    await until(() => daemon.panel?.state === "listening");
+    expect(await get(daemon.panel!.port, "//")).toBe(400);
+  });
+
+  it("a code repeated in a loop is counted, not written each time", () => {
+    let now = 0;
+    const logger = memoryLogger();
+    const r = new Reporter(logger, () => now);
+    for (let i = 0; i < 1000; i++) r.report("warn", "knock", "refused");
+    r.report("warn", "other", "still heard");
+    expect(logger.lines.filter((l) => l.code === "knock")).toHaveLength(30);
+    expect(logger.lines.some((l) => l.code === "other")).toBe(true);
+    now = 60_000;
+    r.report("warn", "knock", "refused");
+    expect(logger.lines.at(-1)?.data).toEqual({ suppressed: 970 });
   });
 });
 

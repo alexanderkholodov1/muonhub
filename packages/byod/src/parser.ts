@@ -38,7 +38,7 @@ const SEPARATORS: Record<string, RegExp> = {
   semicolon: /;/,
 };
 
-const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 function toNumber(token: string | undefined): number | undefined {
   if (token === undefined) return undefined;

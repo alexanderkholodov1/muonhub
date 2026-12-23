@@ -10,13 +10,14 @@
  */
 import { createHash } from "node:crypto";
 import { createReadStream, openSync, readSync, closeSync } from "node:fs";
-import { createInterface } from "node:readline";
+import { StringDecoder } from "node:string_decoder";
 import { createGunzip } from "node:zlib";
 import type { Readable } from "node:stream";
 import { v2 } from "@muonhub/shared";
 import { MinuteAggregator } from "../aggregation/aggregator.js";
 import { hourStartOf } from "../aggregation/summary.js";
 import { ClockGate } from "../clock/clock.js";
+import { MAX_LINE_CHARS } from "../framing/framer.js";
 import { createParser } from "../parsing/parser.js";
 import type { Reporter } from "../reporter.js";
 import { LineClassifier } from "../session/classifier.js";
@@ -50,6 +51,8 @@ export interface StageOptions {
   format?: ImportFormat;
   utcOffsetMin?: number;
   start?: number;
+  /** Asked now and then; false stops the import before the disk is full. */
+  roomLeft?: () => Promise<boolean>;
 }
 
 export interface StageReport {
@@ -92,6 +95,26 @@ export function openText(path: string): Readable {
   return head[0] === 0x1f && head[1] === 0x8b ? raw.pipe(createGunzip()) : raw;
 }
 
+/**
+ * The lines of a text (LF, CRLF or CR). Of a line longer than the live limit only one character more
+ * than the limit is kept: a file without line ends, or a gzip bomb, never fills the memory.
+ */
+export async function* textLines(source: AsyncIterable<unknown>): AsyncGenerator<string> {
+  const decoder = new StringDecoder("utf8");
+  let rest = "";
+  for await (const chunk of source) {
+    // A final CR waits: its LF may come in the next chunk.
+    const parts = (rest + decoder.write(chunk as Buffer)).split(/\r\n|\n|\r(?!$)/);
+    rest = parts.pop() ?? "";
+    for (const line of parts) yield line.slice(0, MAX_LINE_CHARS + 1);
+    if (rest.length > MAX_LINE_CHARS + 1) {
+      rest = rest.slice(0, MAX_LINE_CHARS + 1) + (rest.endsWith("\r") ? "\r" : "");
+    }
+  }
+  rest = (rest + decoder.end()).replace(/\r$/, "");
+  if (rest !== "") yield rest.slice(0, MAX_LINE_CHARS + 1);
+}
+
 /** Whether the file is JSON (a v5 database export), by its first character. */
 export async function isJson(path: string): Promise<boolean> {
   for await (const chunk of openText(path)) {
@@ -120,8 +143,7 @@ export async function stageFile(o: StageOptions): Promise<StageReport> {
     throw new ImportError(`device type ${o.deviceType.id} is not an event stream: not importable`);
   }
   const parser = createParser(o.deviceType);
-  const rl = createInterface({ input: openText(o.file), crlfDelay: Infinity });
-  const lines = rl[Symbol.asyncIterator]();
+  const lines = textLines(openText(o.file));
   const head: string[] = [];
   while (head.length < DETECT_LINES) {
     const r = await lines.next();
@@ -175,6 +197,11 @@ export async function stageFile(o: StageOptions): Promise<StageReport> {
   let firstTs: number | null = null;
   let lastTs: number | null = null;
   const take = (raw: string): void => {
+    if (raw.length > MAX_LINE_CHARS) {
+      dataLines += 1;
+      untimedLines += 1;
+      return;
+    }
     const t = timer.next(raw);
     if (t.kind === "skip") return;
     dataLines += 1;
@@ -202,7 +229,13 @@ export async function stageFile(o: StageOptions): Promise<StageReport> {
     if (storageError !== null) throw storageError;
   };
   for (const raw of head) take(raw);
-  for (let r = await lines.next(); r.done !== true; r = await lines.next()) take(r.value);
+  let read = 0;
+  for (let r = await lines.next(); r.done !== true; r = await lines.next()) {
+    take(r.value);
+    if (++read % 50_000 === 0 && (await o.roomLeft?.()) === false) {
+      throw new ImportError("the disk is almost full: free some space and run the import again");
+    }
+  }
   if (lastTs !== null) pipeline.push(classifier.end("stop", lastTs));
   await pipeline.stop();
   if (storageError !== null) throw storageError;

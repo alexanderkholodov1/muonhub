@@ -116,6 +116,8 @@ export class V5Bridge {
   }
 
   private upgrade(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, head: Buffer): void {
+    // Without a listener, a client that resets the connection would end the whole process.
+    socket.on("error", () => socket.destroy());
     const reject = (code: number, text: string): void => {
       socket.end(`HTTP/1.1 ${String(code)} ${text}\r\nConnection: close\r\n\r\n`);
     };
