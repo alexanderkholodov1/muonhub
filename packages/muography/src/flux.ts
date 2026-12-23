@@ -17,9 +17,10 @@
  *    (e.g. Lesparre et al., Geophys. J. Int. 183 (2010) 1348); here it is a **declared
  *    extrapolation** (Quito ≈ 2850 m, low momenta), so the absolute normalization carries a model
  *    uncertainty (`MODEL_NORMALIZATION_UNCERTAINTY`) that is reported separately from counting
- *    errors. Transmission ratios depend only on the spectral shape, not on the normalization.
+ *    errors. Transmission ratios depend only on the spectral shape, whose uncertainty is not included.
  *
- * Below 1 GeV/c the Reyna form is used as an extrapolation (declared).
+ * Below 1 GeV/c the Reyna form is used as an extrapolation (declared). There it gives 2.5 times fewer muons
+ * than EcoMug at 0.3 GeV/c, and the opacities of thin targets depend on it (spec 0114).
  */
 
 export const FLUX_MODEL_ID = "reyna2006-bugaev+ht2002-altitude";

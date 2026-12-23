@@ -81,8 +81,8 @@ its settings are the same, and an hour cannot be both open sky and target.
   likelihood with the opacity kept ≥ 0.
 - Accidental tracks are in both counts and are not subtracted: they make a thick target look more
   transparent. Their share of each run is stated beside the result.
-- For thin targets the transmission depends on the sub-GeV part of the spectrum, where the model is
-  extrapolated; this needs the physicist's review.
+- **The interval of an opacity counts tracks only; the flux model adds an error that is larger.** The open
+  sky includes muons below 1 GeV/c, where the model is extrapolated. See "Against EcoMug and PUMAS".
 
 ## Accidentals and feasibility (FR11–FR12)
 
@@ -112,6 +112,27 @@ In the planted test (three sides, 2 % opacities) the cavity is found and the err
 uncertainty on average over the voxels; the cavity itself is drawn towards the prior (1.2 for a true 1.0
 g/cm³). All the matter a line crosses must lie inside the grid, or it is assigned to the voxels. It assumes independent Gaussian errors of the opacity; it does not treat scattering or the
 error of the flux model, and it has not been used on real data.
+
+## Against EcoMug and PUMAS (spec 0114, B-MU-06)
+
+Two published tools, run outside this repository, with the bounds committed before the first run. Every
+number: [`REPORT.md`](../../packages/muography/validation/external/REPORT.md).
+
+- **Matter: agrees.** The range table and PUMAS 1.2.3 differ by at most 0.3 % from 0.3 GeV to 1 TeV. Giving
+  each muon random losses instead of the mean loss changes the flux that crosses 100 to 10 000 g/cm² by at
+  most 0.7 %. Scattering and decay were off.
+- **Sky: does not agree.** Ten of the 19 comparisons with EcoMug 3.0 are outside their bound. Near the
+  vertical EcoMug has 2.5 times more muons at 0.3 GeV/c, where our model is extrapolated, and 14 to 30 %
+  fewer from 2 to 100 GeV/c. Above 1 GeV/c the shares by angle and by momentum are within their bounds.
+- **What it means:** if the sky were EcoMug's, our opacities between 300 and 3000 g/cm² would be too high by
+  24 to 76 % near the vertical, 28 to 106 % at 60° and 35 to 139 % at 75°, with 10 g/cm² in front of the
+  detector; more for thinner targets. EcoMug is a fit to measured data; ours is extrapolated below
+  1 GeV/c, so there EcoMug is the better founded. Neither was measured at the site: this is the size of
+  what is not known, not a correction, and the model was not changed.
+- **What reduces it:** matter in front of the detector (500 g/cm² brings it to 11–15 % near the vertical, but
+  only to 16–41 % at 60° and 26–84 % at 75°), a target of known opacity measured with the same telescope,
+  or measured spectra below 1 GeV/c at the site's altitude.
+- **Not checked:** the altitude factor (both fluxes are at sea level), and directions beyond 80°.
 
 ## Validation (FR17)
 

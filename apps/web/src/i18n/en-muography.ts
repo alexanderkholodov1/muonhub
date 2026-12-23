@@ -61,7 +61,7 @@ export const enMuography = {
   "muography.transmission.none": "Add a target period to see transmission and opacity.",
   "muography.opacity": "Opacity (g/cm², standard rock)",
   "muography.opacity.note":
-    "First-order opacity from the transmission of each direction, assuming standard rock. An empty cell has no value: point at it to see the limit the data give, if any.",
+    "First-order opacity from the transmission of each direction, assuming standard rock. An empty cell has no value: point at it to see the limit the data give, if any. The interval counts tracks only. The model of the open sky adds an error of its own: at sea level, another published model gives lower values, by about 20 to 60 % between 300 and 3000 g/cm² and by more for thinner targets.",
   "muography.opacity.atLeast": "at least {value} (95 % confidence; no track came through)",
   "muography.opacity.atMost":
     "at most {value} (95 % confidence; as many tracks as under the open sky)",

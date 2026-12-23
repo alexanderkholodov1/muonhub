@@ -1,6 +1,6 @@
 # 0114 — Muography checked against EcoMug and PUMAS
 
-- **Status:** in-progress
+- **Status:** done
 - **Release:** `v6.0.0` (branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`)
 - **Owner:** Agent (writes, implements); physicist reviewer
 - **Depends on:** spec 0096 (B-MU-01, B-MU-06); ADR-005, ADR-006
@@ -45,7 +45,7 @@ No measured data. The tools' outputs are stored as printed, with version, commit
 
 ## Acceptance criteria (verifiable)
 
-- [ ] CA1: the commit of the bounds precedes that of the outputs
-- [ ] CA2: `pnpm --filter @muonhub/muography validate` writes `external/REPORT.md` from the stored outputs
-- [ ] CA3: `docs/science/MUOGRAPHY.md` states the results and their limits
-- [ ] CA4: physicist review
+- [x] CA1: the commit of the bounds precedes that of the outputs
+- [x] CA2: `pnpm --filter @muonhub/muography validate` writes `external/REPORT.md` from the stored outputs
+- [x] CA3: `docs/science/MUOGRAPHY.md` states the results and their limits
+- [x] CA4: physicist review (2026-12-23: calculation confirmed; its five findings on the wording applied)
