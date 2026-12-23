@@ -25,9 +25,9 @@ export function createBrowserProvider(config: PublicConfig): dp.DataProviderV2 {
     ...(config.USE_EMULATORS === "1"
       ? {
           emulators: {
-            auth: `http://${config.EMULATOR_HOST}:9099`,
-            firestore: { host: config.EMULATOR_HOST, port: 8080 },
-            database: { host: config.EMULATOR_HOST, port: 9000 },
+            auth: `http://${config.EMULATOR_HOST}:${config.EMULATOR_AUTH_PORT}`,
+            firestore: { host: config.EMULATOR_HOST, port: config.EMULATOR_FIRESTORE_PORT },
+            database: { host: config.EMULATOR_HOST, port: config.EMULATOR_DATABASE_PORT },
           },
         }
       : {}),

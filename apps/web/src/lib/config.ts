@@ -5,6 +5,7 @@
 import { z } from "zod";
 
 const nonEmpty = z.string().trim().min(1);
+const port = z.coerce.number().int().min(1).max(65_535);
 
 export const PublicConfigSchema = z.object({
   FIREBASE_API_KEY: nonEmpty,
@@ -18,6 +19,9 @@ export const PublicConfigSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9.-]+$/)
     .default("127.0.0.1"),
+  EMULATOR_AUTH_PORT: port.default(9099),
+  EMULATOR_FIRESTORE_PORT: port.default(8080),
+  EMULATOR_DATABASE_PORT: port.default(9000),
   AUTH_GOOGLE: z.enum(["0", "1"]).default("0"),
   /** reCAPTCHA Enterprise key id for App Check (OPS-14); without it no App Check token is sent. */
   APP_CHECK_SITE_KEY: nonEmpty.optional(),
@@ -37,6 +41,9 @@ export function readRawConfig(): Record<keyof PublicConfig, string | undefined> 
     FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
     USE_EMULATORS: process.env.NEXT_PUBLIC_USE_EMULATORS,
     EMULATOR_HOST: process.env.NEXT_PUBLIC_EMULATOR_HOST,
+    EMULATOR_AUTH_PORT: process.env.NEXT_PUBLIC_EMULATOR_AUTH_PORT,
+    EMULATOR_FIRESTORE_PORT: process.env.NEXT_PUBLIC_EMULATOR_FIRESTORE_PORT,
+    EMULATOR_DATABASE_PORT: process.env.NEXT_PUBLIC_EMULATOR_DATABASE_PORT,
     AUTH_GOOGLE: process.env.NEXT_PUBLIC_AUTH_GOOGLE,
     APP_CHECK_SITE_KEY: process.env.NEXT_PUBLIC_APP_CHECK_SITE_KEY,
   };

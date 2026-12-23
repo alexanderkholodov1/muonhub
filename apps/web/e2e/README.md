@@ -20,8 +20,8 @@ disabled. On a small machine,
 `JAVA_TOOL_OPTIONS=-Xmx256m` limits each emulator JVM's heap.
 Run only one build or test command at a time.
 
-`e2e` starts the emulators on `127.0.0.1` (9099, 8080, 9000), then `e2e/run.mjs` builds the web with
-explicit emulator configuration and invokes Playwright. Its static server binds to `127.0.0.1:4173`, serves clean
+`e2e` starts the emulators on `127.0.0.1` (free ports, chosen for each run), then `e2e/run.mjs` builds the web with
+explicit emulator configuration and invokes Playwright. Its static server binds to a free port of `127.0.0.1`, serves clean
 URLs and module workers, and is stopped by Playwright. Existing servers are never reused.
 
 Global setup creates two accounts with profiles, a public station with exact public precision,

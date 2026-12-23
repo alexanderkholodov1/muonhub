@@ -4,20 +4,21 @@
 // `firebase emulators:exec` leaves its Java emulators running on Windows after the command ends, holding
 // their ports for the next run. This starts them, waits for their ports, runs the command with the same
 // *_EMULATOR_HOST variables emulators:exec sets, then stops the whole process tree.
+// Every run takes free ports of its own through a temporary copy of the configuration, so runs never take each
+// other's. On Windows it opens no window: Firebase starts Java without a console, and the `java` that Oracle puts
+// on the PATH is a launcher whose child then opens one, so the real Java goes first on the PATH.
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { connect } from "node:net";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const config = join(here, "firebase.json");
 const project = "demo-muonhub";
 const only = ["auth", "firestore", "database"];
-const emulators = JSON.parse(readFileSync(config, "utf8")).emulators;
-const address = (name) => `${emulators[name].host}:${emulators[name].port}`;
+const HOST = "127.0.0.1";
 const windows = process.platform === "win32";
 
 // Leading NAME=value arguments are set in the command's environment, as a POSIX shell would.
@@ -55,35 +56,100 @@ function portOpen(host, port) {
   });
 }
 
+function portFree(port) {
+  return new Promise((done) => {
+    const server = createServer();
+    server.once("error", () => done(false));
+    server.listen(port, HOST, () => server.close(() => done(true)));
+  });
+}
+
+/** Free ports, one per name. The search starts at a place of this process, so parallel runs differ. */
+async function freePorts(names) {
+  const ports = {};
+  let port = 20_000 + (process.pid % 1400) * 20;
+  for (const name of names) {
+    while (!(await portFree(port))) port++;
+    ports[name] = port++;
+  }
+  return ports;
+}
+
+/** The process that listens on a port (Windows). */
+function holder(port) {
+  const { stdout } = spawnSync("netstat", ["-ano", "-p", "TCP"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  const line = (stdout ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim().split(/\s+/))
+    .find((c) => c[1] === `${HOST}:${port}` && /^0\.0\.0\.0:0$/.test(c[2] ?? ""));
+  return line?.[4];
+}
+
+/** The environment of Firebase: on Windows, with the folder of the real Java first on the PATH. */
+function withRealJava(env) {
+  if (!windows) return env;
+  const { stderr } = spawnSync("java", ["-XshowSettings:properties", "-version"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  const home = /java\.home = (.+)/.exec(stderr ?? "")?.[1]?.trim();
+  if (home === undefined) return env;
+  const key = Object.keys(env).find((k) => k.toLowerCase() === "path") ?? "Path";
+  return { ...env, [key]: join(home, "bin") + delimiter + (env[key] ?? "") };
+}
+
+const ports = await freePorts([...only, "websocket", "hub", "logging", "web"]);
+const address = (name) => `${HOST}:${ports[name]}`;
+const folder = mkdtempSync(join(tmpdir(), "muonhub-emulators-"));
+cpSync(here, folder, { recursive: true });
+const config = join(folder, "firebase.json");
+const settings = JSON.parse(readFileSync(config, "utf8"));
+settings.emulators = {
+  ...settings.emulators,
+  auth: { host: HOST, port: ports.auth },
+  firestore: { host: HOST, port: ports.firestore, websocketPort: ports.websocket },
+  database: { host: HOST, port: ports.database },
+  hub: { host: HOST, port: ports.hub },
+  logging: { host: HOST, port: ports.logging },
+  ui: { enabled: false },
+};
+writeFileSync(config, JSON.stringify(settings, null, 2));
+
 async function waitForPorts(timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   for (const name of only) {
-    const { host, port } = emulators[name];
-    while (!(await portOpen(host, port))) {
+    while (!(await portOpen(HOST, ports[name]))) {
+      if (firebase.exitCode !== null) throw new Error("Firebase ended before its emulators opened");
       if (Date.now() > deadline)
-        throw new Error(`the ${name} emulator did not open ${host}:${port}`);
+        throw new Error(`the ${name} emulator did not open ${address(name)}`);
       await new Promise((r) => setTimeout(r, 500));
     }
   }
 }
 
 function stopTree(child) {
-  if (child.exitCode !== null) return;
-  if (windows) spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-  else {
+  const kill = (pid) =>
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+  if (windows) {
+    if (child.exitCode === null) kill(child.pid);
+    // Firebase may have ended and left its Java behind. The ports were free when this run began, so
+    // whoever holds them now was started by it.
+    for (const name of only) {
+      const pid = holder(ports[name]);
+      if (pid !== undefined) kill(pid);
+    }
+  } else if (child.exitCode === null) {
     try {
       process.kill(-child.pid, "SIGINT");
     } catch {
       // already gone
     }
-  }
-}
-
-for (const name of only) {
-  const { host, port } = emulators[name];
-  if (await portOpen(host, port)) {
-    console.error(`${host}:${port} (${name} emulator) is already in use; stop that process first.`);
-    process.exit(1);
   }
 }
 
@@ -103,8 +169,9 @@ const firebase = spawn(
     stdio: ["ignore", "inherit", "inherit"],
     detached: !windows,
     // An isolated config: the emulators never see a developer's signed-in Firebase account.
+    windowsHide: true,
     env: {
-      ...process.env,
+      ...withRealJava(process.env),
       XDG_CONFIG_HOME: join(tmpdir(), "muonhub-emulators-config"),
       NO_UPDATE_NOTIFIER: "1",
     },
@@ -120,6 +187,7 @@ try {
   await waitForPorts(120_000);
   const result = spawnSync(command, args, {
     stdio: "inherit",
+    windowsHide: true,
     // pnpm and other .cmd shims need a shell on Windows; quote nothing else (paths may hold spaces).
     shell: windows && !command.endsWith(".exe") && command !== process.execPath,
     env: {
@@ -129,6 +197,11 @@ try {
       FIREBASE_AUTH_EMULATOR_HOST: address("auth"),
       FIRESTORE_EMULATOR_HOST: address("firestore"),
       FIREBASE_DATABASE_EMULATOR_HOST: address("database"),
+      // For a site built or served by the command: the emulators it talks to, and a free port to open on.
+      NEXT_PUBLIC_EMULATOR_AUTH_PORT: String(ports.auth),
+      NEXT_PUBLIC_EMULATOR_FIRESTORE_PORT: String(ports.firestore),
+      NEXT_PUBLIC_EMULATOR_DATABASE_PORT: String(ports.database),
+      E2E_WEB_PORT: String(ports.web),
     },
   });
   status = result.status ?? 1;
@@ -137,5 +210,6 @@ try {
 } finally {
   stop();
   await Promise.race([exited, new Promise((r) => setTimeout(r, 15_000))]);
+  rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 process.exit(status);

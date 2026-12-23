@@ -50,4 +50,4 @@ createServer((req, res) => {
   const stream = createReadStream(target);
   stream.on("error", () => res.destroy());
   stream.pipe(res);
-}).listen(4173, "127.0.0.1");
+}).listen(Number(process.env.E2E_WEB_PORT ?? 4173), "127.0.0.1");

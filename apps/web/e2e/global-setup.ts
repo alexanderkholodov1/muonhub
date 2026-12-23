@@ -11,17 +11,19 @@ const MINUTE = 60_000;
 
 export default async function globalSetup(): Promise<void> {
   // Refuse direct invocation without the emulators: the admin fixture write must stay local.
-  for (const [name, expected] of Object.entries({
-    FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
-    FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
-    FIREBASE_DATABASE_EMULATOR_HOST: "127.0.0.1:9000",
-  })) {
-    if (process.env[name] !== expected) throw new Error(`Expected ${name}=${expected}`);
-  }
+  const local = (name: string): { address: string; host: string; port: number } => {
+    const address = process.env[name] ?? "";
+    const port = /^127\.0\.0\.1:(\d+)$/.exec(address)?.[1];
+    if (port === undefined) throw new Error(`${name} is not a local emulator: "${address}"`);
+    return { address, host: "127.0.0.1", port: Number(port) };
+  };
+  const auth = local("FIREBASE_AUTH_EMULATOR_HOST");
+  const firestore = local("FIRESTORE_EMULATOR_HOST");
+  const database = local("FIREBASE_DATABASE_EMULATOR_HOST");
 
   // The emulator defaults to legacy email enumeration behavior (HTTP 400 for an unknown email).
   // Use its supported privacy setting, matching modern Firebase projects, without mocking Auth.
-  const privacy = await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/config`, {
+  const privacy = await fetch(`http://${auth.address}/emulator/v1/projects/${PROJECT}/config`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ emailPrivacyConfig: { enableImprovedEmailPrivacy: true } }),
@@ -38,9 +40,9 @@ export default async function globalSetup(): Promise<void> {
       databaseURL: `https://${DATABASE}.firebaseio.com`,
       appName: `e2e-${label}-${run}`,
       emulators: {
-        auth: "http://127.0.0.1:9099",
-        firestore: { host: "127.0.0.1", port: 8080 },
-        database: { host: "127.0.0.1", port: 9000 },
+        auth: `http://${auth.address}`,
+        firestore: { host: firestore.host, port: firestore.port },
+        database: { host: database.host, port: database.port },
       },
     });
     providers.push(provider);
@@ -148,7 +150,7 @@ export default async function globalSetup(): Promise<void> {
     });
     // Same historical-fixture exception as the agent rehearsal: only backdate the access mirror.
     const response = await fetch(
-      `http://127.0.0.1:9000/streamStation/${streamId}/since.json?ns=${DATABASE}`,
+      `http://${database.address}/streamStation/${streamId}/since.json?ns=${DATABASE}`,
       {
         method: "PUT",
         headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },

@@ -31,6 +31,9 @@ it("hydrates disabled static controls and creates only one provider in StrictMod
     FIREBASE_APP_ID: "1:0:web:demo",
     USE_EMULATORS: "1",
     EMULATOR_HOST: "127.0.0.1",
+    EMULATOR_AUTH_PORT: 21001,
+    EMULATOR_FIRESTORE_PORT: 21002,
+    EMULATOR_DATABASE_PORT: 21003,
     AUTH_GOOGLE: "0",
   };
   function Control() {

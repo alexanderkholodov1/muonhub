@@ -1,6 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 
+/** A free port chosen by infra/firebase/with-emulators.mjs. */
+const site = `http://127.0.0.1:${process.env["E2E_WEB_PORT"] ?? "4173"}`;
 const executablePath = process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE"];
 
 export default defineConfig({
@@ -16,7 +18,7 @@ export default defineConfig({
   outputDir: "../test-results",
   reporter: [["list"], ["html", { outputFolder: "../playwright-report", open: "never" }]],
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: site,
     browserName: "chromium",
     launchOptions: {
       ...(executablePath ? { executablePath } : {}),
@@ -36,7 +38,7 @@ export default defineConfig({
   webServer: {
     command: "node e2e/static-server.mjs",
     cwd: fileURLToPath(new URL("..", import.meta.url)),
-    url: "http://127.0.0.1:4173/signin",
+    url: `${site}/signin`,
     reuseExistingServer: false,
     timeout: 15_000,
   },

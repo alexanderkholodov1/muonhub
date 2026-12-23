@@ -67,7 +67,7 @@ the architecture.
 ## Local emulator (tests)
 
 - Configuration lives in `infra/firebase/`: `firebase.json` (Auth, Cloud Firestore, and Realtime
-  Database emulators on ports 9099 / 8080 / 9000, single-project mode), the security rules
+  Database emulators; `with-emulators.mjs` gives each run free ports, single-project mode), the security rules
   (`firestore.rules`, `database.rules.json`), the Firestore indexes (`firestore.indexes.json`), and
   `.firebaserc` (default project `muonhub`).
 - Tests run against the demo project **`demo-muonhub`**: the `demo-` prefix guarantees no real
