@@ -23,5 +23,8 @@
   opens no longer waits; a damaged link to one's own storage no longer keeps the agent from starting.
 - Seismic channel: a slow or absent network no longer loses samples; the session is closed when the agent is
   stopped, and after a crash at the next start; a sign-in that ended sets no data aside.
+  An unplugged sensor is recorded as a loss, and data of one stream are never sent to another.
+- Agent: started without network, it signs in by itself when the network returns, instead of keeping everything on
+  the machine until someone restarts it.
 - Muography compared with EcoMug and PUMAS: the range table agrees within 0.3 %; the two models of the sky do
   not, and the opacity now says that its interval leaves that error out.

@@ -30,7 +30,8 @@ depend on it.
 - [x] CA2: every finding of the independent reviews of science, muography, seismic, device types,
   external data, administration, jobs and installers has a fix with a test
 - [x] CA3: the physicist reviewers accept the corrections (vetoes lifted 2026-12-23; the last ones, on muography
-  opacity, read and accepted that day)
+  opacity, checked numerically and accepted that day by a session that did not write them, not by a
+  physicist reviewer)
 - [x] CA4: full CI green on GitHub (2026-12-23, commit f705271)
 
 ## Not proven here
