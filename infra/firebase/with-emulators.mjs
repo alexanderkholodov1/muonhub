@@ -81,17 +81,19 @@ async function freePorts(names) {
   return ports;
 }
 
-/** The process that listens on a port (Windows). */
-function holder(port) {
-  const { stdout } = spawnSync("netstat", ["-ano", "-p", "TCP"], {
-    encoding: "utf8",
-    windowsHide: true,
-  });
-  const line = (stdout ?? "")
-    .split(/\r?\n/)
-    .map((l) => l.trim().split(/\s+/))
-    .find((c) => c[1] === `${HOST}:${port}` && /^0\.0\.0\.0:0$/.test(c[2] ?? ""));
-  return line?.[4];
+/** The Java processes of this run, also those still starting: their command line has its ports (Windows). */
+function ownJava() {
+  const mine = only.map((name) => `--port ${ports[name]}( |$)`).join("|");
+  const { stdout } = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      `Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match '${mine}' } | ForEach-Object { $_.ProcessId }`,
+    ],
+    { encoding: "utf8", windowsHide: true },
+  );
+  return (stdout ?? "").split(/\s+/).filter((id) => /^\d+$/.test(id));
 }
 
 /** The environment of Firebase: on Windows, with the folder of the real Java first on the PATH. */
@@ -148,12 +150,8 @@ function stopTree(child) {
     });
   if (windows) {
     if (child.exitCode === null) kill(child.pid);
-    // Firebase may have ended and left its Java behind. The ports were free when this run began, so
-    // whoever holds them now was started by it.
-    for (const name of only) {
-      const pid = holder(ports[name]);
-      if (pid !== undefined) kill(pid);
-    }
+    // Firebase may have ended and left its Java behind.
+    for (const pid of ownJava()) kill(pid);
   } else if (child.exitCode === null) {
     try {
       process.kill(-child.pid, "SIGINT");
