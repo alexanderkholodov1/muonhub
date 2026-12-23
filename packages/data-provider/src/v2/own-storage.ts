@@ -24,7 +24,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { v2 } from "@muonhub/shared";
-import { DataProviderError, mapError } from "./errors.js";
+import { parseInput, DataProviderError, mapError } from "./errors.js";
 import { parseEntries, type ListResult } from "./quarantine.js";
 import {
   createRestorablePersistence,
@@ -142,7 +142,7 @@ export function connectOwnStorage(config: OwnStorageConfig): OwnStorage {
     putRawPiece: ({ piece: input, data }) =>
       guard(async () => {
         signedIn();
-        const piece: v2.RawPiece = { ...v2.RawPieceSchema.parse(input) };
+        const piece: v2.RawPiece = { ...parseInput(v2.RawPieceSchema, input) };
         // The trash belongs to MuonHub's space, not to the person's own service.
         delete piece.trashedAt;
         if (data.length !== piece.bytes) throw new DataProviderError("invalid-argument");

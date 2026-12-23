@@ -280,7 +280,7 @@ service cloud.firestore {
         && e.keys().hasOnly(['description', 'startedAt', 'endedAt', 'route'])
         && str(e.description, 1, 4000)
         && (!('startedAt' in e) || pastMs(e.startedAt))
-        && (!('endedAt' in e) || (e.endedAt is int && e.endedAt >= 0))
+        && (!('endedAt' in e) || (e.endedAt is int && e.endedAt >= e.get('startedAt', 0)))
         && (!('route' in e) || (e.route is list && e.route.size() >= 2 && e.route.size() <= 100));
     }
 

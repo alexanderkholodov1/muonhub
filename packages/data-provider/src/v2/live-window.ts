@@ -5,6 +5,7 @@
  * and then only new children.
  */
 import { v2 } from "@muonhub/shared";
+import { parseInput } from "./errors.js";
 
 export const LIVE_RETENTION_MS = 600_000;
 /** Pruning stays this far behind the retention bound so client/server clock skew cannot trip the rule. */
@@ -36,7 +37,7 @@ export interface LiveValue {
 }
 
 export function toLiveValue(event: v2.LiveEvent): LiveValue {
-  const parsed = v2.LiveEventSchema.parse(event);
+  const parsed = parseInput(v2.LiveEventSchema, event);
   return { t: parsed.t, a: parsed.amplitude };
 }
 

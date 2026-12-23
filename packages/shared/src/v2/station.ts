@@ -37,23 +37,28 @@ export const ROUTE_MAX_POINTS = 100;
  * Present when the place is an experiment (spec 0110): the detector moved, or something changed on
  * purpose. Its name is the title; `location` is where it started.
  */
-export const ExperimentSchema = z.strictObject({
-  description: z.string().min(1).max(4000),
-  startedAt: EpochMsSchema.optional(),
-  endedAt: EpochMsSchema.optional(),
-  /** In order. Published only when the place is published exactly. */
-  route: z
-    .array(
-      z.strictObject({
-        lat: z.number().min(-90).max(90),
-        lon: z.number().min(-180).max(180),
-        altitudeM: z.number().min(-500).max(20_000),
-      }),
-    )
-    .min(2)
-    .max(ROUTE_MAX_POINTS)
-    .optional(),
-});
+export const ExperimentSchema = z
+  .strictObject({
+    description: z.string().min(1).max(4000),
+    startedAt: EpochMsSchema.optional(),
+    endedAt: EpochMsSchema.optional(),
+    /** In order. Published only when the place is published exactly. */
+    route: z
+      .array(
+        z.strictObject({
+          lat: z.number().min(-90).max(90),
+          lon: z.number().min(-180).max(180),
+          altitudeM: z.number().min(-500).max(20_000),
+        }),
+      )
+      .min(2)
+      .max(ROUTE_MAX_POINTS)
+      .optional(),
+  })
+  .refine((e) => e.startedAt === undefined || e.endedAt === undefined || e.endedAt >= e.startedAt, {
+    message: "an experiment cannot end before it starts",
+    path: ["endedAt"],
+  });
 export type Experiment = z.infer<typeof ExperimentSchema>;
 
 export const StationSchema = z.strictObject({

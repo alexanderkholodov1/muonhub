@@ -886,6 +886,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
           { uid, role, addedBy: by, addedAt: now() },
           "member",
         );
+        if (uid === by) throw invalid("You already have this station.");
         const memberRef = docRef("stations", stationId, "members", uid);
         // Grant: Firestore first (create-only; the rules decide who may), then the mirror; the
         // member document is removed again if the mirror cannot be written.
@@ -1289,7 +1290,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
         requireUid();
         const prepared = records.map((r) => ({
           ts: r.ts,
-          ...v2.serializeMinute(r),
+          ...v2.serializeMinute(parseOrInvalid(v2.MinuteRecordSchema, r, "minute")),
         }));
         if (new Set(prepared.map((p) => p.key)).size !== prepared.length) {
           throw invalid("Two records share the same minute.");

@@ -425,7 +425,8 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
       if (!ok) setUser(null);
       return ok;
     },
-    async createAccount(email, password) {
+    async createAccount(input, password) {
+      const email = validate(v2.UserSchema.shape.email, input, "email").toLowerCase();
       if (store.accounts.has(email)) throw new DataProviderError("already-exists");
       if (password.length < 6) fail("Password too short.");
       const account = { uid: store.nextUid(), email, password, emailVerified: false };
@@ -642,6 +643,7 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
         { uid, role, addedBy: requireUid(), addedAt: now() },
         "member",
       );
+      if (uid === member.addedBy) fail("You already have this station.");
       createDoc(`stations/${stationId}/members/${uid}`, member);
     },
     async changeMemberRole(stationId, uid, role) {
@@ -812,7 +814,10 @@ export function createMemoryProviderV2(options: MemoryProviderOptions = {}): Dat
     },
 
     async writeMinutes(streamId, records) {
-      const prepared = records.map((r) => ({ ts: r.ts, ...v2.serializeMinute(r) }));
+      const prepared = records.map((r) => ({
+        ts: r.ts,
+        ...v2.serializeMinute(validate(v2.MinuteRecordSchema, r, "minute")),
+      }));
       if (new Set(prepared.map((p) => p.key)).size !== prepared.length)
         fail("Two records share the same minute.");
       if (prepared.length === 0) return { written: 0, alreadyExisted: [], existing: [] };
