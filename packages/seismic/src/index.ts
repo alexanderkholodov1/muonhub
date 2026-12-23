@@ -38,6 +38,7 @@ export { verifyFeatures } from "./verify.js";
 export type { FeatureMismatch, VerificationReport } from "./verify.js";
 export {
   CounterUnwrapper,
+  type CounterReading,
   alignMinutes,
   correctedTime,
   deviceToHostTime,
@@ -50,6 +51,7 @@ export type {
   SystematicsFlag,
   SystematicsReason,
   SystematicsThresholds,
+  Threshold,
 } from "./systematics.js";
 export { ols } from "./regression.js";
 export type { OlsResult } from "./regression.js";
@@ -73,7 +75,11 @@ export type {
   SeismicFeature,
   SeismicObservable,
 } from "./protocol/preregistration.js";
-export { EXPLORATORY_TEMPLATE_V1, PROTOCOL_TEMPLATES } from "./protocol/preregistrations.js";
+export {
+  EXPLORATORY_TEMPLATE_V1,
+  EXPLORATORY_TEMPLATE_V2,
+  PROTOCOL_TEMPLATES,
+} from "./protocol/preregistrations.js";
 export {
   HONESTY_NOTICE,
   binInputs,

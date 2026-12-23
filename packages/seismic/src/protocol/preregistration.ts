@@ -16,7 +16,8 @@ export interface SeismicObservable {
   readonly channel: number | "sum";
 }
 
-export type Covariate = "pressure" | "temperature" | "nmdb";
+/** `time`: a straight line over the span, for slow drifts of gain or sensor. */
+export type Covariate = "pressure" | "temperature" | "nmdb" | "time";
 
 export interface ProtocolTemplate {
   readonly schema: "muonhub-seismic-preregistration";

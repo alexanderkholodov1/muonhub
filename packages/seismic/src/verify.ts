@@ -84,6 +84,10 @@ export function verifyFeatures(
     missingRecomputed,
     missingStored,
     mismatches,
-    ok: mismatches.length === 0 && missingRecomputed.length === 0,
+    ok:
+      compared > 0 &&
+      mismatches.length === 0 &&
+      missingRecomputed.length === 0 &&
+      missingStored.length === 0,
   };
 }

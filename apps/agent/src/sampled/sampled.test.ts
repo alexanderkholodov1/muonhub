@@ -28,6 +28,8 @@ const CONFIG: SeismometerConfig = {
   deviceStartMs: 2 ** 32 - 100_000,
 };
 
+let extra = 0;
+
 async function setup(withProvider: boolean) {
   const store = new SampledStore(await openNodeSqlite(":memory:"), () => T0);
   const provider = dp.createMemoryProviderV2();
@@ -37,6 +39,7 @@ async function setup(withProvider: boolean) {
     deviceType: v2.SEISMOMETER_GENERIC,
     streamId: STREAM,
     sessionId: SESSION,
+    newSessionId: () => `${SESSION}_${++extra}`,
     agentVersion: "test",
     timeProvenance: { source: "gps", offsetMs: 0, measuredAt: T0 },
     synthetic: true,
@@ -167,10 +170,118 @@ describe("sampled-stream ingest in the agent", () => {
     store.close();
   });
 
+  /** Feeds `seconds` of 100 Hz frames whose counter is `ticks(i)`, one line per 10 ms read. */
+  function feed(
+    ingest: SampledIngest,
+    seconds: number,
+    ticks: (i: number) => number,
+    o: { hz?: number; host?: (i: number) => number } = {},
+  ): void {
+    const hz = o.hz ?? 100;
+    const enc = new TextEncoder();
+    for (let i = 0; i < seconds * hz; i++) {
+      const host = o.host?.(i) ?? T0 + (i * 1000) / hz;
+      ingest.push(enc.encode(`${ticks(i)} ${Math.round(9 * Math.sin(i))} 1 2\n`), host);
+    }
+  }
+  const minutesOf = (store: SampledStore): number[] =>
+    store.minutes(STREAM).map((m) => (m.ts - T0) / 60_000);
+
+  it("a restart of the device starts a session; no minute lands at a wrong time", async () => {
+    for (const before of [500_000, 30 * 86_400_000]) {
+      const { store, ingest } = await setup(false);
+      // Restart at 3.5 min.
+      feed(ingest, 360, (i) => (i < 21_000 ? before + i * 10 : (i - 21_000) * 10));
+      const r = ingest.finish("stop");
+      expect(r).toMatchObject({ sessions: 2, invalid: [] });
+      expect(minutesOf(store)).toEqual([0, 1, 2, 4, 5]);
+    }
+  });
+
+  it("one garbled counter costs its minute, not the time of the rest", async () => {
+    for (const bad of [4_260_000_000, 5e9, 3]) {
+      const { store, ingest } = await setup(false);
+      feed(ingest, 360, (i) => (i === 18_300 ? bad : 1000 + i * 10));
+      expect(ingest.counters.malformedLines).toBe(1);
+      expect(ingest.finish("stop").sessions).toBe(1);
+      expect(minutesOf(store)).toEqual([0, 1, 2, 4, 5]);
+    }
+  });
+
+  it("follows the host's clock when it is set, and survives a read that stalls", async () => {
+    const { store, ingest } = await setup(false);
+    const hour = 3_600_000;
+    feed(ingest, 300, (i) => i * 10, { host: (i) => T0 + i * 10 + (i >= 12_000 ? hour : 0) });
+    expect(ingest.finish("stop").sessions).toBe(2);
+    expect(minutesOf(store).every((m) => m <= 1 || m >= 62)).toBe(true);
+
+    const slow = await setup(false);
+    // 5 s without reads at 130 s, then everything that waited arrives at once.
+    feed(slow.ingest, 300, (i) => i * 10, {
+      host: (i) => (i >= 13_000 && i < 13_500 ? T0 + 135_000 : T0 + i * 10),
+    });
+    expect(slow.ingest.finish("stop").sessions).toBe(1);
+    expect(minutesOf(slow.store)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("a microsecond counter rolls over in its own unit", async () => {
+    const type = structuredClone(v2.SEISMOMETER_GENERIC);
+    if (type.parser.kind !== "columns") throw new Error("columns");
+    type.parser.fields = type.parser.fields.map((f) =>
+      f.quantity === "deviceTime" ? { ...f, unit: "us" } : f,
+    );
+    const store = new SampledStore(await openNodeSqlite(":memory:"), () => T0);
+    const ingest = new SampledIngest({
+      store,
+      deviceType: type,
+      streamId: STREAM,
+      sessionId: SESSION,
+      newSessionId: () => "other",
+      agentVersion: "test",
+      timeProvenance: { source: "none", offsetMs: 0, measuredAt: T0 },
+      synthetic: true,
+      now: () => T0,
+    });
+    feed(ingest, 240, (i) => (2 ** 32 - 100_000_000 + i * 10_000) % 2 ** 32);
+    expect(ingest.finish("stop").sessions).toBe(1);
+    expect(minutesOf(store)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("a device of another rate: every minute counted once, one gap, and its real rate", async () => {
+    const { store, ingest } = await setup(false);
+    feed(ingest, 120, (i) => i * 20, { hz: 50 });
+    const r = ingest.finish("stop");
+    expect(r).toMatchObject({ minutes: 0, discarded: 2, gaps: 1 });
+    expect(r.measuredRateHz).toBeCloseTo(50, 6);
+    expect(store.gaps(SESSION)).toEqual([{ fromTs: T0, toTs: T0 + 119_980, cause: "gap" }]);
+  });
+
+  it("keeps minutes of a constant signal, and says when a minute was already stored", async () => {
+    const { store, ingest } = await setup(false);
+    const enc = new TextEncoder();
+    for (let i = 0; i < 12_000; i++)
+      ingest.push(enc.encode(`${i * 10} 0.1 0.1 0.1\n`), T0 + i * 10);
+    expect(ingest.finish("stop")).toMatchObject({ minutes: 2, invalid: [] });
+    const again = new SampledIngest({
+      store,
+      deviceType: v2.SEISMOMETER_GENERIC,
+      streamId: STREAM,
+      sessionId: "again",
+      newSessionId: () => "other",
+      agentVersion: "test",
+      timeProvenance: { source: "none", offsetMs: 0, measuredAt: T0 },
+      synthetic: true,
+      now: () => T0,
+    });
+    feed(again, 120, (i) => i * 10);
+    expect(again.finish("stop")).toMatchObject({ minutes: 0, discarded: 2 });
+    expect(store.discards("again").map((d) => d.reason)).toEqual(["duplicate", "duplicate"]);
+  });
+
   it("parses frames by the device type and rejects non-sampled types", () => {
     const p = createFrameParser(v2.SEISMOMETER_GENERIC);
     expect(p.channels).toEqual([0, 1, 2]);
-    expect(p.parse("123 1 -2 3")).toEqual({ kind: "frame", deviceMs: 123, values: [1, -2, 3] });
+    expect(p.parse("123 1 -2 3")).toEqual({ kind: "frame", ticks: 123, values: [1, -2, 3] });
     expect(p.parse("# comment").kind).toBe("header");
     expect(p.parse("1 2 3").kind).toBe("malformed");
     expect(p.parse("1 2 x 3").kind).toBe("malformed");

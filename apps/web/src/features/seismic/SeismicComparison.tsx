@@ -10,7 +10,7 @@ import React, { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import type { v2 } from "@muonhub/shared";
 import {
-  EXPLORATORY_TEMPLATE_V1,
+  EXPLORATORY_TEMPLATE_V2,
   familySize,
   flagSystematics,
   freezePreRegistration,
@@ -36,6 +36,7 @@ const REASONS: readonly SystematicsReason[] = [
   "vibration",
   "event",
   "tilt",
+  "no-signal",
   "no-seismic-data",
   "warmup",
 ];
@@ -46,6 +47,8 @@ interface Loaded {
   readonly seismic: v2.SampledMinuteRecord[];
   readonly fromTs: number;
   readonly toTs: number;
+  /** Clock source of every session in the data; "none" for a session that cannot be read. */
+  readonly timeSources: string[];
 }
 
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -160,7 +163,7 @@ export function SeismicComparison(): ReactNode {
       const fromTs = toTs - days * DAY_MS;
       // Frozen before any data is read: the hash fixes what will be tested.
       const frozen = freezePreRegistration(
-        instantiateProtocol(EXPLORATORY_TEMPLATE_V1, {
+        instantiateProtocol(EXPLORATORY_TEMPLATE_V2, {
           fromTs,
           toTs,
           registeredAt: new Date().toISOString(),
@@ -172,7 +175,19 @@ export function SeismicComparison(): ReactNode {
         readMinutes(provider, particleId, fromTs, toTs),
         readAllPages((q) => provider.readSampledMinutes(seismicId, q), fromTs, toTs),
       ]);
-      setLoaded({ frozen, particle, seismic, fromTs, toTs });
+      const sources = async (id: string, rows: readonly { sessionId: string }[]) =>
+        Promise.all(
+          [...new Set(rows.map((r) => r.sessionId))].map((s) =>
+            provider.getSession(id, s).then(
+              (x) => x?.timeProvenance.source ?? "none",
+              () => "none",
+            ),
+          ),
+        );
+      const timeSources = (
+        await Promise.all([sources(particleId, particle), sources(seismicId, seismic)])
+      ).flat();
+      setLoaded({ frozen, particle, seismic, fromTs, toTs, timeSources });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -189,6 +204,9 @@ export function SeismicComparison(): ReactNode {
       try {
         setResult(
           runExploratoryCorrelation(loaded.frozen, {
+            particleStreamId: particleId,
+            seismicStreamId: seismicId,
+            timeSources: loaded.timeSources,
             particle: loaded.particle,
             seismic: loaded.seismic,
           }),
@@ -228,7 +246,7 @@ export function SeismicComparison(): ReactNode {
     </label>
   );
 
-  const binHours = EXPLORATORY_TEMPLATE_V1.aggregation.binMinutes / 60;
+  const binHours = EXPLORATORY_TEMPLATE_V2.aggregation.binMinutes / 60;
   const pSeries =
     loaded === null
       ? null
@@ -337,7 +355,7 @@ export function SeismicComparison(): ReactNode {
               <dd className="break-all font-mono text-sm">{loaded.frozen.hash}</dd>
               <dt>{t("seismic.protocol.template")}</dt>
               <dd className="break-all font-mono text-sm">
-                {templateHash(EXPLORATORY_TEMPLATE_V1)}
+                {templateHash(EXPLORATORY_TEMPLATE_V2)}
               </dd>
               <dt>{t("seismic.protocol.family")}</dt>
               <dd>{familySize(loaded.frozen.protocol)}</dd>
@@ -357,7 +375,7 @@ export function SeismicComparison(): ReactNode {
             </button>
             {running && (
               <p role="status">
-                {t("seismic.running", { surrogates: EXPLORATORY_TEMPLATE_V1.null.surrogates })}
+                {t("seismic.running", { surrogates: EXPLORATORY_TEMPLATE_V2.null.surrogates })}
               </p>
             )}
           </section>

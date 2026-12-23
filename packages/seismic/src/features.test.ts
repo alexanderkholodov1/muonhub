@@ -211,6 +211,9 @@ describe("reproducibility", () => {
     const bad = verifyFeatures(tampered, batch.minutes);
     expect(bad.ok).toBe(false);
     expect(bad.mismatches.map((m) => m.field).sort()).toEqual(["rms", "warmup"]);
+    // Nothing compared, or minutes never stored, is not a verification.
+    expect(verifyFeatures([], batch.minutes)).toMatchObject({ ok: false, compared: 0 });
+    expect(verifyFeatures(batch.minutes.slice(1), batch.minutes).ok).toBe(false);
     const missing = verifyFeatures(batch.minutes, batch.minutes.slice(1));
     expect(missing.missingRecomputed).toEqual([T0]);
     expect(verifyFeatures(batch.minutes.slice(1), batch.minutes).missingStored).toEqual([T0]);

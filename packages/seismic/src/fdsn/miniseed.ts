@@ -124,11 +124,12 @@ export function decodeSteim(
     }
   }
   if (diffs.length < count) throw new MiniseedError("fewer Steim differences than samples");
+  if (count === 0) return { samples: [], xn };
   // The first difference refers to the previous record's last sample: X0 replaces it.
   const samples = new Array<number>(count);
   samples[0] = x0;
   for (let i = 1; i < count; i++) samples[i] = (samples[i - 1] as number) + (diffs[i] as number);
-  if (count > 0 && samples[count - 1] !== xn) {
+  if (samples[count - 1] !== xn) {
     throw new MiniseedError(
       `Steim integrity check failed: last sample ${samples[count - 1]} ≠ Xn ${xn}`,
     );
@@ -287,7 +288,8 @@ export function mergeRecords(records: readonly MiniseedRecord[]): Trace[] {
   for (const r of sorted) {
     const id = `${r.network}.${r.station}.${r.location}.${r.channel}`;
     const t = open.get(id);
-    if (t !== undefined && t.sampleRateHz === r.sampleRateHz) {
+    if (r.samples.length === 0) continue;
+    if (t !== undefined && r.sampleRateHz > 0 && t.sampleRateHz === r.sampleRateHz) {
       const end = t.startTs + (t.samples.length * 1000) / t.sampleRateHz;
       if (Math.abs(r.startTs - end) <= 500 / r.sampleRateHz) {
         t.samples.push(...r.samples);

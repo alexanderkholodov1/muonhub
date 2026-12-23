@@ -16,10 +16,18 @@ const T0 = Date.UTC(2026, 11, 19, 0, 0, 0);
 describe("time alignment", () => {
   it("unwraps a 32-bit millisecond counter", () => {
     const u = new CounterUnwrapper(32);
-    expect(u.next(4294967000)).toBe(4294967000);
-    expect(u.next(200)).toBe(4294967296 + 200);
-    // A small backward step is not a rollover (the segmenter reports it as a time step).
-    expect(u.next(150)).toBe(4294967296 + 150);
+    expect(u.next(4294967000)).toEqual({ kind: "ok", value: 4294967000 });
+    expect(u.next(200)).toEqual({ kind: "ok", value: 4294967296 + 200 });
+    // Any other step back is a restart or a garbled line, and changes nothing here.
+    expect(u.next(150)).toEqual({ kind: "backward" });
+    expect(u.next(2 ** 32)).toEqual({ kind: "invalid" });
+    expect(u.next(-1)).toEqual({ kind: "invalid" });
+    expect(u.next(201)).toEqual({ kind: "ok", value: 4294967296 + 201 });
+    // An uptime of 30 days in ms, then a restart: more than half the range, and no rollover.
+    const long = new CounterUnwrapper(32);
+    long.next(30 * 86_400_000);
+    expect(long.next(0)).toEqual({ kind: "backward" });
+    expect(new CounterUnwrapper().next(1e15)).toEqual({ kind: "ok", value: 1e15 });
     expect(() => new CounterUnwrapper(4)).toThrow(RangeError);
   });
 
@@ -182,13 +190,31 @@ describe("relative systematics thresholds", () => {
       channels: [ch(0, 0, i), ch(1, 10 + i)],
     }));
     expect(relativeThresholds(seismic)).toEqual({
-      bandRms: 15,
-      tiltCounts: 5,
+      bandRms: { 0: 15 },
+      tiltCounts: { 1: 5 },
       horizontalChannels: [1, 2],
       events: true,
     });
     const none = relativeThresholds([{ ts: T0, channels: [ch(0, 0)] }], [], 3);
-    expect(none.bandRms).toBe(Number.POSITIVE_INFINITY);
-    expect(none.tiltCounts).toBe(1);
+    expect(none).toMatchObject({ bandRms: {}, tiltCounts: {} });
+    expect(flagSystematics([T0], [{ ts: T0, channels: [ch(0, 99, 7)] }], none)[0]?.reasons).toEqual(
+      [],
+    );
+    // A channel of larger gain is measured by itself; a jump on a quiet one is not hidden by it.
+    const mixed = Array.from({ length: 20 }, (_, i) => ({
+      ts: T0 + i * 60_000,
+      channels: [ch(0, 0, 100), ch(1, 0, 10), ch(2, 0, i === 7 ? 8 : 1)],
+    }));
+    const flags = flagSystematics(
+      mixed.map((m) => m.ts),
+      mixed,
+      relativeThresholds(mixed),
+    );
+    expect(flags.flatMap((f, i) => (f.reasons.length > 0 ? [i] : []))).toEqual([7]);
+    // A disconnected sensor prints one value for ever.
+    const dead = [{ ts: T0, channels: [{ ...ch(0, 5, 0), min: 5, max: 5 }] }];
+    expect(flagSystematics([T0], dead, relativeThresholds(dead))[0]?.reasons).toEqual([
+      "no-signal",
+    ]);
   });
 });

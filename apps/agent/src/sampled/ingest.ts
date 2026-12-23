@@ -4,6 +4,11 @@
  * anchor and time provenance, kept locally as immutable sample blocks, and processed with the
  * recipe of `@muonhub/seismic`. Complete minutes and catalogue events are committed with their
  * outbox items; discarded minutes and gaps are recorded with their reason. Nothing becomes 0.
+ *
+ * The device's counter gives the time between samples and the host's clock where they sit. When the
+ * two disagree by more than 2 s (the device restarted, its counter jumped, the host clock was set),
+ * no time in the session can be trusted any more: it ends and a new one starts. One impossible
+ * line alone is a garbled line: it is left out and counted.
  */
 import {
   CounterUnwrapper,
@@ -12,6 +17,7 @@ import {
   correctedTime,
   deviceToHostTime,
   emptyFrameOutput,
+  type CounterReading,
   type FrameOutput,
   type SessionAnchor,
 } from "@muonhub/seismic";
@@ -20,11 +26,18 @@ import { LineFramer } from "../framing/framer.js";
 import { createFrameParser, type FrameParser } from "./frames.js";
 import type { SampledCounters, SampledSessionRow, SampledStore } from "./store.js";
 
+/** Largest disagreement (ms) between the device's counter and the host's clock. */
+export const MAX_DIVERGENCE_MS = 2000;
+/** A device that falls behind may be a slow read that will catch up; longer than this, it is not. */
+const MAX_BEHIND_MS = 30_000;
+
 export interface SampledIngestOptions {
   readonly store: SampledStore;
   readonly deviceType: v2.DeviceType;
   readonly streamId: string;
+  /** The first session; `newSessionId` names those that follow a restart of the device. */
   readonly sessionId: string;
+  readonly newSessionId: () => string;
   readonly agentVersion: string;
   readonly timeProvenance: v2.TimeProvenance;
   readonly synthetic: boolean;
@@ -39,17 +52,28 @@ export interface IngestReport {
   readonly discarded: number;
   readonly gaps: number;
   readonly invalid: string[];
+  /** Sessions of the run: more than one when the device restarted or a clock jumped. */
+  readonly sessions: number;
+  /** Frames per second of device time over the last session, when it lasted a minute or more. */
+  readonly measuredRateHz?: number;
 }
 
 export class SampledIngest {
   private readonly framer = new LineFramer();
   private readonly parser: FrameParser;
-  private readonly processor: FrameProcessor;
-  private readonly unwrapper: CounterUnwrapper;
+  private processor: FrameProcessor;
+  private unwrapper: CounterUnwrapper;
   private readonly rateHz: number;
   private readonly blockFrames: number;
   private readonly now: () => number;
   private anchor: SessionAnchor | null = null;
+  private firstMs = 0;
+  private lastMs = 0;
+  /** The previous line did not fit the session's clock. */
+  private suspect = false;
+  private behindSince: number | null = null;
+  private heldGap: FrameOutput["gaps"][number] | null = null;
+  private totals = { minutes: 0, events: 0, discarded: 0, gaps: 0, sessions: 0 };
   private times: number[] = [];
   private values: number[] = [];
   private session: SampledSessionRow;
@@ -63,12 +87,16 @@ export class SampledIngest {
     this.parser = createFrameParser(o.deviceType);
     this.rateHz = sampling.rateHz;
     this.processor = new FrameProcessor(this.parser.channels, this.rateHz);
-    this.unwrapper = new CounterUnwrapper(o.deviceType.timeSource.rolloverBits ?? 32);
+    this.unwrapper = new CounterUnwrapper(o.deviceType.timeSource.rolloverBits);
     this.blockFrames = o.blockFrames ?? Math.max(1, Math.round(this.rateHz));
     this.now = o.now ?? Date.now;
-    const startedAt = this.now();
-    this.session = {
-      id: o.sessionId,
+    this.session = this.openSession(o.sessionId, this.now());
+  }
+
+  private openSession(id: string, startedAt: number): SampledSessionRow {
+    const o = this.o;
+    const session: SampledSessionRow = {
+      id,
       streamId: o.streamId,
       startedAt,
       endedAt: null,
@@ -89,18 +117,24 @@ export class SampledIngest {
     };
     const start: v2.Session = {
       schemaVersion: 2,
-      id: o.sessionId,
+      id,
       streamId: o.streamId,
       startedAt,
       agentVersion: o.agentVersion,
       deviceTypeVersion: o.deviceType.version,
       timeProvenance: o.timeProvenance,
-      counters: this.cloudCounters(),
+      counters: {
+        completeMinutes: 0,
+        discardedPartialMinutes: 0,
+        quarantinedLines: 0,
+        eventIdGaps: 0,
+      },
     };
     o.store.transaction(() => {
-      o.store.upsertSession(this.session);
-      o.store.enqueue(o.streamId, "session-start", o.sessionId, o.sessionId, JSON.stringify(start));
+      o.store.upsertSession(session);
+      o.store.enqueue(o.streamId, "session-start", id, id, JSON.stringify(start));
     });
+    return session;
   }
 
   get counters(): SampledCounters {
@@ -120,7 +154,7 @@ export class SampledIngest {
   /** Feeds one read of the source. */
   push(bytes: Uint8Array, hostTs: number): void {
     if (this.closed) throw new Error("the session is closed");
-    const out = emptyFrameOutput();
+    let out = emptyFrameOutput();
     for (const line of this.framer.push(bytes, hostTs, "0")) {
       const p = this.parser.parse(line.text);
       if (p.kind === "header") continue;
@@ -128,8 +162,30 @@ export class SampledIngest {
         this.session.counters.malformedLines += 1;
         continue;
       }
-      const deviceMs = this.unwrapper.next(p.deviceMs);
-      this.anchor ??= { deviceMs, hostTs: line.hostTs };
+      let reading = this.unwrapper.peek(p.ticks);
+      if (reading.kind === "invalid") {
+        this.session.counters.malformedLines += 1;
+        continue;
+      }
+      if (!this.fits(reading, line.hostTs)) {
+        if (!this.suspect) {
+          this.suspect = true;
+          this.session.counters.malformedLines += 1;
+          continue;
+        }
+        this.commit(out);
+        out = emptyFrameOutput();
+        this.restart(reading.kind === "backward" ? "reset" : "clockStep", line.hostTs);
+      }
+      reading = this.unwrapper.next(p.ticks);
+      if (reading.kind !== "ok") continue; // never: it fits, or the counter is a fresh one
+      this.suspect = false;
+      const deviceMs = reading.value * this.parser.msPerTick;
+      if (this.anchor === null) {
+        this.anchor = { deviceMs, hostTs: line.hostTs };
+        this.firstMs = deviceMs;
+      }
+      this.lastMs = deviceMs;
       const t = correctedTime(deviceToHostTime(deviceMs, this.anchor), this.o.timeProvenance);
       this.processor.push(t, p.values, out);
       this.session.counters.frames += 1;
@@ -140,15 +196,49 @@ export class SampledIngest {
     this.commit(out);
   }
 
+  /** Whether a reading agrees with the host's clock since the session's first line. */
+  private fits(reading: CounterReading, hostTs: number): boolean {
+    if (reading.kind !== "ok") return false;
+    if (this.anchor === null) return true;
+    const ahead = deviceToHostTime(reading.value * this.parser.msPerTick, this.anchor) - hostTs;
+    if (ahead >= -MAX_DIVERGENCE_MS) {
+      this.behindSince = null;
+      return ahead <= MAX_DIVERGENCE_MS;
+    }
+    this.behindSince ??= hostTs;
+    return hostTs - this.behindSince <= MAX_BEHIND_MS;
+  }
+
+  private restart(reason: v2.EndReason, at: number): void {
+    this.closeSession(reason, at);
+    this.processor = new FrameProcessor(this.parser.channels, this.rateHz);
+    this.unwrapper = new CounterUnwrapper(this.o.deviceType.timeSource.rolloverBits);
+    this.anchor = null;
+    this.behindSince = null;
+    this.session = this.openSession(this.o.newSessionId(), at);
+  }
+
   /** Ends the session: the open minute is evaluated, open events truncated, the session closed. */
   finish(reason: v2.EndReason): IngestReport {
     if (this.closed) throw new Error("the session is already closed");
+    const frames = this.session.counters.frames;
+    const seconds = (this.lastMs - this.firstMs) / 1000;
+    this.closeSession(reason, this.now());
+    this.closed = true;
+    return {
+      ...this.totals,
+      invalid: [...this.invalid],
+      ...(this.anchor !== null && seconds >= 60 ? { measuredRateHz: (frames - 1) / seconds } : {}),
+    };
+  }
+
+  private closeSession(reason: v2.EndReason, at: number): void {
     const out = emptyFrameOutput();
     this.processor.finish(out);
     this.flushBlock();
     this.commit(out);
-    this.closed = true;
-    const endedAt = Math.max(this.now(), this.session.startedAt);
+    this.releaseGap();
+    const endedAt = Math.max(at, this.session.startedAt);
     this.session = { ...this.session, endedAt, endReason: reason };
     const end = { endedAt, endReason: reason, counters: this.cloudCounters() };
     this.o.store.transaction(() => {
@@ -156,26 +246,35 @@ export class SampledIngest {
       this.o.store.enqueue(
         this.o.streamId,
         "session-end",
-        this.o.sessionId,
-        this.o.sessionId,
+        this.session.id,
+        this.session.id,
         JSON.stringify(end),
       );
     });
     const c = this.session.counters;
-    return {
-      minutes: c.completeMinutes,
-      events: c.events,
-      discarded: c.discardedMinutes,
-      gaps: c.gaps,
-      invalid: [...this.invalid],
+    this.totals = {
+      minutes: this.totals.minutes + c.completeMinutes,
+      events: this.totals.events + c.events,
+      discarded: this.totals.discarded + c.discardedMinutes,
+      gaps: this.totals.gaps + c.gaps,
+      sessions: this.totals.sessions + 1,
     };
+  }
+
+  private releaseGap(): void {
+    const g = this.heldGap;
+    if (g === null) return;
+    this.heldGap = null;
+    this.o.store.recordGap(this.session.id, g.fromTs, g.toTs, g.cause);
+    this.session.counters.gaps += 1;
+    this.o.store.upsertSession(this.session);
   }
 
   private flushBlock(): void {
     if (this.times.length === 0) return;
     const times = Float64Array.from(this.times);
     this.o.store.appendBlock({
-      sessionId: this.o.sessionId,
+      sessionId: this.session.id,
       startTs: times[0] as number,
       endTs: times[times.length - 1] as number,
       channels: this.parser.channels.length,
@@ -187,11 +286,13 @@ export class SampledIngest {
   }
 
   private commit(out: FrameOutput): void {
+    if (out.gaps.length === 0) this.releaseGap();
     if (out.minutes.length + out.events.length + out.gaps.length + out.discarded.length === 0) {
       this.o.store.upsertSession(this.session);
       return;
     }
-    const { store, streamId, sessionId } = this.o;
+    const { store, streamId } = this.o;
+    const sessionId = this.session.id;
     const recipe = { id: SEISMIC_FEATURE_RECIPE.id, version: SEISMIC_FEATURE_RECIPE.version };
     store.transaction(() => {
       for (const m of out.minutes) {
@@ -210,6 +311,10 @@ export class SampledIngest {
         }
         if (store.commitMinute(streamId, record.data) === "stored") {
           this.session.counters.completeMinutes += 1;
+        } else {
+          // The minute is already stored (a clock set back): the first one stays.
+          store.recordDiscard(sessionId, m.ts, "duplicate", m.channels[0]?.samples ?? 0);
+          this.session.counters.discardedMinutes += 1;
         }
       }
       for (const e of out.events) {
@@ -237,8 +342,14 @@ export class SampledIngest {
         }
       }
       for (const g of out.gaps) {
-        store.recordGap(sessionId, g.fromTs, g.toTs, g.cause);
-        this.session.counters.gaps += 1;
+        // Gaps that touch are one (a device slower than declared has one after every sample).
+        const held = this.heldGap;
+        if (held !== null && held.cause === g.cause && held.toTs === g.fromTs) {
+          this.heldGap = { ...held, toTs: g.toTs };
+        } else {
+          this.releaseGap();
+          this.heldGap = g;
+        }
       }
       for (const d of out.discarded) {
         store.recordDiscard(sessionId, d.ts, d.reason, d.samples);

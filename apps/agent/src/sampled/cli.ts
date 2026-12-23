@@ -128,12 +128,22 @@ export async function runSampledCommand(
       deviceType,
       streamId: streamId ?? "localUnboundSampledStream",
       sessionId: newSessionId(),
+      newSessionId,
       agentVersion: AGENT_VERSION,
       timeProvenance,
       synthetic,
     }),
     log: options.print,
   });
+  const declared = deviceType.sampling.rateHz;
+  if (
+    report.measuredRateHz !== undefined &&
+    Math.abs(report.measuredRateHz / declared - 1) > 1e-4
+  ) {
+    options.print(
+      `the device sends ${report.measuredRateHz.toFixed(3)} samples/s and its type declares ${declared}: minutes are discarded when the counts do not match`,
+    );
+  }
   store.close();
   await provider?.close();
   return report.invalid.length > 0 ? 1 : 0;

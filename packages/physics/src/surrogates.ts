@@ -201,7 +201,8 @@ export function createPhaseSurrogates(x: readonly number[]): (rng: Uniform) => n
     re[0] = spectrum.re[0] as number;
     if (n % 2 === 0) re[n / 2] = spectrum.re[n / 2] as number;
     for (let k = 1; k <= half; k++) {
-      const p = 2 * Math.PI * rng();
+      // Added to the series' own phase: with one seed for several series, how they relate is kept.
+      const p = (phase[k] as number) + 2 * Math.PI * rng();
       const a = amp[k] as number;
       re[k] = a * Math.cos(p);
       im[k] = a * Math.sin(p);

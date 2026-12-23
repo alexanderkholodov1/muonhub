@@ -36,7 +36,8 @@ function run(cmd: string, args: string[], timeoutMs = 5000): Promise<string | nu
 
 /**
  * Parses `chronyc -c tracking` (CSV): field 1 = reference name, field 4 = system time offset (s),
- * field 7 = frequency (ppm).
+ * field 7 = frequency (ppm). chrony's offset is the correction still to add to the system clock
+ * (positive: the clock is slow; client.c prints "slow of NTP time"), the opposite of `offsetMs`.
  */
 export function parseChronyTracking(
   csv: string,
@@ -46,7 +47,7 @@ export function parseChronyTracking(
   const ppm = Number(f[7]);
   if (f.length < 8 || !Number.isFinite(off)) return null;
   return {
-    offsetMs: off * 1000,
+    offsetMs: off === 0 ? 0 : -off * 1000,
     driftPpm: Number.isFinite(ppm) ? ppm : 0,
     reference: (f[1] ?? "").trim(),
   };

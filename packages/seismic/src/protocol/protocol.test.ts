@@ -19,10 +19,11 @@ import {
   validatePreRegistration,
   type ProtocolTemplate,
 } from "./preregistration.js";
-import { EXPLORATORY_TEMPLATE_V1 } from "./preregistrations.js";
+import { EXPLORATORY_TEMPLATE_V1, EXPLORATORY_TEMPLATE_V2 } from "./preregistrations.js";
 import { sha256Hex, utf8Bytes } from "./sha256.js";
 
 const T0 = Date.UTC(2026, 11, 1, 0, 0, 0);
+const IDS = { particleStreamId: "p".repeat(20), seismicStreamId: "s".repeat(20) };
 
 describe("SHA-256 and canonical JSON", () => {
   it("passes the FIPS 180-4 vectors", () => {
@@ -57,6 +58,9 @@ describe("pre-registration", () => {
     expect(templateHash(EXPLORATORY_TEMPLATE_V1)).toBe(
       "d1e220d5c7aca65fb878cf7ed3b26dd5dc1e88cd11088b8e271b107c8b5e2802",
     );
+    expect(templateHash(EXPLORATORY_TEMPLATE_V2)).toBe(
+      "f600c509f53e11cd4fcbcc9aba2e088ab8468d3d3f68bd3c6021244456886812",
+    );
     expect(familySize(EXPLORATORY_TEMPLATE_V1)).toBe(2 * 49 * 1);
   });
 
@@ -74,7 +78,9 @@ describe("pre-registration", () => {
     expect(() => assertFrozen(frozen)).not.toThrow();
     const altered = { ...frozen, protocol: { ...frozen.protocol, alpha: 0.1 } };
     expect(() => assertFrozen(altered)).toThrow(/changed after it was frozen/);
-    expect(() => runExploratoryCorrelation(altered, { particle: [], seismic: [] })).toThrow();
+    expect(() =>
+      runExploratoryCorrelation(altered, { ...IDS, particle: [], seismic: [] }),
+    ).toThrow();
   });
 
   it("lists every problem of an invalid object", () => {
@@ -151,6 +157,7 @@ function frozenFast(n: number, seed: number, over: Partial<ProtocolTemplate> = {
 
 function series(particle: number[], seismic: number[]) {
   return {
+    ...IDS,
     particle: particle.map((v, i): ParticleMinuteLike => ({
       ts: T0 + i * 60_000,
       n: v,
@@ -250,6 +257,7 @@ describe("exploratory correlation", () => {
       channels: i < 70 ? [ch(0, 2, 1), ch(1, 2, 2)] : [ch(0, undefined, undefined), ch(1, 2, 0)],
     }));
     const b = binInputs(frozen, {
+      ...IDS,
       particle,
       seismic,
       nmdb: [
@@ -266,7 +274,7 @@ describe("exploratory correlation", () => {
     expect(b.seismic[0]?.[1]).toBeNaN(); // 10 of 60 minutes outside warm-up: below coverage
     expect(b.seismic[1]?.[0]).toBe(3);
     expect(b.covariates.nmdb).toEqual([7, Number.NaN]);
-    const r = runExploratoryCorrelation(frozen, { particle, seismic });
+    const r = runExploratoryCorrelation(frozen, { ...IDS, particle, seismic });
     expect(r.computableTrials).toBe(0);
     expect(r.familyPValue).toBeNaN();
     expect(r.limitations.join(" ")).toMatch(/not dead-time corrected.*No trial had enough pairs/s);
@@ -282,6 +290,79 @@ describe("exploratory correlation", () => {
       1,
       12,
     );
+  });
+
+  it("template 2 is not fooled by drifts, one extreme bin or a shared daily cycle", () => {
+    const g = gaussianSource(31);
+    const n = 168;
+    const cases: Record<string, () => [number[], number[]]> = {
+      drift: () => [
+        ar1(n, 0.5, g).map((v, i) => v + (4 * i) / n),
+        ar1(n, 0.5, g).map((v, i) => v - (4 * i) / n),
+      ],
+      outlier: () => [ar1(n, 0.5, g).map((v, i) => (i === 60 ? v + 12 : v)), ar1(n, 0.5, g)],
+      day: () => [
+        ar1(n, 0.5, g).map((v, i) => v + 1.2 * Math.sin(i / 3.82)),
+        ar1(n, 0.5, g).map((v, i) => v + 1.2 * Math.sin(i / 3.82 + 1)),
+      ],
+    };
+    for (const [name, make] of Object.entries(cases)) {
+      let rejected = 0;
+      for (let t = 0; t < 40; t++) {
+        const [p, s] = make();
+        const r = runExploratoryCorrelation(
+          frozenFast(n, t + 1, {
+            lags: EXPLORATORY_TEMPLATE_V2.lags,
+            statistic: EXPLORATORY_TEMPLATE_V2.statistic,
+            nuisance: { covariates: ["time"], residualize: "both" },
+            null: { ...EXPLORATORY_TEMPLATE_V2.null, seed: t + 1, surrogates: 19 },
+          }),
+          series(
+            p.map((v) => 1000 + 10 * v),
+            s,
+          ),
+        );
+        if (r.belowAlpha) rejected += 1;
+      }
+      // Expected 2 of 40; more than 6 has a chance of 0.3 %.
+      expect(rejected, name).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it("says what weakens the result, and refuses data of other streams", () => {
+    const g = gaussianSource(12);
+    const data = series(ar1(100, 0.5, g), ar1(100, 0.5, g));
+    expect(() =>
+      runExploratoryCorrelation(frozenFast(100, 1), { ...data, seismicStreamId: "x" }),
+    ).toThrow(/pre-registered streams/);
+    const late = runExploratoryCorrelation(frozenFast(100, 1), data);
+    expect(late.prospective).toBe(false); // fixed on 19 December for a span of 1 December
+    expect(late.limitations.join(" ")).toMatch(/after the span began.*clock quality.*unknown/s);
+
+    const early = freezePreRegistration({
+      ...frozenFast(100, 1, { nuisance: { covariates: ["temperature"], residualize: "both" } })
+        .protocol,
+      registeredAt: "2026-11-30T00:00:00Z",
+    });
+    const recipe = { id: early.protocol.recipe.id, version: 99 };
+    const r = runExploratoryCorrelation(early, {
+      ...data,
+      timeSources: ["ntp", "none"],
+      particle: data.particle.map((m) => ({ ...m, temperatureC: 20 })),
+      seismic: data.seismic.map((m, i) => (i < 3 ? { ...m, recipe } : m)),
+    });
+    expect(r.prospective).toBe(true);
+    // A thermometer that never moves is dropped; it does not make the test not computable.
+    expect(r.usedCovariates).toEqual([]);
+    expect(r.computableTrials).toBeGreaterThan(0);
+    expect(r.bins).toMatchObject({ particle: 100, used: 100, seismic: [97] });
+    expect(r.limitations.join(" ")).toMatch(/3 seismic minutes.*no synchronized.*never changes/s);
+    const partial = runExploratoryCorrelation(early, {
+      ...data,
+      particle: data.particle.map((m, i) => (i < 24 ? { ...m, temperatureC: i } : m)),
+    });
+    expect(partial.limitations.join(" ")).toContain("present in only 24 of 100 bins");
+    expect(partial.bins.used).toBe(100);
   });
 
   it("uses a seeded, reproducible null", () => {

@@ -112,6 +112,9 @@ describe("time quality of an offline station (spec 0100 FR7)", () => {
       "50505300,PPS,1,1700000000.1,0.000000120,0,0,-1.250,0,0,0,0,0,Normal",
     );
     expect(pps?.reference).toBe("PPS");
+    // chrony: +0.25 s is "slow of NTP time", so the host is 250 ms behind the reference.
+    const slow = parseChronyTracking("A,x,2,1700000000.1,0.250000000,0,0,1.5,0,0,0,0,0,Normal");
+    expect(slow?.offsetMs).toBe(-250);
     const g = gate();
     g.update({
       synchronized: true,

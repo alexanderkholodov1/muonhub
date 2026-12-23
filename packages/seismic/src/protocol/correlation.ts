@@ -5,13 +5,15 @@
  *  2. Bins the particle rate (counts over live time), the covariates and each seismic observable;
  *     bins below the coverage threshold are missing (never 0).
  *  3. Residualizes on pressure / temperature / NMDB by OLS (with standard errors and residual
- *     checks); unavailable covariates are dropped and listed as limitations.
+ *     checks). A covariate that is absent, constant, or missing in more than a quarter of the
+ *     particle bins cannot be modelled: it is dropped and listed as a limitation.
  *  4. Computes the statistic for every trial of the family (observables × lags × windows).
  *  5. Builds the null of the family maximum |statistic| from joint autocorrelation-preserving
- *     surrogates of the seismic series (the same random phases, or the same blocks, for every
- *     observable, so their mutual dependence is kept while the association with the particle rate
+ *     surrogates of the seismic series (the same random shift of every phase, or the same blocks,
+ *     for every observable, so their mutual dependence is kept while the association with the particle rate
  *     is broken). The family-wise p-value is (1 + #{max_s ≥ max_obs}) / (1 + M): every searched
- *     lag, feature and window is accounted for.
+ *     lag, feature and window is accounted for. A surrogate that is not computable counts against
+ *     the signal.
  *
  * The result is exploratory. It never says anything about future earthquakes.
  */
@@ -52,8 +54,15 @@ export interface ReferencePoint {
 }
 
 export interface CorrelationInput {
+  /** The streams the data were read from: they must be the pre-registered ones. */
+  readonly particleStreamId: string;
+  readonly seismicStreamId: string;
+  /** Time sources of the sessions in the data (`TimeProvenance.source`), when known. */
+  readonly timeSources?: readonly string[];
   readonly particle: readonly ParticleMinuteLike[];
-  readonly seismic: readonly SeismicMinuteLike[];
+  readonly seismic: readonly (SeismicMinuteLike & {
+    readonly recipe?: { readonly id: string; readonly version: number };
+  })[];
   /** Optional reference series (e.g. an NMDB station, counts/s) at any cadence ≤ the bin. */
   readonly nmdb?: readonly ReferencePoint[];
 }
@@ -94,7 +103,15 @@ export interface CorrelationResult {
   readonly trials: Trial[];
   readonly regression: { readonly particle: OlsResult; readonly seismic: OlsResult[] };
   readonly usedCovariates: Covariate[];
-  readonly bins: { readonly total: number; readonly particle: number; readonly seismic: number[] };
+  /** Bins with data, and those left for the test (`used`) once the covariates are modelled. */
+  readonly bins: {
+    readonly total: number;
+    readonly particle: number;
+    readonly used: number;
+    readonly seismic: number[];
+  };
+  /** True when the protocol was frozen before the span began: a prediction, not a second look. */
+  readonly prospective: boolean;
   readonly limitations: string[];
   readonly notice: string;
 }
@@ -183,6 +200,7 @@ export function binInputs(frozen: FrozenPreRegistration, input: CorrelationInput
       pressure: mean("pressure"),
       temperature: mean("temperature"),
       nmdb: mean("nmdb"),
+      time: Array.from({ length: nBins }, (_, b) => ((b + 0.5) * binMs) / 86_400_000),
     },
     seismic,
     nominalLiveTime,
@@ -204,6 +222,14 @@ function ranks(v: number[]): number[] {
     i = j + 1;
   }
   return r;
+}
+
+/** Ranks of the finite values; a missing value stays missing. */
+function seriesRanks(v: readonly number[]): number[] {
+  const at = v.flatMap((x, i) => (Number.isFinite(x) ? [i] : []));
+  const out = v.map(() => Number.NaN);
+  ranks(at.map((i) => v[i] as number)).forEach((r, k) => (out[at[k] as number] = r));
+  return out;
 }
 
 /** Statistic of particle[t] against seismic[t − lag] for t in [i0, i1), over finite pairs. */
@@ -234,6 +260,9 @@ export function laggedStatistic(
   return { value, pairs: x.length };
 }
 
+/** A covariate known in fewer of the particle bins than this would discard too much data. */
+const MIN_COVARIATE_SHARE = 0.75;
+
 interface Family {
   trials: Trial[];
   max: number;
@@ -249,6 +278,11 @@ function evaluateFamily(
   const p = frozen.protocol;
   const n = particle.length;
   const lags = lagValues(p);
+  // For Spearman each series is ranked once, not again for the pairs of every lag: the same
+  // statistic for the data and the surrogates, at a fiftieth of the cost.
+  const rank = p.statistic === "spearman";
+  const x = rank ? seriesRanks(particle) : particle;
+  const ys = rank ? seismic.map(seriesRanks) : seismic;
   const trials: Trial[] = [];
   let max = Number.NEGATIVE_INFINITY;
   let best: Trial | null = null;
@@ -257,15 +291,7 @@ function evaluateFamily(
     const i1 = Math.ceil(w.toFraction * n);
     p.observables.seismic.forEach((o, oi) => {
       for (const lag of lags) {
-        const r = laggedStatistic(
-          particle,
-          seismic[oi] as number[],
-          lag,
-          i0,
-          i1,
-          p.statistic,
-          p.minPairs,
-        );
+        const r = laggedStatistic(x, ys[oi] as number[], lag, i0, i1, "pearson", p.minPairs);
         const trial: Trial = {
           observable: observableLabel(o),
           lagBins: lag,
@@ -297,8 +323,40 @@ export function runExploratoryCorrelation(
 ): CorrelationResult {
   assertFrozen(frozen);
   const p = frozen.protocol;
+  if (
+    input.particleStreamId !== p.particleStreamId ||
+    input.seismicStreamId !== p.seismicStreamId
+  ) {
+    throw new RangeError("the data are not from the pre-registered streams");
+  }
   const limitations: string[] = [];
-  const binned = binInputs(frozen, input);
+  const prospective = Date.parse(p.registeredAt) <= p.span.fromTs;
+  if (!prospective) {
+    limitations.push(
+      "The protocol was fixed after the span began: the data already existed and other spans may have been tried, so the p-value holds for this one test only.",
+    );
+  }
+  const seismicInput = input.seismic.filter(
+    (m) =>
+      m.recipe === undefined ||
+      (m.recipe.id === p.recipe.id && m.recipe.version === p.recipe.version),
+  );
+  if (seismicInput.length < input.seismic.length) {
+    limitations.push(
+      `${input.seismic.length - seismicInput.length} seismic minutes come from another feature recipe and were left out.`,
+    );
+  }
+  const clocks = input.timeSources;
+  if (clocks === undefined || clocks.length === 0) {
+    limitations.push(
+      "The clock quality of the two streams is unknown: their alignment is assumed.",
+    );
+  } else if (clocks.includes("none")) {
+    limitations.push(
+      "Part of the data has no synchronized clock: the two streams may be shifted in time, and a lag means little.",
+    );
+  }
+  const binned = binInputs(frozen, { ...input, seismic: seismicInput });
   if (binned.nominalLiveTime) {
     limitations.push(
       "Some particle minutes have no measured live time: their rate is not dead-time corrected.",
@@ -306,11 +364,19 @@ export function runExploratoryCorrelation(
   }
   const used: Covariate[] = [];
   for (const c of p.nuisance.covariates) {
-    if (binned.covariates[c].some(Number.isFinite)) used.push(c);
-    else
-      limitations.push(
-        `Covariate "${c}" was pre-registered but is unavailable over the span; not modelled.`,
-      );
+    const values = binned.covariates[c].filter((_, b) => Number.isFinite(binned.particleRate[b]));
+    const present = values.filter(Number.isFinite);
+    const constant = present.every((v) => v === present[0]);
+    const why =
+      present.length === 0
+        ? "is unavailable over the span"
+        : constant
+          ? "never changes over the span"
+          : present.length < MIN_COVARIATE_SHARE * values.length
+            ? `is present in only ${present.length} of ${values.length} bins`
+            : null;
+    if (why === null) used.push(c);
+    else limitations.push(`Covariate "${c}" was pre-registered but ${why}; not modelled.`);
   }
   if (!p.nuisance.covariates.includes("nmdb")) {
     limitations.push(
@@ -326,7 +392,7 @@ export function runExploratoryCorrelation(
   const particle = used.length === 0 ? binned.particleRate : particleFit.residuals;
   if (used.length > 0 && particleFit.status !== "ok") {
     limitations.push(
-      "The covariate regression of the particle rate was not computable (too few complete bins).",
+      "The covariate regression of the particle rate was not computable (too few complete bins, or covariates that follow each other).",
     );
   }
   const seismicFits = binned.seismic.map((s) => ols(s, cov));
@@ -359,7 +425,7 @@ export function runExploratoryCorrelation(
         return draw.map((v, t) => (Number.isFinite(mask[t]) ? v : Number.NaN));
       });
       const f = evaluateFamily(frozen, particle, surrogate, false);
-      const v = Number.isFinite(f.max) ? f.max : 0;
+      const v = Number.isFinite(f.max) ? f.max : 1; // the most extreme a correlation can be
       nullDistribution.push(v);
       if (v >= observed.max) extreme += 1;
     }
@@ -376,6 +442,11 @@ export function runExploratoryCorrelation(
   limitations.push(
     "One station: a local association cannot separate a seismic cause from instrumental or environmental ones.",
   );
+  if (method.kind === "phase") {
+    limitations.push(
+      "The null assumes stationary, roughly Gaussian series: a drift or a few extreme bins can pass for a signal.",
+    );
+  }
   limitations.push(
     "The seismic sensor's response is unknown: features are in counts, not ground motion units.",
   );
@@ -395,8 +466,10 @@ export function runExploratoryCorrelation(
     bins: {
       total: nBins,
       particle: binned.particleRate.filter(Number.isFinite).length,
+      used: particle.filter(Number.isFinite).length,
       seismic: binned.seismic.map((s) => s.filter(Number.isFinite).length),
     },
+    prospective,
     limitations,
     notice: HONESTY_NOTICE,
   };

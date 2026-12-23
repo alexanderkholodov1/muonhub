@@ -6,11 +6,11 @@
 import type { v2 } from "@muonhub/shared";
 
 export type FrameParse =
-  | { kind: "frame"; deviceMs: number; values: number[] }
+  | { kind: "frame"; ticks: number; values: number[] }
   | { kind: "header" }
   | { kind: "malformed"; reason: string };
 
-const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const SEPARATORS: Record<string, RegExp> = {
   whitespace: /[\t ]+/,
   tab: /\t/,
@@ -20,6 +20,8 @@ const SEPARATORS: Record<string, RegExp> = {
 const TO_MS: Record<string, number> = { ms: 1, s: 1000, us: 0.001 };
 
 export interface FrameParser {
+  /** Milliseconds of one unit of the device's time column. */
+  readonly msPerTick: number;
   readonly channels: number[];
   parse(text: string): FrameParse;
 }
@@ -49,6 +51,7 @@ export function createFrameParser(type: v2.DeviceType): FrameParser {
     SEPARATORS[type.parser.separator ?? "whitespace"] ?? (SEPARATORS["whitespace"] as RegExp);
   const needed = Math.max(timeCol, ...cols) + 1;
   return {
+    msPerTick: timeScale,
     channels: samples.map((f, i) => f.channel ?? i),
     parse(raw) {
       const text = raw.trim();
@@ -73,7 +76,7 @@ export function createFrameParser(type: v2.DeviceType): FrameParser {
         if (v === undefined) return { kind: "malformed", reason: `column ${c} is not a number` };
         values.push(v);
       }
-      return { kind: "frame", deviceMs: t * timeScale, values };
+      return { kind: "frame", ticks: t, values };
     },
   };
 }

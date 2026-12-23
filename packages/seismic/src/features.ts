@@ -282,7 +282,8 @@ function minuteFeatures(channel: number, acc: MinuteAcc): ChannelMinuteFeatures 
     if (x < min) min = x;
     if (x > max) max = x;
   }
-  const mean = sum / n;
+  // Rounding may put the mean of equal values just outside them.
+  const mean = Math.min(max, Math.max(min, sum / n));
   let ss = 0;
   let peak = 0;
   for (const x of v) {
@@ -318,6 +319,8 @@ export function emptyFrameOutput(): FrameOutput {
  */
 export class FrameProcessor {
   private readonly channels: ChannelProcessor[];
+  /** The last minute reported: each one is reported once, as complete or as discarded. */
+  private reported = Number.NEGATIVE_INFINITY;
 
   constructor(
     channelIds: readonly number[],
@@ -369,6 +372,8 @@ export class FrameProcessor {
       }
     }
     for (const [ts, e] of [...byTs.entries()].sort((a, b) => a[0] - b[0])) {
+      if (ts <= this.reported) continue;
+      this.reported = ts;
       if (e.discard === undefined && e.complete.length === this.channels.length) {
         out.minutes.push({ ts, channels: e.complete });
       } else {

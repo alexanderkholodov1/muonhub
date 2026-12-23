@@ -15,25 +15,47 @@ export interface TimeProvenanceLike {
   readonly measuredAt: number;
 }
 
+export type CounterReading =
+  | { readonly kind: "ok"; readonly value: number }
+  /** Not a value this counter can show. */
+  | { readonly kind: "invalid" }
+  /** It went back without a rollover: the device restarted, or the line is garbled. */
+  | { readonly kind: "backward" };
+
 /**
- * Unwraps a device counter of `bits` width (e.g. 32 for Arduino millis()) into a monotonic value.
- * A backward step larger than half the range is a rollover; a smaller one is kept (a clock step the
- * segmenter reports as `time-step`).
+ * Unwraps a device counter of `bits` width (e.g. 32 for Arduino millis()), in its own ticks, into a
+ * monotonic value. Only a step from the last quarter of the range to the first one is a rollover.
+ * Without `bits` the counter never rolls over.
  */
 export class CounterUnwrapper {
   private readonly range: number;
   private last: number | null = null;
   private wraps = 0;
 
-  constructor(readonly bits = 32) {
-    if (!Number.isInteger(bits) || bits < 8 || bits > 52) throw new RangeError("bits in [8, 52]");
-    this.range = 2 ** bits;
+  constructor(readonly bits?: number) {
+    if (bits !== undefined && (!Number.isInteger(bits) || bits < 8 || bits > 52))
+      throw new RangeError("bits in [8, 52]");
+    this.range = bits === undefined ? Number.POSITIVE_INFINITY : 2 ** bits;
   }
 
-  next(raw: number): number {
-    if (this.last !== null && raw < this.last && this.last - raw > this.range / 2) this.wraps += 1;
-    this.last = raw;
-    return raw + this.wraps * this.range;
+  /** What `raw` means after the values accepted so far; nothing is remembered. */
+  peek(raw: number): CounterReading {
+    if (!(raw >= 0 && raw < this.range)) return { kind: "invalid" };
+    const back = this.last !== null && raw < this.last;
+    if (back && !((this.last as number) >= 0.75 * this.range && raw < 0.25 * this.range))
+      return { kind: "backward" };
+    const wraps = this.wraps + (back ? 1 : 0);
+    return { kind: "ok", value: wraps === 0 ? raw : raw + wraps * this.range };
+  }
+
+  /** Reads and accepts a value; one that is not `ok` leaves the state as it was. */
+  next(raw: number): CounterReading {
+    const reading = this.peek(raw);
+    if (reading.kind === "ok") {
+      if (this.last !== null && raw < this.last) this.wraps += 1;
+      this.last = raw;
+    }
+    return reading;
   }
 }
 
@@ -57,7 +79,8 @@ export function correctedTime(hostTs: number, provenance: TimeProvenanceLike): n
 /**
  * Nominal 1σ uncertainty of a corrected time (ms) by source: GPS 1 ms, NTP 50 ms, RTC 1 s at the
  * measurement plus |drift|·elapsed; `none` is unknown (Infinity). These are conservative orders of
- * magnitude for minute alignment, not a clock model.
+ * magnitude for minute alignment, not a clock model. The device's own counter may add up to 2 s
+ * before the station starts a new session (`apps/agent/src/sampled/ingest.ts`).
  */
 export function timeUncertaintyMs(provenance: TimeProvenanceLike, at: number): number {
   const base = { gps: 1, ntp: 50, rtc: 1000, none: Number.POSITIVE_INFINITY }[provenance.source];
