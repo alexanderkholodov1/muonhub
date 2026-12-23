@@ -15,6 +15,7 @@ import type {
   FullSessionCounters,
   LocalStore,
   MinuteRow,
+  NewOutboxItem,
   RawLineRow,
   SessionRow,
 } from "../store/types.js";
@@ -204,6 +205,7 @@ export class Pipeline {
   private recordEnd(row: SessionRow): void {
     this.o.store.transaction(() => {
       this.o.store.upsertSession(row);
+      this.o.store.enqueue(sessionStartItem(row, this.o.importOrigin));
       this.o.store.enqueue({
         streamId: this.o.streamId,
         kind: "session-end",
@@ -265,17 +267,30 @@ export class Pipeline {
       return;
     }
     // From here the raw lines are committed: derived data may be built from them.
-    try {
-      for (const op of ops) {
-        if (op.t === "sessionStart") this.activateSession(op);
-        else if (op.t === "line") this.applyLine(op);
-        else if (op.t === "gap") this.applyOutputs(this.o.aggregator.gap());
-        else if (op.t === "sessionEnd") this.applySessionEnd(op);
-      }
+    const apply = (op: PipelineOp): void => {
+      if (op.t === "sessionStart") this.activateSession(op);
+      else if (op.t === "line") this.applyLine(op);
+      else if (op.t === "gap") this.applyOutputs(this.o.aggregator.gap());
+      else if (op.t === "sessionEnd") this.applySessionEnd(op);
+    };
+    for (const op of ops) if (!this.guarded(() => apply(op))) return;
+    this.guarded(() => {
       if (this.current !== null) this.o.store.upsertSession(this.current);
+    });
+  }
+
+  /** False when the store failed. A defect spoils its own step only, never the ones after it. */
+  private guarded(step: () => void): boolean {
+    try {
+      step();
+      return true;
     } catch (error) {
-      if (isStorageError(error)) this.fail(error);
-      else this.bug(error);
+      if (isStorageError(error)) {
+        this.fail(error);
+        return false;
+      }
+      this.bug(error);
+      return true;
     }
   }
 
@@ -325,13 +340,9 @@ export class Pipeline {
     };
     this.o.store.transaction(() => {
       this.o.store.upsertSession(row);
-      this.o.store.enqueue({
-        streamId: this.o.streamId,
-        kind: "session-start",
-        ts: row.startedAt,
-        sessionId: row.id,
-        payload: JSON.stringify(sessionDocument(row, this.o.importOrigin)),
-      });
+      // While the clock is awaited its source is unknown: the start waits for `releaseHeld`, or for
+      // the end of the session.
+      if (!this.o.gate.holding) this.o.store.enqueue(sessionStartItem(row, this.o.importOrigin));
     });
     this.rows.set(row.id, row);
   }
@@ -480,8 +491,7 @@ export class Pipeline {
   // ── hold (NTP) ──────────────────────────────────────────────────────────────────────────────
 
   private releaseHeld(how: "synced" | "timeout"): void {
-    const items = this.held;
-    this.held = [];
+    const items = [...this.held];
     if (items.length > 0) {
       this.o.reporter.report(
         "info",
@@ -490,13 +500,25 @@ export class Pipeline {
         { how },
       );
     }
-    try {
-      for (const h of items) this.storeMinute(h.row);
-      if (this.current !== null) this.o.store.upsertSession(this.current);
-    } catch (error) {
-      if (isStorageError(error)) this.fail(error);
-      else this.bug(error);
+    // The session's start goes first, with the clock as it is now known.
+    const row = this.current;
+    const started = this.guarded(() => {
+      if (row === null) return;
+      row.timeProvenance = this.o.gate.provenance();
+      this.o.store.transaction(() => {
+        this.o.store.upsertSession(row);
+        this.o.store.enqueue(sessionStartItem(row, this.o.importOrigin));
+      });
+    });
+    if (!started) return;
+    for (const h of items) {
+      // A minute the store refuses is still held, so that the end of the session counts it.
+      if (!this.guarded(() => this.storeMinute(h.row))) return;
+      this.held.shift();
     }
+    this.guarded(() => {
+      if (this.current !== null) this.o.store.upsertSession(this.current);
+    });
   }
 
   /** Removes the held minutes of one session; returns how many. */
@@ -550,6 +572,19 @@ export function sessionDocument(row: SessionRow, importOrigin?: v2.ImportOrigin)
     counters: cloudCounters(row.counters),
     ...(importOrigin === undefined ? {} : { importOrigin }),
   });
+}
+
+/** The start of a session for the outbox; enqueueing it again changes nothing. */
+export function sessionStartItem(row: SessionRow, importOrigin?: v2.ImportOrigin): NewOutboxItem {
+  return {
+    streamId: row.streamId,
+    kind: "session-start",
+    ts: row.startedAt,
+    sessionId: row.id,
+    payload: JSON.stringify(
+      sessionDocument({ ...row, counters: zeroCounters(row.counters.restarts) }, importOrigin),
+    ),
+  };
 }
 
 export function newSessionId(): string {

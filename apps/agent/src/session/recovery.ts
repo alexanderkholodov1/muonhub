@@ -11,7 +11,7 @@ import { MINUTE_MS } from "../aggregation/aggregator.js";
 import type { LineParser } from "../parsing/parser.js";
 import type { Reporter } from "../reporter.js";
 import type { LocalStore, SessionRow } from "../store/types.js";
-import { cloudCounters } from "./pipeline.js";
+import { cloudCounters, sessionStartItem } from "./pipeline.js";
 
 export interface RecoveryResult {
   closed: { id: string; reason: v2.EndReason; discardedMinutes: number }[];
@@ -63,6 +63,8 @@ export function recoverOpenSessions(options: {
     const lastHour = hours[hours.length - 1];
     store.transaction(() => {
       store.upsertSession(ended);
+      // It may have been waiting for the clock when the power went.
+      store.enqueue(sessionStartItem(ended));
       store.enqueue({
         streamId: session.streamId,
         kind: "session-end",

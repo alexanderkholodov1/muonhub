@@ -327,29 +327,23 @@ export class Agent {
 
   private async pollClock(): Promise<void> {
     try {
-      const before = this.gate.holding;
       this.gate.update(await this.d.clockProbe.read());
       this.gate.evaluate();
       const session = this.pipeline.activeSession;
       if (session !== null && !this.d.synthetic) {
         const now = this.gate.provenance();
         if (now.source !== session.timeProvenance.source) {
-          if (before) {
-            // Still inside the boot hold: the clock became synchronized, no session split needed.
-            session.timeProvenance = now;
-          } else {
-            this.reporter.report(
-              "warn",
-              "clock-provenance-changed",
-              "clock provenance changed; starting a new session",
-              {
-                from: session.timeProvenance.source,
-                to: now.source,
-              },
-            );
-            this.pipeline.push(this.classifier.end("configChange", this.endTime()));
-            this.pipeline.flush();
-          }
+          this.reporter.report(
+            "warn",
+            "clock-provenance-changed",
+            "clock provenance changed; starting a new session",
+            {
+              from: session.timeProvenance.source,
+              to: now.source,
+            },
+          );
+          this.pipeline.push(this.classifier.end("configChange", this.endTime()));
+          this.pipeline.flush();
         }
       }
     } catch (error) {

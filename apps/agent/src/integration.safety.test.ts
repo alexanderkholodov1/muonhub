@@ -265,10 +265,33 @@ describe("CA14: clock step and NTP hold", () => {
     expect(h.agent.status().clock.holding).toBe(true);
     expect(h.agent.pipeline.heldMinutes).toBeGreaterThanOrEqual(3);
     expect(h.store.minuteCount(STREAM_ID)).toBe(0);
+    // The cloud never hears of a session whose clock is not known yet.
+    expect(h.store.hasPending("session-start")).toBe(false);
     h.clock.reading = { synchronized: true, offsetMs: 2, known: true };
     h.agent.gate.update(h.clock.reading);
     expect(h.store.minuteCount(STREAM_ID)).toBeGreaterThanOrEqual(3);
     expect(h.agent.pipeline.heldMinutes).toBe(0);
+    const [session] = h.store.listSessions(STREAM_ID, 1);
+    expect(session!.timeProvenance).toMatchObject({ source: "ntp", offsetMs: 2 });
+    await h.agent.drain();
+    const cloud = (await h.provider.listSessions(STREAM_ID)).items;
+    expect(cloud.map((s) => s.timeProvenance.source)).toEqual(["ntp"]);
+    expect((await cloudMinutes(h)).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("a session that ends while the clock is awaited reaches the cloud with its start and its end", async () => {
+    const factory = scriptedFactory();
+    const h = await makeHarness({ factory, intervals: quick, holdForClock: true });
+    harnesses.push(h);
+    h.clock.reading = { synchronized: false, offsetMs: 0, known: true };
+    await h.agent.start();
+    await until(() => factory.sources.length > 0);
+    factory.sources[0]!.push(...dataChunks({ fromHost: T0, count: 200, firstId: 1 }));
+    await settle(h);
+    await h.agent.stop();
+    const cloud = (await h.provider.listSessions(STREAM_ID)).items;
+    expect(cloud).toHaveLength(1);
+    expect(cloud[0]).toMatchObject({ endReason: "stop", timeProvenance: { source: "none" } });
   });
 
   it("after the 10 min limit minutes are produced with time source 'none', never labelled ntp", async () => {
