@@ -1,6 +1,6 @@
 # 0113 — Behaviour of the backend, whatever the interface
 
-- **Status:** in-progress
+- **Status:** done
 - **Release:** `v6.0.0` (branch `v6.0.0-alpha.0.4.3/toward-v6.0.0`)
 - **Owner:** Agent (writes, implements); physicist, security and code reviewers
 - **Depends on:** specs 0084, 0087, 0095–0112; ADR-005, ADR-006, ADR-009
@@ -31,7 +31,7 @@ depend on it.
   external data, administration, jobs and installers has a fix with a test
 - [x] CA3: the physicist reviewers accept the corrections (vetoes lifted 2026-12-23; the last ones, on muography
   opacity, read and accepted that day)
-- [ ] CA4: full CI green on GitHub
+- [x] CA4: full CI green on GitHub (2026-12-23, commit f705271)
 
 ## Not proven here
 
