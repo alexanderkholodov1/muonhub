@@ -154,7 +154,8 @@ bundle packager (M4), or a cloud raw uploader (spec 0108).
     disable the account / change its password in Firebase Authentication), then delete the
     credential file on the machine.
   - After a reboot the daemon restores the session before syncing; if it cannot, it keeps recording
-    locally and shows "signed out — data stored locally" (status-pill lesson) (B-M1-21).
+    locally and shows "signed out — data stored locally" (status-pill lesson) (B-M1-21). Unless the credential
+    was revoked it keeps trying (5 s, doubling up to 5 min): after a power cut the network may come back later.
   - **Mid-run expiry:** the daemon subscribes to auth-state changes and checks the session before
     each flush cycle; an expired or revoked session during operation pauses the outbox exactly as in
     FR10 and is logged at error level.

@@ -107,6 +107,34 @@ const chunk = (s: string): AgentChunk => ({
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 describe("SourceSupervisor", () => {
+  it("stopped while the port is opening and the port then fails: does not wait for the next attempt", async () => {
+    let fail: (e: Error) => void = () => undefined;
+    const sup = new SourceSupervisor(
+      {
+        factory: {
+          description: "slow",
+          baud: null,
+          reconnect: true,
+          open: () => new Promise((_, reject) => (fail = reject)),
+        },
+        silenceMs: 60_000,
+        backoffMinMs: 30_000,
+      },
+      {
+        onConnected: () => undefined,
+        onChunk: () => undefined,
+        onLost: () => undefined,
+        onSilent: () => undefined,
+        onEnded: () => undefined,
+        onHandlerError: () => undefined,
+      },
+    );
+    sup.start();
+    const stopped = sup.stop().then(() => "stopped");
+    fail(new Error("no device"));
+    expect(await Promise.race([stopped, wait(500).then(() => "still waiting")])).toBe("stopped");
+  });
+
   it("stopped while the port is opening: closes it at once and never starts a session", async () => {
     const c = controllable();
     let opened: (s: AgentLineSource) => void = () => undefined;

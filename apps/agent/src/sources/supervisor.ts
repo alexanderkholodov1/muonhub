@@ -117,6 +117,7 @@ export class SourceSupervisor {
       try {
         source = await this.options.factory.open();
       } catch (error) {
+        if (this.stopped) break;
         this.state = "disconnected";
         const err = error instanceof Error ? error : new Error(String(error));
         this.safely(() => this.handlers.onOpenFailed?.(err, delay));

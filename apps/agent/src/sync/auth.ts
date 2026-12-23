@@ -8,11 +8,21 @@
  * it, detect revocation); when a restore fails the agent keeps recording locally and shows
  * "signed out — data stored locally".
  */
-import type { v2 as dp } from "@muonhub/data-provider";
+import { v2 as dp } from "@muonhub/data-provider";
 import type { Reporter } from "../reporter.js";
 import type { CredentialStore } from "./credentials.js";
 
 type Provider = dp.DataProviderV2;
+
+/** Wait before signing in again when the network was missing at the start; doubles up to the maximum. */
+export const RESTORE_RETRY_MIN_MS = 5000;
+const RESTORE_RETRY_MAX_MS = 5 * 60_000;
+/** Trying again cannot help: the token was revoked or is not one. */
+const FINAL = new Set<dp.DataErrorCode>([
+  "unauthenticated",
+  "permission-denied",
+  "invalid-argument",
+]);
 
 /** What the provider must offer to persist a session without storing the password. */
 export interface RefreshTokenSupport {
@@ -31,6 +41,8 @@ export class AuthManager {
   private lastError: string | null = null;
   private readonly listeners = new Set<(state: AuthState) => void>();
   private unsubscribe: (() => void) | null = null;
+  private retry: NodeJS.Timeout | null = null;
+  private retryMs = RESTORE_RETRY_MIN_MS;
 
   constructor(
     private readonly provider: Provider,
@@ -72,6 +84,7 @@ export class AuthManager {
   }
 
   stop(): void {
+    this.cancelRetry();
     this.unsubscribe?.();
     this.unsubscribe = null;
   }
@@ -91,8 +104,18 @@ export class AuthManager {
     return this.state === "signed-in" && this.provider.currentUser() !== null;
   }
 
-  /** Restores the session after a restart. Never throws: on failure the agent records locally. */
+  private cancelRetry(): void {
+    if (this.retry !== null) clearTimeout(this.retry);
+    this.retry = null;
+  }
+
+  /**
+   * Restores the session after a restart. Never throws: on failure the agent records locally, and tries
+   * again by itself unless the token is no longer good (after a power cut the network may come back later
+   * than this machine).
+   */
   async restore(): Promise<"restored" | "none" | "failed"> {
+    this.cancelRetry();
     let token: string | null;
     try {
       token = this.credentials.read();
@@ -117,10 +140,16 @@ export class AuthManager {
       this.lastError = null;
       this.set("signed-in");
       this.reporter.clear("signed-out");
+      this.retryMs = RESTORE_RETRY_MIN_MS;
       return "restored";
     } catch (error) {
       this.set("signed-out");
       this.fail(error);
+      if (!FINAL.has(dp.mapError(error).code)) {
+        this.retry = setTimeout(() => void this.restore(), this.retryMs);
+        this.retry.unref();
+        this.retryMs = Math.min(RESTORE_RETRY_MAX_MS, this.retryMs * 2);
+      }
       return "failed";
     }
   }
@@ -134,6 +163,7 @@ export class AuthManager {
 
   /** Setup wizard: signs in with the password (never stored) and keeps only the refresh token. */
   async signIn(email: string, password: string): Promise<dp.AuthUser> {
+    this.cancelRetry();
     const user = await this.provider.signInWithEmail(email, password);
     const token = this.support?.getRefreshToken() ?? null;
     if (token !== null) this.credentials.write(token);
@@ -145,6 +175,7 @@ export class AuthManager {
 
   /** Signs out and deletes the credential file. */
   async signOut(): Promise<void> {
+    this.cancelRetry();
     this.credentials.clear();
     await this.provider.signOut();
     this.set("signed-out");
