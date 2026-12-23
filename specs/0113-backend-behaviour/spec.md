@@ -29,8 +29,8 @@ depend on it.
 - [x] CA1: the matrix passes on both providers
 - [x] CA2: every finding of the independent reviews of science, muography, seismic, device types,
   external data, administration, jobs and installers has a fix with a test
-- [ ] CA3: the physicist reviewers accept the corrections (vetoes lifted 2026-12-23; the last corrections of
-  muography opacity still to be read)
+- [x] CA3: the physicist reviewers accept the corrections (vetoes lifted 2026-12-23; the last ones, on muography
+  opacity, read and accepted that day)
 - [ ] CA4: full CI green on GitHub
 
 ## Not proven here

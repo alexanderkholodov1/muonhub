@@ -19,3 +19,9 @@
   `main`, apart from the build.
 - Device types: what an administrator verifies is the version they read; versions can be read by whoever
   may read the type; lists have a limit.
+- Agent: a minute whose events all have the same amplitude is no longer lost to rounding; stopping while the port
+  opens no longer waits; a damaged link to one's own storage no longer keeps the agent from starting.
+- Seismic channel: a slow or absent network no longer loses samples; the session is closed when the agent is
+  stopped, and after a crash at the next start; a sign-in that ended sets no data aside.
+- Muography compared with EcoMug and PUMAS: the range table agrees within 0.3 %; the two models of the sky do
+  not, and the opacity now says that its interval leaves that error out.
