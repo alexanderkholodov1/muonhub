@@ -102,6 +102,8 @@ export function correctRateByLiveTime(counts: number, liveMs: number): Corrected
 /**
  * Fallback τ model (FR2): R_true = R / (1 − Rτ),
  * σ² = [σ_R / (1 − Rτ)²]² + [R² σ_τ / (1 − Rτ)²]². Rτ ≥ 1 → `invalid`, never a number.
+ * With σ_R = √N/T the result is too large by 1/(1 − Rτ): dead time makes the counts steadier than
+ * Poisson. It is kept, on the safe side, because σ_R may come from elsewhere.
  */
 export function correctRateByTau(
   rate: number,

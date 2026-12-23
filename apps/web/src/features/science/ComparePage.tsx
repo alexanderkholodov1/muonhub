@@ -483,7 +483,13 @@ function StatsPanel({ r }: { r: CompareResult }): ReactNode {
         )}
         {row(
           t("science.stat.bestLag"),
-          r.lag.best === undefined ? "—" : `${r.lag.best.lag} bins · r ${fmt(r.lag.best.r)}`,
+          r.lag.best === undefined
+            ? "—"
+            : t("science.stat.bestLagValue", {
+                lag: r.lag.best.lag,
+                r: fmt(r.lag.best.r),
+                tried: r.lag.tried,
+              }),
         )}
         {row(
           "χ² / dof",

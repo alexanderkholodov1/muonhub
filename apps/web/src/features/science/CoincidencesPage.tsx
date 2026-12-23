@@ -203,6 +203,7 @@ export function CoincidencesPage(): ReactNode {
           createdAt: Date.now(),
           ...(appBuild() === undefined ? {} : { build: appBuild() as string }),
         });
+  const labelOf = (id: string): string => channels.find((c) => c.id === id)?.label ?? id;
   const plateau =
     result?.scan.plateauIndex === undefined
       ? undefined
@@ -465,7 +466,15 @@ export function CoincidencesPage(): ReactNode {
           />
           <section className="rounded-md border border-border bg-surface p-4">
             <h2 className="mb-2 text-lg font-medium">{t("science.coinc.result")}</h2>
-            {plateau === undefined ? (
+            {result.scan.sharedPauses !== undefined ? (
+              <p>
+                {t("science.coinc.sharedPauses", {
+                  a: labelOf(result.scan.sharedPauses.channels[0]),
+                  b: labelOf(result.scan.sharedPauses.channels[1]),
+                  excess: (100 * result.scan.sharedPauses.excess).toFixed(1),
+                })}
+              </p>
+            ) : plateau === undefined ? (
               <p>{t("science.coinc.noPlateau")}</p>
             ) : (
               <p className="font-mono">

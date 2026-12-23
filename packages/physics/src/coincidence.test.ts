@@ -211,6 +211,39 @@ describe("nulls: no coincidence where there is none", () => {
     }
   });
 
+  it("frequent short pauses of both devices give no plateau, and nothing else does", () => {
+    const T = 6 * 3_600_000;
+    const windows = [1, 2, 4, 8, 16, 32];
+    let noPauses = 0;
+    let missed = 0;
+    let lost = 0;
+    const runs = 12;
+    for (let seed = 1; seed <= runs; seed++) {
+      const rng = mulberry32(seed);
+      const pair = (x: readonly number[], y: readonly number[]): EventChannel[] => [
+        { id: "a", times: x },
+        { id: "b", times: y },
+      ];
+      const a = poissonTimes(rng, 2.4, T);
+      const b = poissonTimes(rng, 2.4, T);
+      if (scanWindows(pair(a, b), { require: ["a", "b"] }, windows).sharedPauses) noPauses++;
+      // 10 s off at random, about every 200 s.
+      const off = poissonTimes(rng, 1 / 200, T);
+      const on = (t: number): boolean => !off.some((s) => t >= s && t < s + 10_000);
+      const cut = scanWindows(pair(a.filter(on), b.filter(on)), { require: ["a", "b"] }, windows);
+      if (cut.sharedPauses === undefined) missed++;
+      else expect(cut.plateauIndex).toBeUndefined();
+      const muons = poissonTimes(rng, 0.2, T);
+      const real = scanWindows(
+        pair(merge(a, muons), merge(b, muons)),
+        { require: ["a", "b"] },
+        windows,
+      );
+      if (real.plateauIndex === undefined) lost++;
+    }
+    expect({ noPauses, missed, lost }).toEqual({ noPauses: 0, missed: 0, lost: 0 });
+  });
+
   it("rates that drift together fall back to the measured accidentals", () => {
     const rng = mulberry32(5);
     const drift = (ts: number[]): number[] => ts.filter((t) => rng() < (t < T / 2 ? 0.1 : 1));

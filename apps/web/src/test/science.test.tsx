@@ -9,6 +9,7 @@ import { DataProviderRoot } from "@/lib/data/DataProviderContext";
 import { AuthProvider } from "@/features/auth/AuthProvider";
 import { ComparePage } from "@/features/science/ComparePage";
 import { CoincidencesPage } from "@/features/science/CoincidencesPage";
+import { AssemblyEditor } from "@/features/science/AssemblyEditor";
 import { DevicePage } from "@/features/science/DevicePage";
 import { t } from "@/i18n/t";
 
@@ -95,6 +96,18 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("science pages (spec 0095 CA5)", () => {
+  it("the assembly survives a position being typed, when two plates coincide", async () => {
+    const provider = await seed(false);
+    mount(provider, <AssemblyEditor stationId={STATION} canEdit />);
+    const user = userEvent.setup();
+    const include = await screen.findAllByRole("checkbox", { name: t("science.assembly.include") });
+    for (const box of include) if (!(box as HTMLInputElement).checked) await user.click(box);
+    for (const n of [1, 2]) await user.clear(screen.getByLabelText(`Detector ${n} z`));
+    expect(await screen.findByText(t("science.assembly.impossible"))).toBeTruthy();
+    await user.type(screen.getByLabelText("Detector 2 z"), "20");
+    await waitFor(() => expect(screen.queryByText(t("science.assembly.impossible"))).toBeNull());
+  });
+
   it("compares two streams and shows the statistics and parameter card", async () => {
     const provider = await seed(true);
     mount(provider, <ComparePage />);

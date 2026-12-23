@@ -166,7 +166,12 @@ with log scale and the MPV marked. It is the closest to honest "energy physics".
 (ADR-004); the data model is specified in milestone M1. Implemented in `packages/physics`
 (spec 0095): accidentals in their exact Poisson form N₁(1 − e^(−2τc·R₂)) (≈ 2·τc·R₁·R₂·T for small
 rates) and the net count N_net = (N_obs − A) / (1 − A/N_ref), which corrects for reference events
-that already hold a true partner (`coincidence.ts`); the étendue and expected rates of a stacked
+that already hold a true partner (`coincidence.ts`). For timestamps on a grid the window is the
+number of steps accepted times the step (2τc + 1 ms for whole milliseconds), not 2τc. Only the time
+when every channel was recording counts. For three or more channels the background is measured by
+shifting the reference in time, so a real pair completed by chance is background. Short pauses shared by
+the channels raise the accidentals by about the fraction of time off: when the data show them no net
+rate is claimed, and below about 1 % of the time they can go unnoticed. The étendue and expected rates of a stacked
 pair from the assembly's geometry (`geometry.ts`). A muograph is the many-strip case of the same
 idea: [`MUOGRAPHY.md`](MUOGRAPHY.md).
 
@@ -251,7 +256,9 @@ limits (no "anomalies" over one minute). Reinforces C1/C3 of `docs/archive/plann
 Correlations between autocorrelated series (two streams, or a stream and the seismic channel) use
 an effective sample size (Bretherton et al. 1999, `compare.ts`) or surrogates that keep the
 autocorrelation (phase randomization, circular block bootstrap; `surrogates.ts`), never the naive
-N.
+N. The sum over all lags is used, since the lag-1 form holds only for a pure AR(1). Under 10 effective
+pairs no p-value is given; for a week of hours or less of a slowly varying series it is approximate
+(about 10 % false positives measured at a nominal 5 %).
 
 ---
 

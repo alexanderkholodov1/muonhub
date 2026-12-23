@@ -90,6 +90,7 @@ export interface NotApplied {
     | "missing-calibration"
     | "missing-parameter"
     | "missing-live-time"
+    | "missing-pressure"
     | "unit-mismatch"
     | "out-of-range";
 }
@@ -237,6 +238,7 @@ export function applyRecipe(input: RecipeInput, steps: readonly v2.RecipeStep[])
   let thresholdFailed: NotApplied["reason"] | undefined;
   let pressureMissing = false;
   let pressureUsed = false;
+  let withoutPressure = false;
   let withLive = 0;
   let withoutLive = 0;
   let excluded = 0;
@@ -293,6 +295,7 @@ export function applyRecipe(input: RecipeInput, steps: readonly v2.RecipeStep[])
       const p0 = pressure.source === "fixed" ? pressure.p0Hpa : cal?.parameters["p0Hpa"]?.value;
       if (beta === undefined || p0 === undefined || c.pressureHpa === undefined) {
         if (beta === undefined || p0 === undefined) pressureMissing = true;
+        else withoutPressure = true;
         excluded++;
         continue;
       }
@@ -345,6 +348,7 @@ export function applyRecipe(input: RecipeInput, steps: readonly v2.RecipeStep[])
   }
   if (pressure?.enabled === true) {
     if (pressureMissing) notApplied.push({ step: "pressure", reason: "missing-parameter" });
+    if (withoutPressure) notApplied.push({ step: "pressure", reason: "missing-pressure" });
     if (pressureUsed) applied.push("pressure");
   }
   if (binStep !== undefined) applied.push("bin");

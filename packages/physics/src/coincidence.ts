@@ -10,6 +10,9 @@
  * - only time when every channel was recording counts (`intervals`, or found from the data: a
  *   silence that a Poisson process at the channel's own rate would show less than once in 10⁹ is
  *   an interruption, not a quiet period);
+ * - shorter silences shared by the channels cannot be told apart from quiet time one by one; together
+ *   they gather pairs also at delays no coincidence has, and `scanWindows` then finds no plateau
+ *   (`SharedPauses`). Give `intervals` when they are known;
  * - timestamps on a grid g (whole milliseconds) accept a whole number of steps, so the window that
  *   gathers accidentals is W = g·#{k : |k·g + phase| ≤ τc} (2·τc + g for integer τc), not 2·τc;
  * - 2-fold: N_acc = Σ over the intervals of N₁·(1 − e^(−W·R₂)). When the offset method disagrees by
@@ -538,8 +541,86 @@ export function findCoincidences(
   return analyze(prepare(channels, pattern, halfWindowMs, opts), pattern, halfWindowMs, opts);
 }
 
+/**
+ * Two channels whose rates rise and fall together (typically: they stop together for a few seconds).
+ * Their accidentals are more than their mean rates say, by about `excess`.
+ */
+export interface SharedPauses {
+  readonly channels: readonly [string, string];
+  /** Relative excess of pairs at delays beyond any coincidence, over distant shifts of the data. */
+  readonly excess: number;
+  /** The same in standard deviations of the distant shifts. */
+  readonly significance: number;
+}
+
+/** Delays from here on (in the widest half-window tried) are taken as beyond any coincidence. */
+const FAR = 10;
+/** Width of the band of delays compared (ms): shorter than the pauses worth finding. */
+const BAND_MS = 1000;
+const DISTANT_SHIFTS = 30;
+/** Fewer pairs than this in the band cannot show a relevant excess. */
+const MIN_BAND_PAIRS = 100;
+/** One in some thousands by chance, with the spread taken from 30 shifts. */
+const SHARED_SIGMAS = 4;
+
+/** Pairs with lo ≤ |t_b − t_a| ≤ hi, for ascending times. */
+function bandPairs(a: readonly number[], b: readonly number[], lo: number, hi: number): number {
+  let total = 0;
+  for (const [from, to] of [
+    [-hi, -lo],
+    [lo, hi],
+  ] as const) {
+    let p = 0;
+    let q = 0;
+    for (const t of a) {
+      while (p < b.length && (b[p] as number) < t + from) p++;
+      while (q < b.length && (b[q] as number) <= t + to) q++;
+      total += q - p;
+    }
+  }
+  return total;
+}
+
+/** The pair of channels with the most significant shared pauses, when there is one. */
+function findSharedPauses(
+  prep: Prepared,
+  ids: readonly string[],
+  tauMax: number,
+): SharedPauses | undefined {
+  const lo = Math.max(FAR * tauMax, 1);
+  const hi = lo + BAND_MS;
+  const all = [prep.ref, ...prep.others];
+  let worst: SharedPauses | undefined;
+  if (prep.span < 10 * DISTANT_SHIFTS * hi) return undefined;
+  for (let i = 0; i < all.length; i++)
+    for (let j = i + 1; j < all.length; j++) {
+      const a = all[i] as readonly number[];
+      const b = all[j] as readonly number[];
+      if ((a.length * b.length * 2 * BAND_MS) / prep.span < MIN_BAND_PAIRS) continue;
+      const near = bandPairs(a, b, lo, hi);
+      const distant: number[] = [];
+      for (let k = 1; k <= DISTANT_SHIFTS; k++) {
+        const s = (k * prep.span) / (DISTANT_SHIFTS + 1);
+        distant.push(bandPairs(a, cyclicShift(b, prep.span, s), lo, hi));
+      }
+      const mean = distant.reduce((x, y) => x + y, 0) / distant.length;
+      const variance = distant.reduce((x, y) => x + (y - mean) ** 2, 0) / (distant.length - 1);
+      const spread = Math.sqrt(Math.max(variance, mean) * (1 + 1 / distant.length));
+      const significance = (near - mean) / spread;
+      if (significance >= SHARED_SIGMAS && significance > (worst?.significance ?? 0))
+        worst = {
+          channels: [ids[i] as string, ids[j] as string],
+          excess: near / mean - 1,
+          significance,
+        };
+    }
+  return worst;
+}
+
 export interface WindowScan {
   readonly results: readonly CoincidenceResult[];
+  /** Present when the accidentals are underestimated: no plateau is given then. */
+  readonly sharedPauses?: SharedPauses;
   /** Index of the first window of the plateau, when there is one. */
   readonly plateauIndex?: number;
   /** Weighted mean net rate (s⁻¹) over the plateau, and its σ. */
@@ -578,6 +659,8 @@ export function scanWindows(
     minRun,
     resolutionMs: resolution,
   });
+  const sharedPauses = findSharedPauses(prep, patternChannels(pattern), taus[taus.length - 1] ?? 0);
+  if (sharedPauses !== undefined) return { results, sharedPauses, provenance: prov };
   const nets = results.map((r) => ({ rate: r.netRate, sigma: r.netRateSigma }));
   for (let i = 0; i + minRun <= nets.length; i++) {
     const run = nets.slice(i);

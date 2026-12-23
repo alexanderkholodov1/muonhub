@@ -18,7 +18,6 @@ import {
   type ChiSquareResult,
   type CorrelationResult,
   type DiurnalBin,
-  type LagCorrelation,
   type NormalizedPoint,
   type ParameterCard,
   type Provenance,
@@ -66,7 +65,7 @@ export interface CompareResult {
   readonly difference: readonly ValuePoint[];
   readonly pearson: CorrelationResult;
   readonly spearman: CorrelationResult;
-  readonly lag: { readonly lags: readonly LagCorrelation[]; readonly best?: LagCorrelation };
+  readonly lag: ReturnType<typeof crossCorrelation>;
   readonly chi2: ChiSquareResult;
   readonly blandAltman: BlandAltmanResult;
   readonly rolling: readonly RollingPoint[];

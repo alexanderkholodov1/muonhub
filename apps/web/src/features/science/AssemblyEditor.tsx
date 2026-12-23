@@ -93,6 +93,18 @@ function SideView({ rows, devices }: { rows: Row[]; devices: v2.Device[] }): Rea
   );
 }
 
+/** Null while the plates overlap or cross, as they do while a position is being typed. */
+function expectationOf(
+  ...args: Parameters<typeof assemblyExpectation>
+): ReturnType<typeof assemblyExpectation> | null {
+  try {
+    return assemblyExpectation(...args);
+  } catch (e) {
+    if (e instanceof RangeError) return null;
+    throw e;
+  }
+}
+
 export function AssemblyEditor({
   stationId,
   canEdit,
@@ -302,7 +314,18 @@ export function AssemblyEditor({
               const db = deviceOf(b.deviceId);
               const r1 = singles[a.deviceId] ?? 0;
               const r2 = singles[b.deviceId] ?? 0;
-              const e = assemblyExpectation(plateOf(da, a), plateOf(db, b), r1, r2, tauMs / 1000);
+              const e = expectationOf(plateOf(da, a), plateOf(db, b), r1, r2, tauMs / 1000);
+              if (e === null)
+                return (
+                  <tr key={`${a.deviceId}-${b.deviceId}`}>
+                    <td className="font-sans">
+                      {t("science.assembly.pairLabel", { top: da.label, bottom: db.label })}
+                    </td>
+                    <td className="font-sans" colSpan={5}>
+                      {t("science.assembly.impossible")}
+                    </td>
+                  </tr>
+                );
               const measured =
                 singles[a.deviceId] !== undefined && singles[b.deviceId] !== undefined;
               return (

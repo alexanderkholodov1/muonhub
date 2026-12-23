@@ -37,9 +37,9 @@ export const enExternal = {
   "external.pNotComputable":
     "not computable: too few independent intervals (the series change too slowly for this range)",
   "external.bestLag": "Strongest lag",
-  "external.lagValue": "{hours} h (r = {r})",
+  "external.lagValue": "{hours} h (r = {r}, the largest of {tried} tried)",
   "external.correlationNote":
-    "Both series are on the external source's cadence. The p-value uses the effective number of independent intervals (Bretherton et al. 1999); with many lags tried, the strongest one is expected to look stronger than it is.",
+    "Both series are on the external source's cadence. The p-value uses the effective number of independent intervals (Bretherton et al. 1999); with many lags tried, the strongest one is expected to look stronger than it is. For short series that change slowly the p-value is approximate, and too small rather than too large.",
   "external.fdFound": "{count} decreases of the detector's rate found (deepest {depth} %).",
   "external.citations": "Sources",
   "external.error.unexpected-shape":

@@ -50,6 +50,7 @@ export const enScience = {
   "science.stat.absent": "{count} absent",
   "science.stat.binWidth": "Bin width",
   "science.stat.bestLag": "Best lag",
+  "science.stat.bestLagValue": "{lag} bins · r {r} (largest of {tried} tried)",
   "science.stat.bias": "Bias [limits of agreement]",
   "science.card.title": "Parameter card",
   "science.card.note":
@@ -102,6 +103,8 @@ export const enScience = {
   "science.coinc.result": "Result",
   "science.coinc.noPlateau":
     "No plateau found: the net rate keeps changing with the window, or stays within its uncertainty of zero. Either there are no true coincidences to see in this time, or the offsets need correcting.",
+  "science.coinc.sharedPauses":
+    "The rates of {a} and {b} rise and fall together, typically because both stop for a few seconds at the same time. Accidental coincidences are then about {excess} % more than estimated, so no net rate is given.",
   "science.coinc.netRate":
     "Net coincidence rate {rate} ± {sigma} s⁻¹ (plateau from τc = {window} ms)",
   "science.coinc.delay": "Delay histogram: {channel} − reference",
@@ -109,7 +112,7 @@ export const enScience = {
   "science.coinc.axis.pairs": "Pairs",
   "science.coinc.applyOffset": "Apply offset {offset} ms",
   "science.coinc.honesty":
-    "Accidentals come from the measured rates for two channels, and from shifting the reference in time for other patterns, where a real pair completed by chance also counts as accidental. A plateau is needed to claim true coincidences. Coincident events are mostly muons; a purity above 99 % needs an absorber between the detectors.",
+    "Accidentals come from the measured rates for two channels, and from shifting the reference in time for other patterns, where a real pair completed by chance also counts as accidental. A plateau is needed to claim true coincidences. Coincident events are mostly muons; a purity above 99 % needs an absorber between the detectors. Occasional shared pauses under about 15 seconds, amounting to about 1 % of the time or less, can go unnoticed.",
   "science.assembly.title": "Assembly",
   "science.assembly.intro":
     "Positions in cm (z is height) and tilt of each device. Plates are taken as squares of the device's active area.",
@@ -133,6 +136,7 @@ export const enScience = {
   "science.assembly.fraction": "Geometric fraction",
   "science.assembly.expectedPair": "Expected pairs",
   "science.assembly.expectedAcc": "Expected accidentals",
+  "science.assembly.impossible": "These two plates overlap or cross: check their positions.",
   "science.assembly.note":
     "Geometric expectations: straight tracks, cos²θ flux, efficiency 1, no absorber. The vertical intensity is estimated from the top device's singles, which include noise.",
   "science.device.missingId": "This link has no device id.",
@@ -219,7 +223,8 @@ export const enScience = {
   "science.spectrum.counts": "Events (log)",
   "science.spectrum.events": "Events",
   "science.spectrum.fit": "Moyal fit",
-  "science.spectrum.mpv": "MPV {mpv} ± {sigma} {unit}",
+  "science.spectrum.mpv":
+    "MPV {mpv} ± {sigma} {unit} (statistical only: background under the peak can shift it)",
   "science.spectrum.noFit": "No MPV fit possible.",
   "science.spectrum.saturated": "{count} saturated events (kept apart)",
   "science.quality.title": "Data quality",

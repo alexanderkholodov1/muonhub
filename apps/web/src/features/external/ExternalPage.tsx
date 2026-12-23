@@ -305,6 +305,7 @@ export function ExternalPage(): ReactNode {
                   : t("external.lagValue", {
                       hours: (lags.best.lag * binMs) / HOUR_MS,
                       r: fmt(lags.best.r),
+                      tried: lags.tried,
                     })}
               </dd>
             </dl>
