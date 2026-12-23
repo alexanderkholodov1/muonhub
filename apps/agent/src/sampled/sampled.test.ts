@@ -256,6 +256,31 @@ describe("sampled-stream ingest in the agent", () => {
     expect(store.gaps(SESSION)).toEqual([{ fromTs: T0, toTs: T0 + 119_980, cause: "gap" }]);
   });
 
+  it("says while it runs, once, that the rate is not the declared one", async () => {
+    for (const [hz, warnings] of [
+      [50, 1],
+      [100, 0],
+    ] as const) {
+      const { store, ingest } = await setup(false);
+      const enc = new TextEncoder();
+      const log: string[] = [];
+      let warnedAt = -1;
+      async function* chunks() {
+        for (let i = 0; i < 400 * hz; i++) {
+          const at = T0 + (i * 1000) / hz;
+          // One lost frame is not another rate.
+          if (i !== 1234) yield { bytes: enc.encode(`${at - T0} 5 1 2\n`), hostReceivedAtMs: at };
+          if (warnedAt < 0 && log.length > 0) warnedAt = i / hz;
+        }
+      }
+      const source = { synthetic: true, [Symbol.asyncIterator]: chunks, close: async () => {} };
+      await runSampled({ source, ingest, store, uploader: null, log: (l) => log.push(l) });
+      expect(log.filter((l) => l.includes("samples/s received"))).toHaveLength(warnings);
+      if (warnings > 0) expect(warnedAt).toBeCloseTo(300, 0);
+      store.close();
+    }
+  });
+
   it("keeps minutes of a constant signal, and says when a minute was already stored", async () => {
     const { store, ingest } = await setup(false);
     const enc = new TextEncoder();

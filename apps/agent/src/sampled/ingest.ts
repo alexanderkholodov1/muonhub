@@ -30,6 +30,9 @@ import type { SampledCounters, SampledSessionRow, SampledStore } from "./store.j
 export const MAX_DIVERGENCE_MS = 2000;
 /** A device that falls behind may be a slow read that will catch up; longer than this, it is not. */
 const MAX_BEHIND_MS = 30_000;
+/** Device time (s) after which one lost frame no longer looks like another rate. */
+const RATE_CHECK_S = 300;
+const MAX_RATE_DIFFERENCE = 1e-4;
 
 export interface SampledIngestOptions {
   readonly store: SampledStore;
@@ -141,6 +144,20 @@ export class SampledIngest {
     return { ...this.session.counters };
   }
 
+  /** Frames per second of device time in the session, once it has lasted `minSeconds`. */
+  private measuredRate(minSeconds: number): number | undefined {
+    const seconds = (this.lastMs - this.firstMs) / 1000;
+    if (this.anchor === null || seconds < minSeconds) return undefined;
+    return (this.session.counters.frames - 1) / seconds;
+  }
+
+  /** What to tell the person when frames do not arrive at the declared rate; null when they do. */
+  rateWarning(): string | null {
+    const rate = this.measuredRate(RATE_CHECK_S);
+    if (rate === undefined || Math.abs(rate / this.rateHz - 1) <= MAX_RATE_DIFFERENCE) return null;
+    return `${rate.toFixed(3)} samples/s received and the device type declares ${this.rateHz}: samples are being lost or the declared rate is wrong; minutes whose count does not match are discarded`;
+  }
+
   private cloudCounters(): v2.SessionCounters {
     const c = this.session.counters;
     return {
@@ -221,14 +238,13 @@ export class SampledIngest {
   /** Ends the session: the open minute is evaluated, open events truncated, the session closed. */
   finish(reason: v2.EndReason): IngestReport {
     if (this.closed) throw new Error("the session is already closed");
-    const frames = this.session.counters.frames;
-    const seconds = (this.lastMs - this.firstMs) / 1000;
+    const measuredRateHz = this.measuredRate(60);
     this.closeSession(reason, this.now());
     this.closed = true;
     return {
       ...this.totals,
       invalid: [...this.invalid],
-      ...(this.anchor !== null && seconds >= 60 ? { measuredRateHz: (frames - 1) / seconds } : {}),
+      ...(measuredRateHz === undefined ? {} : { measuredRateHz }),
     };
   }
 

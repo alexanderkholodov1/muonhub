@@ -41,10 +41,18 @@ export async function runSampled(o: SampledRunOptions): Promise<IngestReport> {
       log(`upload failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
+  let rateWarned = false;
+  const checkRate = (): void => {
+    const warning = rateWarned ? null : o.ingest.rateWarning();
+    if (warning === null) return;
+    rateWarned = true;
+    log(warning);
+  };
   let reason: "stop" | "usbLoss" = "stop";
   try {
     for await (const chunk of o.source) {
       o.ingest.push(chunk.bytes, chunk.hostReceivedAtMs);
+      checkRate();
       if (now() - lastFlush >= flushEvery) {
         lastFlush = now();
         await maintain();
