@@ -209,3 +209,6 @@ consumes the aligned series this spec exposes); translations and polish.
   left open is closed at the next start (`powerLoss` or `unknown`), at its last sample, and its unstored minutes
   are counted as discarded. While the account's session is not known to be good, nothing is sent or set aside.
   An unreadable record is set aside alone; a session still uploading does not hold the end of the others.
+  A detector whose data end without an order to stop was unplugged: the session ends as `usbLoss` and the command
+  fails, so that a service starts it again. What was recorded for another stream, or before binding, is never
+  sent to the bound one: it stays on the machine and the start says how much there is.

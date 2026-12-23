@@ -62,10 +62,16 @@ export class SampledUploader {
 
   async flushOnce(): Promise<SampledFlushResult> {
     const result: SampledFlushResult = { uploaded: 0, retried: 0, parked: 0 };
-    if (this.o.store.outboxCounts().pending === 0 || !(await this.sessionGood())) return result;
+    if (this.o.store.pendingByStream(this.o.streamId).own === 0 || !(await this.sessionGood()))
+      return result;
     for (const kind of SAMPLED_OUTBOX_KINDS) {
       for (let round = 0; round < 40; round++) {
-        const items = this.o.store.pending(kind, this.now(), kind === "session-start" ? 1 : BATCH);
+        const items = this.o.store.pending(
+          this.o.streamId,
+          kind,
+          this.now(),
+          kind === "session-start" ? 1 : BATCH,
+        );
         // One end at a time; a session still uploading does not hold the end of the others.
         const ready =
           kind === "session-end"

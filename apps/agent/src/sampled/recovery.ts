@@ -6,9 +6,6 @@
 import type { v2 } from "@muonhub/shared";
 import type { SampledSessionRow, SampledStore } from "./store.js";
 
-const MINUTE_MS = 60_000;
-const minuteOf = (ts: number): number => Math.floor(ts / MINUTE_MS) * MINUTE_MS;
-
 /** Counters of a sampled session as the cloud session holds them. */
 export function sampledCloudCounters(c: SampledSessionRow["counters"]): v2.SessionCounters {
   return {
@@ -22,18 +19,10 @@ export function sampledCloudCounters(c: SampledSessionRow["counters"]): v2.Sessi
 /** Returns the ids of the sessions it closed. Run it before a new session opens. */
 export function recoverSampledSessions(store: SampledStore, bootTimeMs: number): string[] {
   return store.openSessions().map((session) => {
-    const own = store.minutes(session.streamId).filter((m) => m.sessionId === session.id);
-    const known = new Set([
-      ...own.map((m) => m.ts),
-      ...store.discards(session.id).map((d) => d.ts),
-    ]);
-    const lost = new Set<number>();
-    let lastTs: number | null = null;
-    for (const span of store.blockSpans(session.id, -1e300)) {
-      lastTs = Math.max(lastTs ?? span.endTs, span.endTs);
-      for (let ts = minuteOf(span.startTs); ts <= span.endTs; ts += MINUTE_MS)
-        if (!known.has(ts)) lost.add(ts);
-    }
+    const own = store.minuteTimes(session.streamId, session.id);
+    const known = new Set([...own, ...store.discards(session.id).map((d) => d.ts)]);
+    const { minutes, lastTs } = store.sampledSpan(session.id);
+    const lost = minutes.filter((ts) => !known.has(ts));
     const closed: SampledSessionRow = {
       ...session,
       endedAt: Math.max(session.startedAt, Math.round(lastTs ?? session.startedAt)),
@@ -41,7 +30,7 @@ export function recoverSampledSessions(store: SampledStore, bootTimeMs: number):
       counters: {
         ...session.counters,
         completeMinutes: own.length,
-        discardedMinutes: session.counters.discardedMinutes + lost.size,
+        discardedMinutes: session.counters.discardedMinutes + lost.length,
       },
     };
     store.transaction(() => {

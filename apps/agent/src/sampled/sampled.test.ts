@@ -406,7 +406,7 @@ describe("a sampled stream when something fails", () => {
       endReason: "unknown",
       counters: { completeMinutes: 2, discardedMinutes: 1 },
     });
-    const [item] = store.pending("session-end", 1e15, 5);
+    const [item] = store.pending(STREAM, "session-end", 1e15, 5);
     expect(JSON.parse(item?.payload ?? "")).toMatchObject({
       endedAt: T0 + 149_990,
       endReason: "unknown",
@@ -455,5 +455,77 @@ describe("a sampled stream when something fails", () => {
     expect(store.outboxCounts()).toMatchObject({ pending: 0, parked: 2 });
     const page = await provider.readSampledMinutes(STREAM, { fromTs: T0, toTs: T0 + 180_000 });
     expect(page.items).toHaveLength(2);
+  });
+
+  it("a detector that is unplugged ends the session as a loss, not as an order to stop", async () => {
+    const { store, ingest } = await setup(false);
+    // The serial port reports an unplugged device as the end of the data, without an error.
+    async function* chunks() {
+      yield line(0);
+    }
+    const report = await runSampled({
+      source: { [Symbol.asyncIterator]: chunks, close: async () => {} },
+      ingest,
+      store,
+      uploader: null,
+    });
+    expect(store.getSession(SESSION)).toMatchObject({ endReason: "usbLoss" });
+    expect(report.endReason).toBe("usbLoss");
+  });
+
+  it("never sends to one stream what was recorded for another", async () => {
+    const { store, provider, ingest } = await setup(true);
+    for (let i = 0; i < 13_000; i++) ingest.push(line(i).bytes, line(i).hostReceivedAtMs);
+    ingest.finish("stop");
+    const waiting = store.outboxCounts().pending;
+    const other = "otherStreamOfThisMachine";
+    await new SampledUploader({ store, provider, streamId: other, now: () => T0 }).flushOnce();
+    expect(store.outboxCounts()).toMatchObject({ pending: waiting, parked: 0, uploaded: 0 });
+    expect(
+      (await provider.readSampledMinutes(other, { fromTs: T0, toTs: T0 + 180_000 })).items,
+    ).toEqual([]);
+    await new SampledUploader({ store, provider, streamId: STREAM, now: () => T0 }).flushOnce();
+    expect(store.outboxCounts()).toMatchObject({ pending: 0, uploaded: waiting });
+  });
+
+  it("an order to stop during the last upload does not wait for the network", async () => {
+    const { store, ingest } = await setup(false);
+    const never = () => new Promise<never>(() => undefined);
+    async function* chunks() {
+      yield line(0);
+    }
+    const stop = new AbortController();
+    const done = runSampled({
+      source: { synthetic: true, [Symbol.asyncIterator]: chunks, close: async () => {} },
+      ingest,
+      store,
+      uploader: new SampledUploader({
+        store,
+        provider: {
+          startSession: never,
+          endSession: never,
+          writeSampledMinutes: never,
+          writeSeismicEvents: never,
+        },
+        streamId: STREAM,
+      }),
+      signal: stop.signal,
+      stopUploadMs: 50,
+    }).then(() => "stopped");
+    setTimeout(() => stop.abort(), 50);
+    const late = new Promise((r) => setTimeout(() => r("still waiting"), 2000));
+    expect(await Promise.race([done, late])).toBe("stopped");
+  });
+
+  it("a crash after a gap counts the minutes that had data, not the empty ones", async () => {
+    const { store, ingest } = await setup(false, T0);
+    // 30 s of data, five minutes without any, then 10 s more.
+    for (let i = 0; i < 3050; i++) ingest.push(line(i).bytes, line(i).hostReceivedAtMs);
+    for (let i = 33_050; i < 34_050; i++) ingest.push(line(i).bytes, line(i).hostReceivedAtMs);
+    recoverSampledSessions(store, T0 - 1);
+    expect(store.getSession(SESSION)?.counters).toMatchObject({
+      completeMinutes: 0,
+      discardedMinutes: 2,
+    });
   });
 });

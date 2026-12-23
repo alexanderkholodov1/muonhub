@@ -78,6 +78,7 @@ export async function runSampledCommand(
   let uploader: SampledUploader | null = null;
   const fb = config.firebase;
   let provider: dp.DataProviderV2 | null = null;
+  let stopAuth = (): void => undefined;
   if (fb !== undefined && streamId !== null) {
     provider = dp.createFirebaseProviderV2({
       apiKey: fb.apiKey,
@@ -107,6 +108,12 @@ export async function runSampledCommand(
     auth.start();
     const restored = await auth.restore();
     options.print(`sign-in: ${restored} (data is stored locally in any case)`);
+    const { others } = store.pendingByStream(streamId);
+    if (others > 0)
+      options.print(
+        `${others} item(s) recorded for another stream (or before binding) stay on this machine; bind that stream again to send them`,
+      );
+    stopAuth = () => auth.stop();
     uploader = new SampledUploader({ store, provider, streamId, session: () => auth.validate() });
   } else {
     options.print("no binding or Firebase configuration: the data stays on this machine");
@@ -149,7 +156,9 @@ export async function runSampledCommand(
       `the device sends ${report.measuredRateHz.toFixed(3)} samples/s and its type declares ${declared}: minutes are discarded when the counts do not match`,
     );
   }
+  stopAuth();
   store.close();
   await provider?.close();
-  return report.invalid.length > 0 ? 1 : 0;
+  // A lost detector is a failure, so a service that starts the agent starts it again.
+  return report.invalid.length > 0 || report.endReason === "usbLoss" ? 1 : 0;
 }

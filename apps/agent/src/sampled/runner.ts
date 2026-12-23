@@ -1,7 +1,8 @@
 /**
  * The sampled-stream loop (spec 0097 FR11): reads the source, ingests, uploads through the outbox
- * and applies the raw-sample retention. A source that fails ends the session as `usbLoss`; a
- * source that ends (a finite virtual seismometer) or an order to stop ends it as `stop`. Uploads
+ * and applies the raw-sample retention. A detector that fails or whose data end (a serial port
+ * reports an unplugged device so, without an error) ends the session as `usbLoss`; the end of a
+ * virtual seismometer or an order to stop ends it as `stop`. Uploads
  * run beside the reading and never hold it: samples not read in time would be lost.
  */
 import type { AgentLineSource } from "../sources/types.js";
@@ -24,9 +25,14 @@ export interface SampledRunOptions {
   readonly log?: (line: string) => void;
   /** Aborted to stop: the source is closed and the session ends normally. */
   readonly signal?: AbortSignal;
+  readonly stopUploadMs?: number;
 }
 
-export async function runSampled(o: SampledRunOptions): Promise<IngestReport> {
+export interface SampledRunReport extends IngestReport {
+  readonly endReason: "stop" | "usbLoss";
+}
+
+export async function runSampled(o: SampledRunOptions): Promise<SampledRunReport> {
   const now = o.now ?? Date.now;
   const log = o.log ?? (() => undefined);
   const flushEvery = o.flushEveryMs ?? 10_000;
@@ -74,6 +80,10 @@ export async function runSampled(o: SampledRunOptions): Promise<IngestReport> {
         });
       }
     }
+    if (o.source.synthetic !== true && o.signal?.aborted !== true) {
+      reason = "usbLoss";
+      log("the detector stopped sending: unplugged?");
+    }
   } catch (error) {
     reason = "usbLoss";
     log(`source failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -87,11 +97,17 @@ export async function runSampled(o: SampledRunOptions): Promise<IngestReport> {
     await uploading;
     await upload();
   })();
-  await (o.signal?.aborted === true
-    ? Promise.race([last, new Promise((r) => setTimeout(r, STOP_UPLOAD_MS).unref())])
-    : last);
+  // The order to stop may come before this last upload or during it.
+  const outOfTime = new Promise<void>((resolve) => {
+    const start = (): void => {
+      setTimeout(resolve, o.stopUploadMs ?? STOP_UPLOAD_MS).unref();
+    };
+    if (o.signal?.aborted === true) start();
+    else o.signal?.addEventListener("abort", start, { once: true });
+  });
+  await Promise.race([last, outOfTime]);
   log(
     `session ended (${reason}): ${report.minutes} complete minute(s), ${report.discarded} discarded, ${report.gaps} gap(s), ${report.events} event(s)`,
   );
-  return report;
+  return { ...report, endReason: reason };
 }

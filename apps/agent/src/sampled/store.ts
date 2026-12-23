@@ -254,14 +254,32 @@ export class SampledStore {
     return this.db.all("SELECT * FROM sampled_sessions WHERE ended_at IS NULL").map(sessionFrom);
   }
 
-  /** Start and end of each block of a session that ends at or after `fromTs`, without its samples. */
-  blockSpans(sessionId: string, fromTs: number): { startTs: number; endTs: number }[] {
-    return this.db
+  /**
+   * The minutes in which a session's stored blocks begin or end, and its last sample. A block holds
+   * about a second: only one that spans a gap crosses whole minutes, and those had no samples.
+   */
+  sampledSpan(sessionId: string): { minutes: number[]; lastTs: number | null } {
+    const minutes = this.db
       .all(
-        "SELECT start_ts, end_ts FROM sample_blocks WHERE session_id = ? AND end_ts >= ? ORDER BY id",
-        [sessionId, fromTs],
+        `SELECT DISTINCT CAST(start_ts / 60000 AS INTEGER) AS m FROM sample_blocks WHERE session_id = ?
+         UNION SELECT DISTINCT CAST(end_ts / 60000 AS INTEGER) FROM sample_blocks WHERE session_id = ?`,
+        [sessionId, sessionId],
       )
-      .map((r) => ({ startTs: Number(r["start_ts"]), endTs: Number(r["end_ts"]) }));
+      .map((r) => Number(r["m"]) * 60_000);
+    const last = this.db.get("SELECT MAX(end_ts) AS t FROM sample_blocks WHERE session_id = ?", [
+      sessionId,
+    ])?.["t"];
+    return { minutes, lastTs: last === null || last === undefined ? null : Number(last) };
+  }
+
+  /** Times of the complete minutes of a session, without reading their records. */
+  minuteTimes(streamId: string, sessionId: string): number[] {
+    return this.db
+      .all("SELECT ts FROM sampled_minutes WHERE stream_id = ? AND session_id = ?", [
+        streamId,
+        sessionId,
+      ])
+      .map((r) => Number(r["ts"]));
   }
 
   /** A minute and its outbox item; "duplicate" when the minute exists (never replaced). */
@@ -352,11 +370,17 @@ export class SampledStore {
     );
   }
 
-  pending(kind: SampledOutboxKind, now: number, limit: number): SampledOutboxItem[] {
+  /** Pending items of one stream: what was recorded for another waits until it is bound again. */
+  pending(
+    streamId: string,
+    kind: SampledOutboxKind,
+    now: number,
+    limit: number,
+  ): SampledOutboxItem[] {
     return this.db
       .all(
-        "SELECT * FROM sampled_outbox WHERE kind = ? AND state = 'pending' AND next_attempt_at <= ? ORDER BY id LIMIT ?",
-        [kind, now, limit],
+        "SELECT * FROM sampled_outbox WHERE stream_id = ? AND kind = ? AND state = 'pending' AND next_attempt_at <= ? ORDER BY id LIMIT ?",
+        [streamId, kind, now, limit],
       )
       .map((r) => ({
         id: Number(r["id"]),
@@ -380,6 +404,18 @@ export class SampledStore {
         [kind, sessionId],
       ) !== undefined
     );
+  }
+
+  /** Items that wait to be sent, of this stream and of any other that recorded on this machine. */
+  pendingByStream(streamId: string): { own: number; others: number } {
+    const count = (op: "=" | "<>"): number =>
+      Number(
+        this.db.get(
+          `SELECT COUNT(*) AS c FROM sampled_outbox WHERE state = 'pending' AND stream_id ${op} ?`,
+          [streamId],
+        )?.["c"] ?? 0,
+      );
+    return { own: count("="), others: count("<>") };
   }
 
   markUploaded(ids: readonly number[]): void {
