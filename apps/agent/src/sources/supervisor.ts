@@ -124,6 +124,11 @@ export class SourceSupervisor {
         delay = Math.min(max, delay * 2);
         continue;
       }
+      if (this.stopped) {
+        // Stopped while the port was opening: stop() had nothing to close yet.
+        await source.close().catch(() => undefined);
+        break;
+      }
       this.current = source;
       this.state = "connected";
       this.firstHostMs = null;

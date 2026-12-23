@@ -107,6 +107,37 @@ const chunk = (s: string): AgentChunk => ({
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 describe("SourceSupervisor", () => {
+  it("stopped while the port is opening: closes it at once and never starts a session", async () => {
+    const c = controllable();
+    let opened: (s: AgentLineSource) => void = () => undefined;
+    const events: string[] = [];
+    const sup = new SourceSupervisor(
+      {
+        factory: {
+          description: "slow",
+          baud: null,
+          reconnect: true,
+          open: () => new Promise((resolve) => (opened = resolve)),
+        },
+        silenceMs: 60_000,
+      },
+      {
+        onConnected: () => events.push("connected"),
+        onChunk: () => events.push("chunk"),
+        onLost: () => events.push("lost"),
+        onSilent: () => events.push("silent"),
+        onEnded: () => events.push("ended"),
+        onHandlerError: () => events.push("handlerError"),
+      },
+    );
+    sup.start();
+    const stopped = sup.stop().then(() => "stopped");
+    opened(c.source);
+    expect(await Promise.race([stopped, wait(500).then(() => "still waiting")])).toBe("stopped");
+    expect(c.closed()).toBe(true);
+    expect(events).toEqual([]);
+  });
+
   it("CA4: reports a loss, reconnects with backoff and starts again, with no unhandled rejection", async () => {
     const { sup, sources, events, failOpen } = setup(500);
     sup.start();

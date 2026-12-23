@@ -58,6 +58,19 @@ describe("MinuteAggregator (CA2)", () => {
     }
   });
 
+  it("keeps a minute whose events all have the same amplitude (its mean never leaves the range)", () => {
+    const a = make();
+    // 0.1 + 0.1 + 0.1 is above 0.3 in floating point: the mean would exceed the maximum.
+    const amplitude = { value: 0.1, unit: "mV" as const };
+    const out = [0, 60, 80, 100, 120].flatMap((s, i) => a.add(T0 + s * 1000, ev(i, { amplitude })));
+    expect(out.filter((o) => o.kind === "invalid")).toEqual([]);
+    const [minute] = minutes(out);
+    expect(minute?.kind === "minute" && minute.record).toMatchObject({
+      n: 3,
+      amplitude: { mean: 0.1, min: 0.1, max: 0.1 },
+    });
+  });
+
   it("never emits the minute in progress; end() discards it", () => {
     const a = make();
     const out = run(a, 0, 90);

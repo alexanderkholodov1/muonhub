@@ -28,10 +28,27 @@ function open(c: Config, link: z.infer<typeof LinkSchema>): dp.OwnStorage {
   });
 }
 
-/** The connected project, or null when recordings go to MuonHub. Signs in at the first upload. */
+const DAMAGED = "own storage: its link file cannot be read; connect it again";
+
+/** The saved link; null when it cannot be read. */
+function readLink(c: Config): z.infer<typeof LinkSchema> | null {
+  try {
+    return LinkSchema.parse(JSON.parse(readFileSync(linkPath(c), "utf8")));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The connected project, or null when recordings go to MuonHub. Signs in at the first upload. With a
+ * damaged link the pieces wait on this computer: they never go to MuonHub, which the person did not
+ * choose, and recording is not affected.
+ */
 export function loadOwnStorage(c: Config): Pick<dp.OwnStorage, "putRawPiece"> | null {
   if (!existsSync(linkPath(c))) return null;
-  const own = open(c, LinkSchema.parse(JSON.parse(readFileSync(linkPath(c), "utf8"))));
+  const link = readLink(c);
+  if (link === null) return { putRawPiece: () => Promise.reject(new Error(DAMAGED)) };
+  const own = open(c, link);
   return {
     async putRawPiece(upload) {
       if (own.uid() === null) {
@@ -79,13 +96,15 @@ export async function runOwnStorage(
     return i < 0 ? undefined : args[i + 1];
   };
   switch (args[0]) {
-    case "status":
-      print(
-        existsSync(linkPath(config))
-          ? `complete recordings go to your project ${LinkSchema.parse(JSON.parse(readFileSync(linkPath(config), "utf8"))).projectId}`
-          : "complete recordings go to MuonHub",
-      );
-      return 0;
+    case "status": {
+      if (!existsSync(linkPath(config))) {
+        print("complete recordings go to MuonHub");
+        return 0;
+      }
+      const link = readLink(config);
+      print(link === null ? DAMAGED : `complete recordings go to your project ${link.projectId}`);
+      return link === null ? 1 : 0;
+    }
     case "disconnect":
       rmSync(linkPath(config), { force: true });
       credentialsOf(config).clear();

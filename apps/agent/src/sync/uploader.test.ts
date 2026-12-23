@@ -88,6 +88,39 @@ describe("a session the server does not have", () => {
   });
 });
 
+describe("a batch with one unreadable minute", () => {
+  it("keeps why it was set aside when the network then fails", async () => {
+    const store = await openStore();
+    const provider = {
+      writeMinutes: () => Promise.reject(new dp.DataProviderError("unavailable")),
+    } as unknown as dp.DataProviderV2;
+    const auth = {
+      isSignedIn: () => true,
+      validate: async () => "valid",
+      onChange: () => () => undefined,
+    } as unknown as AuthManager;
+    const uploader = new Uploader({
+      store,
+      provider,
+      auth,
+      reporter: new Reporter(memoryLogger(), () => 1000),
+      streamId: STREAM,
+      now: () => 1000,
+    });
+    const good = { schemaVersion: 2, ts: 120_000, sessionId: "s", n: 0, liveSource: "nominal" };
+    for (const [ts, payload] of [
+      [60_000, "{}"],
+      [120_000, JSON.stringify(good)],
+    ] as const)
+      store.enqueue({ streamId: STREAM, kind: "minute", ts, rev: 0, sessionId: "s", payload });
+    await uploader.flushOnce();
+    expect(store.parkedItems(10).map((i) => i.lastError)).toEqual([
+      expect.stringContaining("failed validation"),
+    ]);
+    expect(store.pendingItems("minute", 1e9, 10).map((i) => i.ts)).toEqual([120_000]);
+  });
+});
+
 describe("the event log", () => {
   it("keeps the newest events only", async () => {
     const store = await openStore();

@@ -41,6 +41,8 @@ their own data, under their own account and quota. MuonHub creates none and keep
 ## Limits
 
 - Members of the station do not see recordings kept in someone's own project.
+- If the agent cannot read its link file, recording goes on and the pieces wait on that computer until it
+  is connected again; they never go to MuonHub instead.
 - If the person deletes their project, MuonHub cannot recover what was there; the recording computer
   still has its copy.
 

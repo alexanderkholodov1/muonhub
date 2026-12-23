@@ -321,7 +321,15 @@ export class MinuteAggregator {
       n: c.n,
       ...(c.hasCoincidenceField ? { coincidences: c.coincidences } : {}),
       ...(c.ampN > 0 && c.ampUnit !== null
-        ? { amplitude: { mean: c.ampSum / c.ampN, min: c.ampMin, max: c.ampMax, unit: c.ampUnit } }
+        ? {
+            amplitude: {
+              // Rounding can take the mean of equal values just outside them.
+              mean: Math.min(c.ampMax, Math.max(c.ampMin, c.ampSum / c.ampN)),
+              min: c.ampMin,
+              max: c.ampMax,
+              unit: c.ampUnit,
+            },
+          }
         : {}),
       liveSource,
       ...(liveMs === undefined ? {} : { liveMs }),

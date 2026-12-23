@@ -258,8 +258,10 @@ export class Uploader {
 
   private async classify(kind: OutboxKind, items: OutboxItem[], error: unknown): Promise<Outcome> {
     const { store, reporter } = this.o;
+    // What this send already set aside keeps its own reason.
+    const sent = items.filter((i) => !this.settled.has(i.id));
     if (error instanceof Permanent) {
-      return this.parkOrIsolate(kind, items, error.code, error.message);
+      return this.parkOrIsolate(kind, sent, error.code, error.message);
     }
     const err = dp.mapError(error);
     const ids = items.map((i) => i.id);
@@ -269,7 +271,7 @@ export class Uploader {
       const doneIds = items.filter((i) => done.includes(i.ts)).map((i) => i.id);
       store.markUploaded(doneIds, this.now());
     }
-    const pending = items.filter((i) => !(done?.includes(i.ts) ?? false));
+    const pending = sent.filter((i) => !(done?.includes(i.ts) ?? false));
     const pendingIds = pending.map((i) => i.id);
     switch (err.code) {
       case "permission-denied":
