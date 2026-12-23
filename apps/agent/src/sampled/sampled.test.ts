@@ -188,26 +188,28 @@ describe("sampled-stream ingest in the agent", () => {
   const minutesOf = (store: SampledStore): number[] =>
     store.minutes(STREAM).map((m) => (m.ts - T0) / 60_000);
 
-  it("a restart of the device starts a session; no minute lands at a wrong time", async () => {
-    for (const before of [500_000, 30 * 86_400_000]) {
+  it.each([500_000, 30 * 86_400_000])(
+    "a restart of the device (counter at %d) starts a session; no minute lands at a wrong time",
+    async (before) => {
       const { store, ingest } = await setup(false);
       // Restart at 3.5 min.
       feed(ingest, 360, (i) => (i < 21_000 ? before + i * 10 : (i - 21_000) * 10));
       const r = ingest.finish("stop");
       expect(r).toMatchObject({ sessions: 2, invalid: [] });
       expect(minutesOf(store)).toEqual([0, 1, 2, 4, 5]);
-    }
-  });
+    },
+  );
 
-  it("one garbled counter costs its minute, not the time of the rest", async () => {
-    for (const bad of [4_260_000_000, 5e9, 3]) {
+  it.each([4_260_000_000, 5e9, 3])(
+    "one garbled counter (%d) costs its minute, not the time of the rest",
+    async (bad) => {
       const { store, ingest } = await setup(false);
       feed(ingest, 360, (i) => (i === 18_300 ? bad : 1000 + i * 10));
       expect(ingest.counters.malformedLines).toBe(1);
       expect(ingest.finish("stop").sessions).toBe(1);
       expect(minutesOf(store)).toEqual([0, 1, 2, 4, 5]);
-    }
-  });
+    },
+  );
 
   it("follows the host's clock when it is set, and survives a read that stalls", async () => {
     const { store, ingest } = await setup(false);

@@ -3,6 +3,8 @@ import { configDefaults, defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
+    // The virtual muograph is simulated for real.
+    testTimeout: 60_000,
     // vitest 5 no longer excludes build output by default; compiled tests in dist/ must not run twice.
     exclude: [...configDefaults.exclude, "**/dist/**"],
     // Coverage hard-gate (≥80%) — activated with spec 0005 (docs/STATUS.md quality gates).
