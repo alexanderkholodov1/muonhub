@@ -32,7 +32,7 @@ depend on it.
 - [x] CA3: the physicist reviewers accept the corrections (vetoes lifted 2026-12-23; the last ones, on muography
   opacity, checked numerically and accepted that day by a session that did not write them, not by a
   physicist reviewer)
-- [x] CA4: full CI green on GitHub (2026-12-23, commit f705271)
+- [x] CA4: full CI green on GitHub (2026-12-23, commit a1519fe)
 
 ## Not proven here
 
