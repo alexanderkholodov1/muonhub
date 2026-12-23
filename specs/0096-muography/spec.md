@@ -138,3 +138,15 @@ Identification of the real format (capture tool, D9); 3D track display (B-P-06);
 - [ ] T1 package `@muonhub/muography` · T2 simulator tier 2 · T3 validation · T4 contracts, provider,
   rules, agent · T5 offline tool · T6 web · T7 docs (`docs/science/MUOGRAPHY.md`, foundation
   section, STATUS) · T8 change note
+
+## Amendment (2026-12-22, independent physics review)
+
+- **FR1, FR5:** a geometry with values that are not finite or two channels on one strip is refused; so is
+  the acceptance of three or more stations with gaps.
+- **FR7:** without tracks there is no p-value; the normalization is compared with 1 apart from the shape.
+- **FR10:** opacity is a value, a lower limit, an upper limit, inconsistent or not computable.
+- **FR11, FR12:** the estimates of accidentals take the tick of the clock (validation amendment 2).
+- **FR15:** no telescope is assumed: it is described in the agent's configuration, and without it a real
+  muograph publishes no tracks. Hits printed out of order do not end a session.
+- **FR16, FR19:** an hour carries the whole telescope and the residual cut; hours are combined or compared
+  only when telescope, reconstruction and settings are equal, and no hour is both sky and target.

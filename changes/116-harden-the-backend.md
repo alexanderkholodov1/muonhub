@@ -1,0 +1,17 @@
+# Independent reviews of the whole backend, and their corrections
+
+- One behaviour matrix for every operation, run against the memory provider and Firebase: what an
+  interface gets when something is repeated, empty, malformed, missing or not allowed.
+- Significance: no p-value under 10 effective pairs; correlations that drift or share a daily cycle are
+  no longer taken as real; coincidence backgrounds count the clock's resolution and the pauses.
+- Muography: opacity is a value, a limit, inconsistent or not computable, never an edge of the search; the
+  telescope is described in the agent's configuration and travels with every hour; hours of different
+  settings are never added.
+- Seismic channel: times survive restarts and garbled lines; the sign of the clock offset is right.
+- External data: a decrease must persist; one silent station does not spoil a file.
+- Agent: a rejected session, an endless line, an impossible date or a local program that misbehaves no
+  longer stop the rest. The panel's session is not sent to other local servers.
+- Backups keep every type of value and Google sign-ins; the cloud identity of the jobs is used only from
+  `main`, apart from the build.
+- Device types: what an administrator verifies is the version they read; versions can be read by whoever
+  may read the type; lists have a limit.

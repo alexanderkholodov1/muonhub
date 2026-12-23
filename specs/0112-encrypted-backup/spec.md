@@ -27,3 +27,8 @@ Where the files are kept (the private vault repository) is decision D7 of the ma
 - [x] CA3: restore drill on the emulators: what comes back equals what was there
 - [ ] CA4: a drill with the real project, once D7 is decided
 - [x] CA5: typecheck · lint · build · test green
+
+## Amendment (2026-12-22)
+
+- **FR1:** every type of value Firestore can hold is kept and restored exactly, and so is the Google
+  sign-in of each account.

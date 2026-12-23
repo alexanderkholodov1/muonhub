@@ -166,3 +166,13 @@ SCI-09 surrogates (seismic lane); muography reconstruction (0096); agent event-l
 
 - [x] T1 spec · [x] T2 physics + tests · [x] T3 validation with simulator · [x] T4 contracts +
       providers + rules · [x] T5 web · [ ] T6 docs (`THEORETICAL-FOUNDATION.md` pointers, change note)
+
+## Amendment (2026-12-22, independent physics review)
+
+- **FR3:** the lag-1 form of n_eff holds only for a pure AR(1); n_eff now sums the products of the
+  autocorrelations of both series. Under 10 effective pairs no p-value is given. Zero counts and results
+  that cannot be computed are told apart.
+- **FR4:** the background of n-fold coincidences takes the resolution of the clocks, the time when all
+  channels were live, and the coincidences of partial groups.
+- A derived series states what was not corrected and which cells were left out.
+- **FR4:** a window scan gives no plateau when the channels show shared short pauses (`sharedPauses`).

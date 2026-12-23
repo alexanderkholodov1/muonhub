@@ -31,7 +31,7 @@ It is not: a store of external data in MuonHub's database, a forecast, or a clai
 - **FR3 — Browser fetch.** SWPC Kp (last 7 days) and DONKI storms of a range (public `DEMO_KEY`),
   size-limited, through the same parsers.
 - **FR4 — Forbush-decrease detector.** Deterministic: rolling 24 h median baseline (needs half the
-  window), a crossing at ≥ 3 % below it (1 % for the muon rate), the minimum within 72 h, depth,
+  window), a crossing at ≥ 3 % below it (1 % for the charged-particle rate), the minimum within 72 h, depth,
   half recovery; the search resumes after the half recovery. It finds dips; calling one a Forbush
   decrease also needs the storm context, which the page shows beside it.
 - **FR5 — Web `/app/external`.** A stream of the user's and a UTC range; the external series as
@@ -65,3 +65,9 @@ It is not: a store of external data in MuonHub's database, a forecast, or a clai
       declared RTC → `rtc` without an offset.
 - [x] CA6: FR6 written from the projects' own pages (2026-12-19), every fact linked.
 - [ ] CA5: physicist review of FR4 and FR5 wording.
+
+## Amendment (2026-12-22, independent physics review)
+
+- **FR4:** a decrease needs at least 3 points and 3 hours below the threshold, and 3 σ.
+- **FR5:** no p-value under 10 effective pairs. A station of the network that stopped sending does not
+  spoil the file; the fixed columns of the Kyoto files are read by position.

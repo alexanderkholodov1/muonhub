@@ -185,3 +185,14 @@ consumes the aligned series this spec exposes); translations and polish.
 - [ ] T5: web
 - [ ] T6: documentation (`docs/science/THEORETICAL-FOUNDATION.md` seismic note, architecture,
       `docs/product/parallel/seismic-channel.md`) and change note
+
+## Amendment (2026-12-22, independent physics review)
+
+- **FR5:** a counter that steps back or prints an impossible value never moves the times of what follows;
+  two impossible lines in a row end the session.
+- **FR6:** thresholds are per channel; a channel without signal says so.
+- **FR7:** the default protocol is `EXPLORATORY_TEMPLATE_V2`: Spearman, time as a covariate, and the phase
+  null. Measured false positives: about 5 %, also with a shared drift or daily cycle. Protocols name the
+  streams they were written for; a covariate absent, constant or present in under 75 % of the minutes is
+  left out and stated.
+- **FR8:** joint surrogates keep the dependence between series.

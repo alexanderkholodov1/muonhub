@@ -102,3 +102,10 @@ built-in types are rebuilt from their samples through the terminal (CA2).
 ## Out of scope
 
 LLM-assisted mapping (B-P-03), the agent installers (B-M4-03, spec 0099), firmware configuration.
+
+## Amendment (2026-12-22, independent security review)
+
+- **FR5:** a draft changes only as a newer version; a status move names the version that was read
+  (`conflict` otherwise); a version is written only together with its type and is readable by whoever may
+  read the type. A header pattern must be one that cannot take unbounded time.
+- **FR10:** the catalogue lists at most 100 types of each kind and shows open reports of one's own types.
