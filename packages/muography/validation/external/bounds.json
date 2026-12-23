@@ -1,0 +1,50 @@
+{
+  "$comment": "Comparison with EcoMug and PUMAS (spec 0114). Declared and committed alone before the first run of either tool. A bound that is not met is reported as not met, never widened.",
+  "declaredAt": "2026-12-23",
+  "setup": {
+    "pumas": {
+      "version": "1.2.3",
+      "material": "StandardRock of pumas-materials",
+      "rangeKineticEnergiesGeV": [0.3, 0.6, 1, 2.5, 6, 10, 25, 60, 100, 250, 600, 1000],
+      "opacitiesGcm2": [100, 300, 600, 1000, 3000, 10000],
+      "energyLoss": "straggled",
+      "scattering": "off",
+      "decay": "off",
+      "muonsPerEnergy": 4000,
+      "seed": 20261223
+    },
+    "ecomug": {
+      "version": "3.0",
+      "surface": "horizontal plane",
+      "momentumGeV": [0.01, 1000],
+      "muons": 30000000,
+      "seed": 20261223
+    },
+    "altitudeM": 0,
+    "zenithBinsDeg": { "0": [0, 10], "30": [25, 35], "60": [55, 65], "75": [70, 80] }
+  },
+  "bounds": {
+    "range": { "maxRelativeDifference": 0.03 },
+    "straggling": {
+      "quantity": "flux through X with random losses / flux above the CSDA threshold, each zenith of 0, 60, 75 degrees",
+      "maxRelativeDifference": { "100": 0.05, "300": 0.05, "600": 0.05, "1000": 0.05, "3000": 0.1, "10000": 0.2 }
+    },
+    "zenith": {
+      "quantity": "counts above 1 GeV/c in each zenith bin over those of 0-10 degrees, EcoMug / model",
+      "maxRelativeDifference": { "30": 0.15, "60": 0.15, "75": 0.25 }
+    },
+    "spectrum": {
+      "quantity": "counts above 10^0.5, 10 and 10^1.5 GeV/c over those above 1 GeV/c, 0-10 degrees, EcoMug / model",
+      "maxRelativeDifference": { "3.16": 0.15, "10": 0.15, "31.6": 0.25 }
+    },
+    "rate": {
+      "quantity": "rate per horizontal area above 1 GeV/c, EcoMug / model (the model declares 20 %)",
+      "maxRelativeDifference": 0.2
+    },
+    "transmission": {
+      "quantity": "transmission of X behind 10 g/cm2, with the EcoMug spectrum / with the model",
+      "zenithDeg": ["0", "30", "60", "75"],
+      "maxRelativeDifference": { "300": 0.1, "1000": 0.1, "3000": 0.2 }
+    }
+  }
+}
