@@ -199,6 +199,7 @@ describe("role-based controls (CA2)", () => {
     const viewer = await createAccountWithProfile(provider, "v@example.test", "viewer_x", "Viewer");
     const id = dp.newStationId();
     await provider.createStation(stationSeed(owner.uid, id));
+    await provider.signInWithEmail("o@example.test", "password123");
     await provider.addMember(id, editor.uid, "editor");
     await provider.addMember(id, viewer.uid, "viewer");
     return { provider, id, owner, editor, viewer };

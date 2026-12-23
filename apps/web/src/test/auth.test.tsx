@@ -357,6 +357,7 @@ describe("verification and sign-out", () => {
 describe("signed-in home (FR9)", () => {
   it("shows only owned/shared station names and roles, plus quarantine warnings", async () => {
     const { provider, store } = fixture();
+    const other = await provider.createAccount("other@example.test", "password123");
     const user = await provider.createAccount("user@example.test", "password123");
     const station = (name: string, ownerUid: string): v2.Station => ({
       schemaVersion: 2,
@@ -371,10 +372,12 @@ describe("signed-in home (FR9)", () => {
       updatedAt: Date.now(),
     });
     const owned = station("Owned lab", user.uid);
-    const shared = station("Shared lab", "another");
+    const shared = station("Shared lab", other.uid);
     await provider.createStation(owned);
+    await provider.signInWithEmail("other@example.test", "password123");
     await provider.createStation(shared);
     await provider.addMember(shared.id, user.uid, "editor");
+    await provider.signInWithEmail("user@example.test", "password123");
     store.plantDoc("stations/broken", { invalid: true });
     mount(
       provider,
