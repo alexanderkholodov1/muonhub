@@ -39,4 +39,6 @@ permissions and answers `null` or `not-found` there: treat the three alike.
   give one: show the reason otherwise.
 - **After an interrupted change of a station,** `repairStation` finishes it; it can run on every visit of
   its owner.
+- **An editor** may change a station's time zone, and its name only while it is not public. The rest of a station is
+  its owner's.
 - **Text is kept as written** (accents, emoji, markup): it is data, to be shown as text.

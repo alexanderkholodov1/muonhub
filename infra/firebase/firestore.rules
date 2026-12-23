@@ -414,9 +414,11 @@ service cloud.firestore {
           // Owner: everything except ownerUid / transferId / deletion.
           (ownsStation(resource.data) && !('deletedAt' in resource.data)
             && unchanged(['ownerUid', 'transferId', 'deletedAt']))
-          // Editor: metadata only — never ownerUid, visibility, publicPrecision, location, institution.
+          // Editor: metadata only — never ownerUid, visibility, publicPrecision, location, institution,
+          // nor the name of a public station, which everybody reads.
           || (!('deletedAt' in resource.data) && isStationEditor(stationId)
-            && onlyChanged(['name', 'timezone', 'updatedAt']))
+            && onlyChanged(['name', 'timezone', 'updatedAt'])
+            && (resource.data.visibility != 'public' || unchanged(['name'])))
           // Deletion, with no offer left behind, and its undo (spec 0106 FR5).
           || (ownsStation(resource.data) && !('deletedAt' in resource.data)
             && 'deletedAt' in request.resource.data

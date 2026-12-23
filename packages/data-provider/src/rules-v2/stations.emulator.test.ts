@@ -22,6 +22,7 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type Firestore,
 } from "firebase/firestore";
 import type { v2 } from "@muonhub/shared";
 import {
@@ -253,6 +254,20 @@ describeEmu("stations/{id} — update", () => {
   });
   it("denies moving a public station without updating its projection", async () => {
     await assertFails(updateDoc(ref("owner", ST_PUB), { "location.lat": -2.17 }));
+  });
+  it("denies an editor who is also an admin renaming a public station; the time zone is theirs", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(
+        doc(c.firestore() as unknown as Firestore, `stations/${ST_PUB}/members/${UID.admin}`),
+        member(UID.admin, "editor"),
+      );
+    });
+    const fs = fsAs(env, "admin");
+    const b = writeBatch(fs);
+    b.update(doc(fs, `stations/${ST_PUB}`), { name: "Renamed" });
+    b.set(doc(fs, `publicStations/${ST_PUB}`), projection({ ...stPub(), name: "Renamed" }));
+    await assertFails(b.commit());
+    await assertSucceeds(updateDoc(ref("admin", ST_PUB), { timezone: "UTC", updatedAt: now() }));
   });
   it("denies an editor renaming a public station (the projection is owner-written)", async () => {
     const fs = fsAs(env, "editor");
