@@ -103,6 +103,8 @@ describe.skipIf(process.platform !== "win32")("Windows installer (spec 0104 FR5)
               ([k]) => !["programdata", "psmodulepath"].includes(k.toLowerCase()),
             ),
           ),
+          // Windows always sets it; Turborepo does not pass it on to the tests.
+          PROCESSOR_ARCHITECTURE: process.arch === "x64" ? "AMD64" : process.arch.toUpperCase(),
           ProgramData: programData,
         },
         encoding: "utf8",
@@ -112,7 +114,8 @@ describe.skipIf(process.platform !== "win32")("Windows installer (spec 0104 FR5)
   it("refuses a data folder that another account made beforehand", () => {
     const dir = mkdtempSync(join(tmpdir(), "mh-install-"));
     try {
-      expect(dryRun(dir).status).toBe(0);
+      const first = dryRun(dir);
+      expect({ status: first.status, stderr: first.stderr }).toEqual({ status: 0, stderr: "" });
       const data = join(dir, "MuonHub");
       mkdirSync(data);
       // An elevated shell would make it the administrators'; here it belongs to a person.

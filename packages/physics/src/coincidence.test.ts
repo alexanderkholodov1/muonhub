@@ -242,7 +242,8 @@ describe("nulls: no coincidence where there is none", () => {
       if (real.plateauIndex === undefined) lost++;
     }
     expect({ noPauses, missed, lost }).toEqual({ noPauses: 0, missed: 0, lost: 0 });
-  });
+    // 15 s alone; several times that when every suite of the workspace runs at once.
+  }, 240_000);
 
   it("rates that drift together fall back to the measured accidentals", () => {
     const rng = mulberry32(5);
