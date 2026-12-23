@@ -53,7 +53,8 @@ jobs:
 
       - name: Test
         if: github.event_name != 'push'
-        run: pnpm test
+        # Each suite opens a process per core: more than two at once starve each other until tests time out.
+        run: pnpm test --concurrency=2
 
       - name: Analysis tools (Python)
         if: github.event_name != 'push'
