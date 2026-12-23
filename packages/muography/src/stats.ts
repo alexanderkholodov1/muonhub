@@ -77,8 +77,13 @@ export function inverseIncompleteBeta(p: number, a: number, b: number): number {
 
 /** Regularized lower incomplete gamma P(a, x). */
 export function incompleteGammaP(a: number, x: number): number {
+  return incompleteGamma(a, x, false);
+}
+
+/** P(a, x), or its complement Q(a, x) computed directly so that a tiny one is not lost in 1 − P. */
+function incompleteGamma(a: number, x: number, upper: boolean): number {
   if (!(a > 0)) throw new RangeError("incompleteGammaP needs a > 0");
-  if (x <= 0) return 0;
+  if (x <= 0) return upper ? 1 : 0;
   const gln = lnGamma(a);
   if (x < a + 1) {
     let sum = 1 / a;
@@ -90,7 +95,8 @@ export function incompleteGammaP(a: number, x: number): number {
       sum += del;
       if (Math.abs(del) < Math.abs(sum) * 1e-16) break;
     }
-    return sum * Math.exp(-x + a * Math.log(x) - gln);
+    const p = sum * Math.exp(-x + a * Math.log(x) - gln);
+    return upper ? 1 - p : p;
   }
   const tiny = 1e-300;
   let b = x + 1 - a;
@@ -109,14 +115,15 @@ export function incompleteGammaP(a: number, x: number): number {
     h *= del;
     if (Math.abs(del - 1) < 1e-16) break;
   }
-  return 1 - Math.exp(-x + a * Math.log(x) - gln) * h;
+  const q = Math.exp(-x + a * Math.log(x) - gln) * h;
+  return upper ? q : 1 - q;
 }
 
 /** Survival function of the χ² distribution: P(χ²_ndf ≥ x). */
 export function chiSquareSurvival(x: number, ndf: number): number {
   if (!(ndf > 0)) throw new RangeError("ndf must be positive");
   if (x <= 0) return 1;
-  return 1 - incompleteGammaP(ndf / 2, x / 2);
+  return incompleteGamma(ndf / 2, x / 2, true);
 }
 
 /** Standard normal quantile (Acklam's rational approximation refined by one Halley step). */
@@ -174,6 +181,10 @@ export interface Interval {
   readonly cl: number;
 }
 
+const checkLevel = (cl: number): void => {
+  if (!(cl > 0 && cl < 1)) throw new RangeError("a confidence level is in (0, 1), e.g. 0.6827");
+};
+
 /**
  * Clopper–Pearson ("exact") central interval for a binomial proportion with k successes in n
  * trials. Conservative: coverage ≥ cl for every true p. k = 0 gives lower 0; k = n gives upper 1.
@@ -181,6 +192,7 @@ export interface Interval {
 export function clopperPearson(k: number, n: number, cl = 0.6827): Interval {
   if (!Number.isInteger(k) || !Number.isInteger(n) || k < 0 || n < 0 || k > n)
     throw new RangeError(`clopperPearson needs integers 0 ≤ k ≤ n, got k=${k}, n=${n}`);
+  checkLevel(cl);
   if (n === 0) return { lower: 0, upper: 1, cl };
   const alpha = 1 - cl;
   const lower = k === 0 ? 0 : inverseIncompleteBeta(alpha / 2, k, n - k + 1);
@@ -194,6 +206,7 @@ export function clopperPearson(k: number, n: number, cl = 0.6827): Interval {
  */
 export function poissonInterval(n: number, cl = 0.6827): Interval {
   if (!Number.isInteger(n) || n < 0) throw new RangeError("poissonInterval needs a count n ≥ 0");
+  checkLevel(cl);
   const alpha = 1 - cl;
   // P(N ≥ n | μ) = P(n, μ) (regularized lower gamma), increasing in μ.
   const solve = (target: number, f: (mu: number) => number): number => {

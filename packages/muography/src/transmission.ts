@@ -2,8 +2,9 @@
  * Transmission, exposure and first-order opacity (spec 0096 FR8–FR10; backlog B-MU-05).
  *
  * T = (N_t / t_t) / (N_s / t_s) in matched bins of the same telescope (acceptance and efficiencies
- * cancel when they did not change between the runs; `skyToTargetModelRatio` corrects a known
- * difference of the expected open-sky rates, e.g. a different pointing).
+ * cancel when they did not change between the runs; `targetOverSkyModelRatio` corrects a known
+ * difference of the expected open-sky rates, e.g. a different pointing). Accidental tracks are in
+ * both counts: they pull a small T up, and the caller states how many there are.
  *
  * Interval (justification): conditional on the total N = N_t + N_s, N_t is binomial with
  * p = r·T / (1 + r·T), r = t_t / t_s. A Clopper–Pearson interval on p maps monotonically to
@@ -31,11 +32,15 @@ export function transmissionRatio(
   liveTargetS: number,
   nSky: number,
   liveSkyS: number,
-  options: { cl?: number; skyToTargetModelRatio?: number } = {},
+  options: {
+    cl?: number;
+    /** Expected open-sky rate in the target's run over that in the sky's run. */
+    targetOverSkyModelRatio?: number;
+  } = {},
 ): TransmissionResult {
   if (!(liveTargetS > 0 && liveSkyS > 0)) throw new RangeError("live times must be positive");
   const cl = options.cl ?? CL_1SIGMA;
-  const k = options.skyToTargetModelRatio ?? 1;
+  const k = options.targetOverSkyModelRatio ?? 1;
   const r = liveTargetS / liveSkyS;
   const n = nTarget + nSky;
   const cp = clopperPearson(nTarget, n, cl);
@@ -54,14 +59,15 @@ export function transmissionRatio(
 export type OpacityField = number | ((point: DirectionPoint) => number);
 
 /**
- * Model transmission of a bin: Σ_q w_q Φ(> p(X_q + X_det)) / Σ_q w_q Φ(> p(X_det)).
+ * Model transmission of a bin: Σ_q w_q Φ(> p(X_q + X_det)) / Σ_q w_q Φ(> p(X_det)). Null when the
+ * bin sees no open sky (below the horizon): there is nothing to transmit.
  */
 export function binModelTransmission(
   q: BinQuadrature,
   table: IntegralFluxTable,
   opacity: OpacityField,
   detectorOpacityGcm2: number,
-): number {
+): number | null {
   const p0 = minimumMomentum(detectorOpacityGcm2);
   let num = 0;
   let den = 0;
@@ -71,21 +77,44 @@ export function binModelTransmission(
     den += pt.weight * open;
     num += pt.weight * table.above(minimumMomentum(x + detectorOpacityGcm2), pt.cosZenith);
   }
-  return den > 0 ? num / den : 0;
+  return den > 0 ? num / den : null;
 }
 
+const OPACITY_SEARCH_MIN = 0.1;
 export const OPACITY_SEARCH_MAX = 1e6;
 
+/**
+ * - `value`: an estimate with its interval.
+ * - `lower-limit` / `upper-limit`: the data only bound the opacity from that side (no track came
+ *   through; or no fewer than under the open sky, within the errors).
+ * - `inconsistent`: significantly more tracks than under the open sky; no opacity explains it.
+ * - `not-computable`: no tracks, or a direction that sees no sky.
+ */
+export type OpacityKind =
+  "value" | "lower-limit" | "upper-limit" | "inconsistent" | "not-computable";
+
+/** Opacity in g cm⁻², standard-rock equivalent. What the data do not give is null. */
 export interface OpacityResult {
-  /** Point estimate (g cm⁻², standard-rock equivalent); null when T has no point estimate. */
+  readonly kind: OpacityKind;
   readonly value: number | null;
   /** Interval mapped from the transmission interval (lower from the upper T). */
-  readonly lower: number;
-  readonly upper: number;
+  readonly lower: number | null;
+  readonly upper: number | null;
   readonly cl: number;
 }
 
-/** Invert the bin's model transmission for a single value (monotone decreasing in X). */
+const noOpacity = (kind: OpacityKind, cl: number): OpacityResult => ({
+  kind,
+  value: null,
+  lower: null,
+  upper: null,
+  cl,
+});
+
+/**
+ * Invert the bin's model transmission for a single value (monotone decreasing in X): 0 for T ≥ 1 and
+ * Infinity for a T below any opacity of the search.
+ */
 export function opacityForTransmission(
   q: BinQuadrature,
   table: IntegralFluxTable,
@@ -94,14 +123,17 @@ export function opacityForTransmission(
 ): number {
   if (transmission >= 1) return 0;
   if (!(transmission > 0)) return Infinity;
-  let lo = Math.log(0.1);
+  const model = (x: number): number =>
+    binModelTransmission(q, table, x, detectorOpacityGcm2) ?? Number.NaN;
+  let lo = Math.log(OPACITY_SEARCH_MIN);
   let hi = Math.log(OPACITY_SEARCH_MAX);
-  if (binModelTransmission(q, table, OPACITY_SEARCH_MAX, detectorOpacityGcm2) > transmission)
-    return Infinity;
-  if (binModelTransmission(q, table, 0.1, detectorOpacityGcm2) < transmission) return 0;
+  if (Number.isNaN(model(OPACITY_SEARCH_MIN)))
+    throw new RangeError("the direction sees no open sky");
+  if (model(OPACITY_SEARCH_MAX) > transmission) return Infinity;
+  if (model(OPACITY_SEARCH_MIN) < transmission) return 0;
   for (let i = 0; i < 60; i++) {
     const mid = (lo + hi) / 2;
-    if (binModelTransmission(q, table, Math.exp(mid), detectorOpacityGcm2) > transmission) lo = mid;
+    if (model(Math.exp(mid)) > transmission) lo = mid;
     else hi = mid;
   }
   return Math.exp((lo + hi) / 2);
@@ -114,13 +146,21 @@ export function invertOpacity(
   t: TransmissionResult,
   detectorOpacityGcm2: number,
 ): OpacityResult {
-  return {
-    value: t.value === null ? null : opacityForTransmission(q, table, t.value, detectorOpacityGcm2),
-    lower: opacityForTransmission(q, table, t.interval.upper, detectorOpacityGcm2),
-    upper: opacityForTransmission(q, table, t.interval.lower, detectorOpacityGcm2),
-    cl: t.interval.cl,
-  };
+  const cl = t.interval.cl;
+  const sees = binModelTransmission(q, table, 0, detectorOpacityGcm2) !== null;
+  if (!sees || t.nTarget + t.nSky === 0) return noOpacity("not-computable", cl);
+  if (t.interval.lower > 1) return noOpacity("inconsistent", cl);
+  const at = (transmission: number): number =>
+    opacityForTransmission(q, table, transmission, detectorOpacityGcm2);
+  const lower = at(t.interval.upper);
+  const upper = at(t.interval.lower);
+  const value = t.value === null ? 0 : at(t.value);
+  if (value === 0) return { ...noOpacity("upper-limit", cl), upper: finite(upper) };
+  if (!Number.isFinite(value)) return { ...noOpacity("lower-limit", cl), lower: finite(lower) };
+  return { kind: "value", value, lower, upper: finite(upper), cl };
 }
+
+const finite = (v: number): number | null => (Number.isFinite(v) ? v : null);
 
 export interface RegionBinData {
   readonly quadrature: BinQuadrature;
@@ -138,12 +178,22 @@ export function regionOpacity(
   liveSkyS: number,
   table: IntegralFluxTable,
   detectorOpacityGcm2: number,
-): { value: number; lower: number; upper: number } {
+): OpacityResult {
+  const seen = bins.filter(
+    (b) =>
+      b.nTarget + b.nSky > 0 &&
+      binModelTransmission(b.quadrature, table, 0, detectorOpacityGcm2) !== null,
+  );
+  if (seen.length === 0) return noOpacity("not-computable", CL_1SIGMA);
+  const nTarget = seen.reduce((s, b) => s + b.nTarget, 0);
+  const nSky = seen.reduce((s, b) => s + b.nSky, 0);
+  if (transmissionRatio(nTarget, liveTargetS, nSky, liveSkyS).interval.lower > 1)
+    return noOpacity("inconsistent", CL_1SIGMA);
   const r = liveTargetS / liveSkyS;
   const nll = (x: number): number => {
     let s = 0;
-    for (const b of bins) {
-      const t = binModelTransmission(b.quadrature, table, x, detectorOpacityGcm2);
+    for (const b of seen) {
+      const t = binModelTransmission(b.quadrature, table, x, detectorOpacityGcm2) ?? 0;
       const p = Math.min(1 - 1e-15, Math.max(1e-300, (r * t) / (1 + r * t)));
       s -= b.nTarget * Math.log(p) + b.nSky * Math.log(1 - p);
     }
@@ -183,7 +233,19 @@ export function regionOpacity(
     }
     return Math.exp((a + b) / 2);
   };
-  return { value: xHat, lower: cross(xHat, 0.1), upper: cross(xHat, OPACITY_SEARCH_MAX) };
+  const cl = CL_1SIGMA;
+  const lower = cross(xHat, OPACITY_SEARCH_MIN);
+  const upper = cross(xHat, OPACITY_SEARCH_MAX);
+  // An edge of the search is where the scan stopped, not something that was measured.
+  if (nTarget === 0) return { ...noOpacity("lower-limit", cl), lower };
+  if (best === 0 && lower <= OPACITY_SEARCH_MIN) return { ...noOpacity("upper-limit", cl), upper };
+  return {
+    kind: "value",
+    value: xHat,
+    lower,
+    upper: upper < OPACITY_SEARCH_MAX ? upper : null,
+    cl,
+  };
 }
 
 /**

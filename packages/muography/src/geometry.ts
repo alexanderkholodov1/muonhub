@@ -74,6 +74,12 @@ export function plannedMuograph(
 
 export function validateGeometry(g: TelescopeGeometry): void {
   const problems: string[] = [];
+  if (
+    ![g.pitchCm, g.stripWidthCm, ...g.stationZCm, ...Object.values(g.pointing)].every(
+      Number.isFinite,
+    )
+  )
+    problems.push("every length and angle must be a finite number");
   if (!Number.isInteger(g.nx) || g.nx < 1) problems.push("nx must be a positive integer");
   if (!Number.isInteger(g.ny) || g.ny < 1) problems.push("ny must be a positive integer");
   if (!(g.pitchCm > 0)) problems.push("pitchCm must be positive");
@@ -86,6 +92,12 @@ export function validateGeometry(g: TelescopeGeometry): void {
   }
   if (!(g.pointing.zenithDeg >= 0 && g.pointing.zenithDeg <= 180))
     problems.push("pointing zenith must be in [0, 180]");
+  if (!(g.pointing.azimuthDeg >= 0 && g.pointing.azimuthDeg < 360))
+    problems.push("pointing azimuth must be in [0, 360)");
+  if (
+    new Set(g.channelMap.map((c) => `${c.station}${c.axis}${c.strip}`)).size < g.channelMap.length
+  )
+    problems.push("two channels are assigned to the same strip");
   for (const c of g.channelMap) {
     const n = c.axis === "x" ? g.nx : g.ny;
     if (c.station < 0 || c.station >= g.stationZCm.length || c.strip < 0 || c.strip >= n) {

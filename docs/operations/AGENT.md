@@ -245,3 +245,22 @@ sudo systemctl restart muonhub-agent
 
 The password is asked for and never stored. `own-storage status` says where the recordings go, and
 `own-storage disconnect` sends the new ones back to MuonHub.
+
+## A muograph
+
+The hits of a muograph are always recorded. To publish tracks the agent must know the telescope as it
+is mounted, in its configuration:
+
+```json
+"muography": {
+  "label": "roof-east",
+  "nx": 5, "ny": 5,
+  "pitchCm": 5, "stripWidthCm": 5,
+  "stationZCm": [0, 50],
+  "pointing": { "zenithDeg": 60, "azimuthDeg": 90 }
+}
+```
+
+Without `channelMap` the channels go station by station, X strips then Y strips. If yours are wired
+otherwise, list one entry per channel, in order: station, axis and strip, for example `"0x3"`. When
+the telescope is moved or tilted, change `pointing` and restart the agent.

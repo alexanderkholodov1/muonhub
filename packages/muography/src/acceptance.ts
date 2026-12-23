@@ -88,6 +88,10 @@ function triangleNodes(centre: number, half: number, order: number): { s: number
 
 /** Quadrature of one direction bin (order = Gauss–Legendre points per half-triangle). */
 export function binQuadrature(g: TelescopeGeometry, bin: DirectionBin, order = 8): BinQuadrature {
+  if (g.stationZCm.length > 2 && g.stripWidthCm < g.pitchCm) {
+    // A track between two strips of a middle station is lost, and this integral would count it.
+    throw new RangeError("the acceptance of three or more stations with gaps is not modelled");
+  }
   const d = leverArmCm(g);
   const wx = triangleNodes(bin.di * g.pitchCm, g.stripWidthCm, order);
   const wy = triangleNodes(bin.dj * g.pitchCm, g.stripWidthCm, order);

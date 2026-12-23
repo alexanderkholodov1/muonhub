@@ -16,20 +16,34 @@ import {
 } from "./events.js";
 import type { TelescopeGeometry } from "./geometry.js";
 
-/** 2·τc·R₁·R₂ (s⁻¹) with τc in µs and rates in s⁻¹, and its error from the singles counts. */
+const checkRun = (windowUs: number, liveS: number, resolutionUs: number): void => {
+  if (!(liveS > 0)) throw new RangeError("live time must be positive");
+  if (!(windowUs >= 0 && resolutionUs >= 0)) throw new RangeError("times must not be negative");
+};
+
+/** Whole clock ticks in the window. */
+const ticks = (windowUs: number, resolutionUs: number): number =>
+  Math.floor(windowUs / resolutionUs + 1e-9);
+
+/**
+ * 2·τc·R₁·R₂ (s⁻¹) with τc in µs and rates in s⁻¹, and its error from the singles counts (of one
+ * event where none was seen). A clock that counts whole ticks of `resolutionUs` accepts 2m + 1 of
+ * them for a window of m ticks: with 1 µs ticks a window of 1 µs is 3 µs wide, not 2.
+ */
 export function pairwiseAccidentalRate(
   windowUs: number,
   singles1: number,
   singles2: number,
   liveS: number,
+  resolutionUs = 0,
 ): { rate: number; error: number } {
-  if (!(liveS > 0)) throw new RangeError("live time must be positive");
-  const tau = windowUs * 1e-6;
-  const r1 = singles1 / liveS;
-  const r2 = singles2 / liveS;
-  const rate = 2 * tau * r1 * r2;
-  const rel = Math.sqrt((singles1 > 0 ? 1 / singles1 : 0) + (singles2 > 0 ? 1 / singles2 : 0));
-  return { rate, error: rate * rel };
+  checkRun(windowUs, liveS, resolutionUs);
+  const widthUs =
+    resolutionUs > 0 ? (2 * ticks(windowUs, resolutionUs) + 1) * resolutionUs : 2 * windowUs;
+  const k = (widthUs * 1e-6) / (liveS * liveS);
+  const n1 = Math.max(1, singles1);
+  const n2 = Math.max(1, singles2);
+  return { rate: k * singles1 * singles2, error: k * Math.sqrt(n1 * n2 * (n1 + n2)) };
 }
 
 export interface OffsetEstimate {
@@ -48,6 +62,7 @@ export function timeOffsetAccidentals(
   cfg: ReconstructionConfig,
   offsetsUs: readonly number[],
 ): OffsetEstimate {
+  if (offsetsUs.length === 0) throw new RangeError("at least one offset is needed");
   const front = g.stationZCm.length - 1;
   let tracks = 0;
   for (const off of offsetsUs) {
@@ -56,7 +71,12 @@ export function timeOffsetAccidentals(
     tracks += tallyEvents(g, buildEvents(g, shiftStation(g, hits, front, off), cfg)).track;
   }
   const k = offsetsUs.length;
-  return { tracks, offsets: offsetsUs, perRun: tracks / k, perRunError: Math.sqrt(tracks) / k };
+  return {
+    tracks,
+    offsets: offsetsUs,
+    perRun: tracks / k,
+    perRunError: Math.sqrt(Math.max(1, tracks)) / k,
+  };
 }
 
 /**
@@ -66,23 +86,33 @@ export function timeOffsetAccidentals(
  * When the station singles are themselves random X·Y coincidences (noise-dominated), this is the
  * correct estimate and the pairwise 2·τ·R₁·R₂ overestimates by a factor 2 for two stations
  * (2τ·(2τR²)² = 8τ³R⁴ against 4τ³R⁴). With true station hits (muons) the pairwise form holds.
+ * With a clock of whole ticks δ the window covers m + 1 ticks, the first of which holds a hit:
+ *   R_acc = [Πⱼ (1 − e^(−Rⱼ (m+1) δ)) − Πⱼ (1 − e^(−Rⱼ m δ))] / δ.
  */
 export function streamAccidentalRate(
   windowUs: number,
   counts: readonly number[],
   liveS: number,
+  resolutionUs = 0,
 ): { rate: number; error: number } {
-  if (!(liveS > 0)) throw new RangeError("live time must be positive");
+  checkRun(windowUs, liveS, resolutionUs);
   const tau = windowUs * 1e-6;
   const r = counts.map((c) => c / liveS);
   let rate = 0;
-  r.forEach((ri, i) => {
-    let p = ri;
-    r.forEach((rj, j) => {
-      if (j !== i) p *= 1 - Math.exp(-rj * tau);
+  if (resolutionUs > 0) {
+    const m = ticks(windowUs, resolutionUs);
+    const delta = resolutionUs * 1e-6;
+    const all = (k: number): number => r.reduce((p, rj) => p * -Math.expm1(-rj * k * delta), 1);
+    rate = (all(m + 1) - all(m)) / delta;
+  } else {
+    r.forEach((ri, i) => {
+      let p = ri;
+      r.forEach((rj, j) => {
+        if (j !== i) p *= -Math.expm1(-rj * tau);
+      });
+      rate += p;
     });
-    rate += p;
-  });
+  }
   const rel = Math.sqrt(counts.reduce((s, c) => s + (c > 0 ? 1 / c : 0), 0));
   return { rate, error: rate * rel };
 }

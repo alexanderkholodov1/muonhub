@@ -2,83 +2,15 @@ import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { v2 as dp } from "@muonhub/data-provider";
-import type { v2 } from "@muonhub/shared";
 import { plannedMuograph } from "@muonhub/muography";
 import { DataProviderRoot } from "@/lib/data/DataProviderContext";
 import { t } from "@/i18n/t";
-import { analyse, geometryOfHour, simulateExposure, sumHours } from "./compute";
+import { analyse, simulateExposure } from "./compute";
 import { MuographyPage } from "./MuographyPage";
 
 afterEach(cleanup);
 
-const hour = (over: {
-  hourStart: number;
-  counts: number[];
-  liveMs: number;
-  hash?: string;
-  planeHits?: number[];
-}): v2.MuographyHour =>
-  ({
-    schemaVersion: 2,
-    streamId: "abcdefghijklmnopqrst",
-    sessionId: "s1",
-    hourStart: over.hourStart,
-    completeMinutes: 60,
-    liveSource: "nominal",
-    liveMs: over.liveMs,
-    binning: { kind: "stripOffset", nx: 2, ny: 2 },
-    counts: over.counts,
-    quality: {
-      ambiguous: 0,
-      wideCluster: 0,
-      incomplete: 0,
-      stationSingles: [0, 0],
-      planeHits: over.planeHits ?? [1, 2, 3, 4],
-      offsetTracks: 0,
-      offsetCount: 0,
-      malformedLines: 0,
-      clockAnomalies: 0,
-    },
-    provenance: {
-      reconstructionVersion: 1,
-      geometryHash: over.hash ?? "0000abcd",
-      geometryLabel: "test",
-      stations: 3,
-      pitchCm: 5,
-      leverArmCm: 50,
-      pointing: { zenithDeg: 0, azimuthDeg: 0 },
-      windowUs: 1,
-      maxClusterSize: 2,
-      ambiguity: "reject",
-      agentVersion: "test",
-      deviceTypeId: "muograph-assumed",
-      deviceTypeVersion: 1,
-    },
-    createdAt: over.hourStart,
-  }) as v2.MuographyHour;
-
 describe("muography computations", () => {
-  it("sums hours of one geometry and leaves the others out, counted", () => {
-    const c = (k: number) => Array.from({ length: 9 }, () => k);
-    const r = sumHours([
-      hour({ hourStart: 0, counts: c(1), liveMs: 3_600_000 }),
-      hour({ hourStart: 3_600_000, counts: c(2), liveMs: 1_800_000 }),
-      hour({ hourStart: 7_200_000, counts: c(5), liveMs: 3_600_000, hash: "ffff0000" }),
-    ]);
-    expect(r.exposure?.counts).toEqual(c(3));
-    expect(r.exposure?.liveS).toBe(5400);
-    expect(r.exposure?.planeHits).toEqual([2, 4, 6, 8]);
-    expect(r.exposure?.hours).toBe(2);
-    expect(r.skippedOtherGeometry).toBe(1);
-    expect(sumHours([]).exposure).toBeNull();
-  });
-
-  it("reads the geometry of an hour with evenly spaced stations", () => {
-    const g = geometryOfHour(hour({ hourStart: 0, counts: new Array(9).fill(0), liveMs: 1 }));
-    expect(g.stationZCm).toEqual([0, 25, 50]);
-    expect(g.channelMap).toHaveLength(3 * (2 + 2));
-  });
-
   it("recovers open sky and a planted opacity from the virtual muograph", () => {
     const g = plannedMuograph();
     const sky = simulateExposure({ seed: 11, hours: 0.5, targetOpacity: null });

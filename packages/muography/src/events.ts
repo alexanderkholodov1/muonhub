@@ -281,6 +281,8 @@ export function buildEvents(
   hits: readonly Hit[],
   cfg: ReconstructionConfig = DEFAULT_RECONSTRUCTION,
 ): BuiltEvent[] {
+  for (let k = 1; k < hits.length; k++)
+    if (hits[k]!.tUs < hits[k - 1]!.tUs) throw new RangeError("hits must be sorted by time");
   return groupHits(hits, cfg.windowUs).map((h) => classifyEvent(g, h, cfg));
 }
 

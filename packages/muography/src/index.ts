@@ -13,3 +13,4 @@ export * from "./events.js";
 export * from "./accidentals.js";
 export * from "./feasibility.js";
 export * from "./mc.js";
+export * from "./hours.js";

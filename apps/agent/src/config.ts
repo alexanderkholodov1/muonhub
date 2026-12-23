@@ -8,6 +8,12 @@
 import { defaultLayout } from "./platform/paths.js";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import {
+  decodeChannelMap,
+  defaultChannelMap,
+  validateGeometry,
+  type TelescopeGeometry,
+} from "@muonhub/muography";
 import { v2 } from "@muonhub/shared";
 
 const Port = z.number().int().min(1).max(65535);
@@ -87,6 +93,23 @@ export const AgentConfigSchema = z.strictObject({
   mirror: z.strictObject({ enabled: z.boolean().default(true) }).prefault({}),
   /** `rtc: true` on a station with a battery-backed real-time clock and no network (spec 0100). */
   clock: z.strictObject({ rtc: z.boolean().default(false) }).prefault({}),
+  /**
+   * The telescope of a muograph as it is mounted (spec 0096): without it the hits are kept and no
+   * tracks are published, because a wrong tilt gives a wrong opacity.
+   */
+  muography: z
+    .strictObject({
+      label: z.string().min(1).max(80),
+      nx: z.number().int().min(1).max(16),
+      ny: z.number().int().min(1).max(16),
+      pitchCm: z.number().positive(),
+      stripWidthCm: z.number().positive(),
+      stationZCm: z.array(z.number()).min(2).max(8),
+      pointing: z.strictObject({ zenithDeg: z.number(), azimuthDeg: z.number() }),
+      /** Per device channel: station, axis, strip ("0x3"). Default: station by station, X then Y. */
+      channelMap: z.array(z.string()).max(256).optional(),
+    })
+    .optional(),
   disk: z
     .strictObject({
       lowBytes: z.number().int().positive().default(2_000_000_000),
@@ -112,7 +135,29 @@ export function parseConfig(raw: unknown): AgentConfig {
   if (parsed.data.disk.floorBytes >= parsed.data.disk.lowBytes) {
     throw new Error("invalid agent configuration: disk.floorBytes must be below disk.lowBytes");
   }
+  try {
+    telescopeGeometry(parsed.data);
+  } catch (error) {
+    throw new Error(`invalid agent configuration: muography: ${(error as Error).message}`, {
+      cause: error,
+    });
+  }
   return parsed.data;
+}
+
+/** The configured telescope, checked; null when none is configured. */
+export function telescopeGeometry(config: AgentConfig): TelescopeGeometry | null {
+  const m = config.muography;
+  if (m === undefined) return null;
+  const geometry: TelescopeGeometry = {
+    ...m,
+    channelMap:
+      m.channelMap === undefined
+        ? defaultChannelMap(m.stationZCm.length, m.nx, m.ny)
+        : decodeChannelMap(m.channelMap),
+  };
+  validateGeometry(geometry);
+  return geometry;
 }
 
 export async function loadConfig(path: string): Promise<AgentConfig> {

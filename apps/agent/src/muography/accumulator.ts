@@ -8,14 +8,16 @@
  * with the event builder of `@muonhub/muography` (tracks may straddle a minute edge only within
  * one coincidence window: negligible) and its time-offset accidental count. Minutes are summed into
  * the UTC hour; the hour document is emitted when a later hour starts or the session ends.
- * Live time is nominal (60 s per complete minute): the muograph's dead time is unknown.
+ * Live time is nominal (60 s per complete minute): the muograph's dead time is unknown, and
+ * a silence shorter than `maxGapMs` counts as live. A telescope near the horizon sees about one event
+ * per second, so a shorter limit would throw away good minutes, the emptiest ones first.
  */
 import {
   binCount,
+  encodeChannelMap,
   buildEvents,
   DEFAULT_OFFSETS_US,
   geometryHash,
-  leverArmCm,
   RECONSTRUCTION_VERSION,
   shiftStation,
   sortHits,
@@ -217,13 +219,15 @@ export class MuographyAccumulator {
           reconstructionVersion: RECONSTRUCTION_VERSION,
           geometryHash: geometryHash(g),
           geometryLabel: g.label,
-          stations: g.stationZCm.length,
           pitchCm: g.pitchCm,
-          leverArmCm: leverArmCm(g),
+          stripWidthCm: g.stripWidthCm,
+          stationZCm: [...g.stationZCm],
+          channelMap: encodeChannelMap(g.channelMap),
           pointing: g.pointing,
           windowUs: r.windowUs,
           maxClusterSize: r.maxClusterSize,
           ambiguity: r.ambiguity,
+          maxResidualStrips: r.maxResidualStrips,
           agentVersion: this.o.agentVersion,
           deviceTypeId: this.o.deviceType.id,
           deviceTypeVersion: this.o.deviceType.version,

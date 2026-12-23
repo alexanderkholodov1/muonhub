@@ -28,11 +28,15 @@ export const enMuography = {
   "muography.stream.to": "To",
   "muography.stream.load": "Load",
   "muography.stream.noHours": "No muography hours in the open-sky period.",
+  "muography.stream.overlap":
+    "{count} hours are in both periods. The open sky and the target must be measured at different times.",
   "muography.stream.skipped":
-    "{count} hours with another geometry were left out: periods are only combined with the same geometry.",
+    "{count} hours were left out: only hours of one telescope, pointing and reconstruction can be combined.",
   "muography.exposure": "Exposure",
   "muography.exposure.sky": "Open sky: {hours} h, {tracks} tracks",
   "muography.exposure.target": "Target: {hours} h, {tracks} tracks",
+  "muography.exposure.accidentals":
+    "Accidental tracks (chance coincidences): {sky} of the open sky, {target} of the target. They are not subtracted; behind a thick target they make it look more transparent.",
   "muography.hits": "Hits per plane",
   "muography.hits.note":
     "A dead or noisy strip shows here first. Planes: station, then X or Y strips.",
@@ -45,7 +49,7 @@ export const enMuography = {
   "muography.side.yz": "Y–Z view",
   "muography.openSky": "Open sky against the model",
   "muography.openSky.note":
-    "Observed track rate per direction against the flux model folded with the telescope's acceptance. A normalization near 1 and a p-value that is not tiny mean the instrument and the model agree.",
+    "Observed track rate per direction against the flux model folded with the telescope's acceptance. The p-value is about the shape only; the normalization must also be near 1, within the 20 % the model itself is uncertain.",
   "muography.openSky.observed": "Observed (tracks/h)",
   "muography.openSky.expected": "Expected (tracks/h)",
   "muography.openSky.normalization": "Normalization",
@@ -57,14 +61,17 @@ export const enMuography = {
   "muography.transmission.none": "Add a target period to see transmission and opacity.",
   "muography.opacity": "Opacity (g/cm², standard rock)",
   "muography.opacity.note":
-    "First-order opacity from the transmission of each direction, assuming standard rock. Empty cells have no open-sky tracks.",
+    "First-order opacity from the transmission of each direction, assuming standard rock. An empty cell has no value: point at it to see the limit the data give, if any.",
+  "muography.opacity.atLeast": "at least {value} (no track came through)",
+  "muography.opacity.atMost": "at most {value} (as many tracks as under the open sky)",
+  "muography.opacity.inconsistent": "more tracks than under the open sky: the runs do not match",
   "muography.grid.axes":
     "Rows: X offset Δi. Columns: Y offset Δj. The centre is the telescope's axis.",
   "muography.grid.cell": "Δi {di}, Δj {dj}: {value}",
   "muography.grid.empty": "no data",
   "muography.feasibility": "Feasibility and exposure",
   "muography.feasibility.note":
-    "How long a target must be observed for a given precision on transmission, with the planned geometry (two stations of 5 + 5 strips, 5 cm pitch, 50 cm apart; assumed).",
+    "How long a target must be observed for a given precision on transmission, with the planned geometry (two stations of 5 + 5 strips, 5 cm pitch, 50 cm apart; assumed). It takes the open sky as perfectly known, and the accidental rate counts muons only, without detector noise.",
   "muography.feasibility.opacity": "Target opacity (g/cm²)",
   "muography.feasibility.precision": "Precision on T (%)",
   "muography.feasibility.compute": "Compute",

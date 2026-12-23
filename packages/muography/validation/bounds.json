@@ -43,6 +43,10 @@
       "noiseRateHzPerChannel": 3000,
       "windowUs": 2,
       "offsetsUs": [1000, 2000, 3000, 5000, 8000, 13000, 21000, 34000]
+    },
+    "accidentalsClockRun": {
+      "resolutionUs": 1,
+      "windowUs": 1
     }
   },
   "bounds": {
@@ -92,6 +96,12 @@
       "afterRun": 1,
       "reason": "Run 1 showed that 2*tau*R1*R2 is a factor-2 overestimate when station singles are random X-Y coincidences. The estimate for independent per-plane streams that must all fall in one start-anchored window, R = sum_i R_i prod_{j!=i} (1 - exp(-R_j tau)), is added and bounded with the same tolerance as the original check. No other bound changes.",
       "adds": "bounds.accidentalsStreams"
+    },
+    {
+      "declaredAt": "2026-12-22",
+      "afterRun": 2,
+      "reason": "An independent review found that the accidentals were only checked with a continuous clock (resolutionUs 0). With the whole-microsecond clock of the assumed format a window of 1 us accepts two ticks and the estimate was about 3 times too low. The estimate now takes the clock's tick, and the comparison is repeated with that clock and the default window under the bound of amendment 1. No bound changes.",
+      "adds": "setup.accidentalsClockRun"
     }
   ]
 }

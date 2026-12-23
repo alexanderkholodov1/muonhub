@@ -4,7 +4,6 @@
  * transmission and opacity per direction bin with their intervals. Raw hits exist only in the
  * simulation; a real stream's hours carry counts per bin and per plane.
  */
-import type { v2 } from "@muonhub/shared";
 import {
   DEFAULT_DETECTOR_OPACITY,
   DEFAULT_RECONSTRUCTION,
@@ -14,7 +13,6 @@ import {
   binFromIndex,
   buildEvents,
   compareOpenSky,
-  defaultChannelMap,
   feasibility,
   foldOpenSky,
   invertOpacity,
@@ -40,6 +38,8 @@ export interface Exposure {
   /** Hits per strip, per plane (simulation only). */
   readonly stripHits?: readonly (readonly number[])[];
   readonly hours: number;
+  /** Accidental tracks expected in `counts`; null when they were not measured. */
+  readonly accidentalTracks: number | null;
 }
 
 /** A reconstructed track for the side views: strip centres (cm) and heights per station. */
@@ -53,61 +53,6 @@ let cachedTable: IntegralFluxTable | null = null;
 export function fluxTable(): IntegralFluxTable {
   if (cachedTable === null) cachedTable = new IntegralFluxTable(USFQ_SITE);
   return cachedTable;
-}
-
-/**
- * The telescope geometry stated in an hour's provenance. Strip width equal to the pitch and evenly
- * spaced stations are assumptions of the muograph's assumed format (spec 0096 FR14).
- */
-export function geometryOfHour(h: v2.MuographyHour): TelescopeGeometry {
-  const p = h.provenance;
-  const stationZCm = Array.from(
-    { length: p.stations },
-    (_, s) => (s * p.leverArmCm) / (p.stations - 1),
-  );
-  return {
-    label: p.geometryLabel,
-    nx: h.binning.nx,
-    ny: h.binning.ny,
-    pitchCm: p.pitchCm,
-    stripWidthCm: p.pitchCm,
-    stationZCm,
-    pointing: p.pointing,
-    channelMap: defaultChannelMap(p.stations, h.binning.nx, h.binning.ny),
-  };
-}
-
-/** Sums hours of one geometry; hours with another geometry hash are left out and counted. */
-export function sumHours(hours: readonly v2.MuographyHour[]): {
-  exposure: Exposure | null;
-  geometry: TelescopeGeometry | null;
-  skippedOtherGeometry: number;
-} {
-  const first = hours[0];
-  if (first === undefined) return { exposure: null, geometry: null, skippedOtherGeometry: 0 };
-  const hash = first.provenance.geometryHash;
-  const counts = new Array<number>(first.counts.length).fill(0);
-  const planeHits = new Array<number>(first.quality.planeHits.length).fill(0);
-  let liveMs = 0;
-  let used = 0;
-  let skipped = 0;
-  for (const h of hours) {
-    if (h.provenance.geometryHash !== hash || h.counts.length !== counts.length) {
-      skipped += 1;
-      continue;
-    }
-    h.counts.forEach((c, i) => (counts[i]! += c));
-    h.quality.planeHits.forEach((c, i) => {
-      if (i < planeHits.length) planeHits[i]! += c;
-    });
-    liveMs += h.liveMs;
-    used += 1;
-  }
-  return {
-    exposure: { counts, liveS: liveMs / 1000, planeHits, hours: used },
-    geometry: geometryOfHour(first),
-    skippedOtherGeometry: skipped,
-  };
 }
 
 /** One simulated period of the virtual muograph, reconstructed as the agent would. */
@@ -158,6 +103,7 @@ export function simulateExposure(o: {
       planeHits,
       stripHits,
       hours: o.hours,
+      accidentalTracks: null,
     },
     tracks,
   };
@@ -202,7 +148,7 @@ export function analyse(
     if (target !== null && target.liveS > 0 && sky.liveS > 0 && b.rate > 0) {
       transmission = transmissionRatio(target.counts[i] ?? 0, target.liveS, nSky, sky.liveS);
       const q = quads[i];
-      if (q !== undefined && nSky > 0)
+      if (q !== undefined)
         opacity = invertOpacity(q, table, transmission, DEFAULT_DETECTOR_OPACITY);
     }
     const { di, dj } = binFromIndex(geometry, i);

@@ -102,6 +102,44 @@ describe("hit-level Monte Carlo (FR13)", () => {
 });
 
 describe("stream accidentals", () => {
+  it("a clock of whole microseconds widens the window: the estimate follows the time-offset method", async () => {
+    const { streamAccidentalRate, streamCounts } = await import("./accidentals.js");
+    const g = plannedMuograph();
+    const cfg = DEFAULT_RECONSTRUCTION; // 1 µs
+    const seconds = 20;
+    const r = simulateTelescope(
+      { geometry: g, table, durationS: seconds, noiseRateHz: 3000, resolutionUs: 1 },
+      new SeededRandom(17),
+    );
+    const counts = streamCounts(g, r.hits);
+    const off = timeOffsetAccidentals(g, r.hits, cfg, [1000, 2000, 3000, 5000, 8000, 13000]);
+    const ticks = streamAccidentalRate(cfg.windowUs, counts, seconds, 1).rate * seconds;
+    const continuous = streamAccidentalRate(cfg.windowUs, counts, seconds).rate * seconds;
+    expect(ticks / continuous).toBeGreaterThan(3.4); // → (2⁴ − 1⁴)/(4·1³) = 3.75 at low rates
+    expect(Math.abs(off.perRun - ticks)).toBeLessThan(0.3 * ticks + 3 * off.perRunError);
+    expect(off.perRun).toBeGreaterThan(2 * continuous);
+    // A fine clock is the continuous case again.
+    expect(
+      (streamAccidentalRate(1, counts, seconds, 1e-4).rate * seconds) / continuous,
+    ).toBeCloseTo(1, 1);
+    expect(pairwiseAccidentalRate(1, 100, 100, 1, 1).rate).toBeCloseTo(3e-6 * 1e4, 12);
+  });
+
+  it("no counts leave an uncertainty, and no offsets no estimate", () => {
+    const g = plannedMuograph();
+    const none = pairwiseAccidentalRate(1, 0, 0, 10);
+    expect(none.rate).toBe(0);
+    expect(none.error).toBeGreaterThan(0);
+    expect(timeOffsetAccidentals(g, [], DEFAULT_RECONSTRUCTION, [1000]).perRunError).toBe(1);
+    expect(() => timeOffsetAccidentals(g, [], DEFAULT_RECONSTRUCTION, [])).toThrow(/offset/);
+    expect(() =>
+      buildEvents(g, [
+        { channel: 0, tUs: 5, amplitude: 1 },
+        { channel: 1, tUs: 4, amplitude: 1 },
+      ]),
+    ).toThrow(/sorted/);
+  });
+
   it("n-fold form: 4 equal small rates → 4τ³R⁴; half of the pairwise-of-pairs estimate", async () => {
     const { streamAccidentalRate, streamCounts } = await import("./accidentals.js");
     const r = streamAccidentalRate(1, [1000, 1000, 1000, 1000], 1);

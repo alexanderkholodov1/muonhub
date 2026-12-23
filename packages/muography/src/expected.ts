@@ -9,7 +9,8 @@
  * Comparison statistic (declared before any data are inspected): Poisson deviance
  * D = 2 Σ [μᵢ − nᵢ + nᵢ ln(nᵢ/μᵢ)] with μᵢ = a·mᵢ and the normalization a fitted (â = Σn / Σm),
  * compared with χ² of (bins − 1) degrees of freedom. The fitted â is reported with its counting
- * error and compared separately with the model normalization uncertainty.
+ * error and compared separately with the model normalization uncertainty: a detector that counts
+ * a tenth of what it should has the right shape and a good p-value.
  */
 import {
   allBinQuadratures,
@@ -19,7 +20,12 @@ import {
   type BinQuadrature,
   type ChannelEfficiencies,
 } from "./acceptance.js";
-import { FLUX_MODEL_ID, FLUX_MODEL_VERSION, type IntegralFluxTable } from "./flux.js";
+import {
+  FLUX_MODEL_ID,
+  FLUX_MODEL_VERSION,
+  MODEL_NORMALIZATION_UNCERTAINTY,
+  type IntegralFluxTable,
+} from "./flux.js";
 import type { TelescopeGeometry } from "./geometry.js";
 import { minimumMomentum } from "./opacity.js";
 import { chiSquareSurvival } from "./stats.js";
@@ -98,12 +104,17 @@ export function foldOpenSky(
 }
 
 export interface OpenSkyComparison {
+  /** `no-tracks`: nothing was counted, so nothing about the shape can be said. */
+  readonly status: "ok" | "no-tracks";
   /** Fitted normalization â = Σn / Σm and its counting error √(Σn)/Σm. */
   readonly normalization: number;
   readonly normalizationError: number;
+  /** (â − 1) over the counting error and the model's own normalization uncertainty. */
+  readonly normalizationPull: number;
   readonly deviance: number;
   readonly ndf: number;
-  readonly pValue: number;
+  /** Of the shape only; null without tracks. */
+  readonly pValue: number | null;
   /** Per-bin Pearson pulls (n − âm)/√(âm), null where âm = 0. */
   readonly pulls: readonly (number | null)[];
   readonly bins: number;
@@ -136,15 +147,18 @@ export function compareOpenSky(
     const n = observed[i]!;
     const mu = a * expected[i]!;
     dev += 2 * (mu - n + (n > 0 ? n * Math.log(n / mu) : 0));
-    pulls[i] = (n - mu) / Math.sqrt(mu);
+    if (mu > 0) pulls[i] = (n - mu) / Math.sqrt(mu);
   }
   const ndf = used.length - 1;
+  const normalizationError = Math.sqrt(Math.max(1, sn)) / sm;
   return {
+    status: sn > 0 ? "ok" : "no-tracks",
     normalization: a,
-    normalizationError: Math.sqrt(sn) / sm,
+    normalizationError,
+    normalizationPull: (a - 1) / Math.hypot(normalizationError, MODEL_NORMALIZATION_UNCERTAINTY),
     deviance: dev,
     ndf,
-    pValue: chiSquareSurvival(dev, ndf),
+    pValue: sn > 0 ? chiSquareSurvival(dev, ndf) : null,
     pulls,
     bins: used.length,
   };

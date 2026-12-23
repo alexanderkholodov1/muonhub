@@ -8,7 +8,13 @@
  */
 import React, { useState, type ReactNode } from "react";
 import { Stat } from "@muonhub/ui";
-import { plannedMuograph, type TelescopeGeometry } from "@muonhub/muography";
+import {
+  combineHours,
+  plannedMuograph,
+  sharedHours,
+  type OpacityResult,
+  type TelescopeGeometry,
+} from "@muonhub/muography";
 import type { v2 } from "@muonhub/shared";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
 import { useResource } from "@/lib/data/useResource";
@@ -19,7 +25,6 @@ import {
   feasibilityFor,
   gridShape,
   simulateExposure,
-  sumHours,
   type Analysis,
   type Exposure,
   type SideTrack,
@@ -51,6 +56,8 @@ export function BinGrid(props: {
   values: readonly (number | null)[];
   format: (v: number, index: number) => string;
   label: string;
+  /** What an empty cell says; default "no data". */
+  empty?: (index: number) => string;
 }): ReactNode {
   const { rows, cols } = gridShape(props.geometry);
   const size = 36;
@@ -85,7 +92,9 @@ export function BinGrid(props: {
                 {t("muography.grid.cell", {
                   di,
                   dj,
-                  value: ok ? props.format(v as number, k) : t("muography.grid.empty"),
+                  value: ok
+                    ? props.format(v as number, k)
+                    : (props.empty?.(k) ?? t("muography.grid.empty")),
                 })}
               </title>
             </rect>
@@ -203,6 +212,25 @@ function SideViews(props: {
   );
 }
 
+const limit = (v: number | null): string => (v === null ? "—" : fmt(v));
+
+/** What the data say of an opacity that has no value. */
+function opacityText(o: OpacityResult | null): string {
+  if (o?.kind === "lower-limit" && o.lower !== null)
+    return t("muography.opacity.atLeast", { value: fmt(o.lower) });
+  if (o?.kind === "upper-limit" && o.upper !== null)
+    return t("muography.opacity.atMost", { value: fmt(o.upper) });
+  if (o?.kind === "inconsistent") return t("muography.opacity.inconsistent");
+  return t("muography.grid.empty");
+}
+
+const accidentals = (e: Exposure): string => {
+  const tracks = sum(e.counts);
+  return e.accidentalTracks === null || tracks === 0
+    ? "—"
+    : `${((100 * e.accidentalTracks) / tracks).toFixed(1)} %`;
+};
+
 function Results(props: { analysis: Analysis; sky: Exposure; target: Exposure | null }): ReactNode {
   const { analysis: a, sky, target } = props;
   const g = a.geometry;
@@ -224,6 +252,14 @@ function Results(props: { analysis: Analysis; sky: Exposure; target: Exposure | 
             })}
           </p>
         )}
+        {[sky, ...(target === null ? [] : [target])].some((e) => e.accidentalTracks !== null) && (
+          <p>
+            {t("muography.exposure.accidentals", {
+              sky: accidentals(sky),
+              target: target === null ? "—" : accidentals(target),
+            })}
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="sky-heading" className="space-y-3">
@@ -236,7 +272,7 @@ function Results(props: { analysis: Analysis; sky: Exposure; target: Exposure | 
             label={t("muography.openSky.normalization")}
             value={`${a.openSky.normalization.toFixed(3)} ± ${a.openSky.normalizationError.toFixed(3)}`}
           />
-          <Stat label={t("muography.openSky.p")} value={a.openSky.pValue.toPrecision(2)} />
+          <Stat label={t("muography.openSky.p")} value={a.openSky.pValue?.toPrecision(2) ?? "—"} />
           <Stat label={t("muography.openSky.total")} value={perHour(a.expectedTotalPerS)} />
         </div>
         <div className="flex flex-wrap gap-8">
@@ -288,8 +324,9 @@ function Results(props: { analysis: Analysis; sky: Exposure; target: Exposure | 
                     const op = a.bins[k]?.opacity;
                     return op === undefined || op === null
                       ? fmt(v)
-                      : `${fmt(v)} [${fmt(op.lower)}, ${fmt(op.upper)}]`;
+                      : `${fmt(v)} [${limit(op.lower)}, ${limit(op.upper)}]`;
                   }}
+                  empty={(k) => opacityText(a.bins[k]?.opacity ?? null)}
                   label={t("muography.opacity")}
                 />
               </div>
@@ -415,7 +452,7 @@ export function MuographyPage(): ReactNode {
   const [seed, setSeed] = useState(1);
   const [streamId, setStreamId] = useState("");
   const [skyFrom, setSkyFrom] = useState(() => dayInput(Date.now() - 14 * DAY_MS));
-  const [skyTo, setSkyTo] = useState(() => dayInput(Date.now() - 7 * DAY_MS));
+  const [skyTo, setSkyTo] = useState(() => dayInput(Date.now() - 8 * DAY_MS));
   const [targetFrom, setTargetFrom] = useState(() => dayInput(Date.now() - 7 * DAY_MS));
   const [targetTo, setTargetTo] = useState(() => dayInput(Date.now()));
   const [busy, setBusy] = useState(false);
@@ -484,24 +521,25 @@ export function MuographyPage(): ReactNode {
         hoursIn(skyFrom, skyTo),
         hoursIn(targetFrom, targetTo),
       ]);
-      const sky = sumHours(skyHoursList);
-      if (sky.exposure === null || sky.geometry === null) {
+      const shared = sharedHours(skyHoursList, targetHoursList);
+      if (shared > 0) {
+        setError(t("muography.stream.overlap", { count: shared }));
+        return;
+      }
+      // The telescope with the longest open sky, and the target hours it measured.
+      const sky = combineHours(skyHoursList).groups[0];
+      if (sky === undefined) {
         setError(t("muography.stream.noHours"));
         return;
       }
-      const target = sumHours(
-        targetHoursList.filter(
-          (h) => h.provenance.geometryHash === skyHoursList[0]!.provenance.geometryHash,
-        ),
-      );
+      const target = combineHours(targetHoursList).groups.find((g) => g.key === sky.key) ?? null;
       setShown({
-        analysis: analyse(sky.geometry, sky.exposure, target.exposure),
-        sky: sky.exposure,
-        target: target.exposure,
+        analysis: analyse(sky.geometry, sky, target),
+        sky,
+        target,
         tracks: null,
-        synthetic: false,
-        skipped:
-          sky.skippedOtherGeometry + (targetHoursList.length - (target.exposure?.hours ?? 0)),
+        synthetic: sky.synthetic,
+        skipped: skyHoursList.length - sky.hours + targetHoursList.length - (target?.hours ?? 0),
       });
     } catch (e) {
       setError(errorMessage(e));

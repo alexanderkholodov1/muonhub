@@ -1234,11 +1234,13 @@ service cloud.firestore {
         && d.quality.stationSingles is list && d.quality.stationSingles.size() <= 8
         && d.quality.planeHits is list && d.quality.planeHits.size() <= 16
         && d.provenance is map
-        && d.provenance.keys().hasAll(['reconstructionVersion', 'geometryHash', 'agentVersion',
-          'deviceTypeId', 'deviceTypeVersion'])
-        && d.provenance.keys().hasOnly(['reconstructionVersion', 'geometryHash', 'geometryLabel',
-          'stations', 'pitchCm', 'leverArmCm', 'pointing', 'windowUs', 'maxClusterSize', 'ambiguity',
-          'agentVersion', 'deviceTypeId', 'deviceTypeVersion'])
+        && d.provenance.keys().hasAll(['reconstructionVersion', 'geometryHash', 'geometryLabel',
+          'pitchCm', 'stripWidthCm', 'stationZCm', 'channelMap', 'pointing', 'windowUs',
+          'maxClusterSize', 'ambiguity', 'maxResidualStrips', 'agentVersion', 'deviceTypeId',
+          'deviceTypeVersion'])
+        && d.provenance.size() == 15
+        && d.provenance.stationZCm is list && d.provenance.stationZCm.size() <= 8
+        && d.provenance.channelMap is list && d.provenance.channelMap.size() <= 256
         && d.provenance.geometryHash is string && d.provenance.geometryHash.matches('^[0-9a-f]{8}$')
         && (!('synthetic' in d) || d.synthetic is bool)
         && pastMs(d.createdAt);

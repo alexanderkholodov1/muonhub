@@ -43,7 +43,7 @@ describe("transmission ratio (FR8)", () => {
   });
 
   it("model ratio correction divides T", () => {
-    expect(transmissionRatio(100, 1, 100, 1, { skyToTargetModelRatio: 2 }).value).toBeCloseTo(
+    expect(transmissionRatio(100, 1, 100, 1, { targetOverSkyModelRatio: 2 }).value).toBeCloseTo(
       0.5,
       12,
     );
@@ -55,7 +55,7 @@ describe("opacity (FR10)", () => {
     expect(binModelTransmission(q, table, 0, 10)).toBeCloseTo(1, 12);
     let prev = 1;
     for (const x of [10, 100, 1000, 5000]) {
-      const t = binModelTransmission(q, table, x, 10);
+      const t = binModelTransmission(q, table, x, 10)!;
       expect(t).toBeLessThan(prev);
       prev = t;
       expect(opacityForTransmission(q, table, t, 10) / x).toBeCloseTo(1, 4);
@@ -68,11 +68,11 @@ describe("opacity (FR10)", () => {
     const x = 500;
     const direct =
       table.above(minimumMomentum(x + 10), 0.5) / table.above(minimumMomentum(10), 0.5);
-    expect(binModelTransmission(q, table, x, 10) / direct).toBeGreaterThan(0.95);
-    expect(binModelTransmission(q, table, x, 10) / direct).toBeLessThan(1.05);
+    expect(binModelTransmission(q, table, x, 10)! / direct).toBeGreaterThan(0.95);
+    expect(binModelTransmission(q, table, x, 10)! / direct).toBeLessThan(1.05);
     // Field form gives the same answer.
     expect(binModelTransmission(q, table, () => x, 10)).toBeCloseTo(
-      binModelTransmission(q, table, x, 10),
+      binModelTransmission(q, table, x, 10)!,
       14,
     );
   });
@@ -83,22 +83,52 @@ describe("opacity (FR10)", () => {
     expect(o.lower).toBeLessThan(o.value!);
     expect(o.upper).toBeGreaterThan(o.value!);
     const z = invertOpacity(q, table, transmissionRatio(0, 3600, 100, 3600), 10);
-    expect(z.value).toBe(Infinity);
-    expect(z.upper).toBe(Infinity);
+    expect(z).toMatchObject({ kind: "lower-limit", value: null, upper: null });
     expect(z.lower).toBeGreaterThan(100);
+  });
+
+  it("says what the data do not give instead of an edge of the search", () => {
+    const of = (nt: number, ns: number) =>
+      invertOpacity(q, table, transmissionRatio(nt, 3600, ns, 3600), 10);
+    const nothing = { value: null, lower: null, upper: null };
+    expect(of(200, 100)).toMatchObject({ kind: "inconsistent", ...nothing });
+    expect(of(0, 0)).toMatchObject({ kind: "not-computable", ...nothing });
+    expect(of(102, 100)).toMatchObject({ kind: "upper-limit", value: null, lower: null });
+    expect(of(102, 100).upper).toBeGreaterThan(0);
+    expect(of(1, 0).kind).toBe("upper-limit"); // no sky track: only a bound
+    // A telescope that looks down: its axis sees no sky.
+    const down = plannedMuograph({ zenithDeg: 170, azimuthDeg: 0 });
+    const below = binQuadrature(down, { index: binIndex(down, 0, 0), di: 0, dj: 0 });
+    expect(binModelTransmission(below, table, 100, 10)).toBeNull();
+    expect(invertOpacity(below, table, transmissionRatio(5, 1, 50, 1), 10).kind).toBe(
+      "not-computable",
+    );
+    expect(() => opacityForTransmission(below, table, 0.5, 10)).toThrow(/no open sky/);
+
+    const region = (nTarget: number, nSky: number) =>
+      regionOpacity([{ quadrature: q, nTarget, nSky }], 3600, 3600, table, 10);
+    expect(regionOpacity([], 1, 1, table, 10)).toMatchObject({
+      kind: "not-computable",
+      ...nothing,
+    });
+    expect(region(0, 0)).toMatchObject({ kind: "not-computable", ...nothing });
+    expect(region(200, 100)).toMatchObject({ kind: "inconsistent", ...nothing });
+    expect(region(0, 100)).toMatchObject({ kind: "lower-limit", value: null, upper: null });
+    expect(region(0, 100).lower).toBeGreaterThan(1000);
+    expect(region(105, 100)).toMatchObject({ kind: "upper-limit", value: null, lower: null });
   });
 
   it("region ML opacity recovers the X behind noiseless expected counts", () => {
     const x = 800;
     const bins = [0, 1, -1].map((di) => {
       const qq = binQuadrature(g, { index: binIndex(g, di, 0), di, dj: 0 });
-      const t = binModelTransmission(qq, table, x, 10);
+      const t = binModelTransmission(qq, table, x, 10)!;
       return { quadrature: qq, nTarget: Math.round(20000 * t), nSky: 20000 };
     });
     const r = regionOpacity(bins, 3600, 3600, table, 10);
-    expect(r.value / x).toBeCloseTo(1, 2);
-    expect(r.lower).toBeLessThan(r.value);
-    expect(r.upper).toBeGreaterThan(r.value);
+    expect(r.value! / x).toBeCloseTo(1, 2);
+    expect(r.lower!).toBeLessThan(r.value!);
+    expect(r.upper!).toBeGreaterThan(r.value!);
   });
 });
 

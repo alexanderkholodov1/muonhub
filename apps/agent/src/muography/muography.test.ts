@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { v2 as dp } from "@muonhub/data-provider";
+import { combineHours, plannedMuograph } from "@muonhub/muography";
 import { v2 } from "@muonhub/shared";
 import { simulateMuograph } from "@muonhub/simulator";
 import { attachMuography } from "./attach.js";
@@ -40,6 +41,16 @@ describe("multichannel hit lines", () => {
     expect(c.anomalies).toBe(2);
     c.reset();
     expect(c.map(5, 7).epochMs).toBe(7);
+    // Printed after the rollover, measured before it; and a millisecond clock rolls over in ms.
+    const d = new DeviceClock(32);
+    const first = d.map(2 ** 32 - 10, 0).deviceUs;
+    d.map(5, 0);
+    expect(d.map(2 ** 32 - 3, 0).deviceUs - first).toBe(7);
+    expect(d.map(9, 0).deviceUs - first).toBe(19);
+    const ms = new DeviceClock(32, 2000, 1000);
+    const before = ms.map((2 ** 32 - 1) * 1000, 0);
+    expect(ms.map(1000, 2).deviceUs - before.deviceUs).toBe(2000);
+    expect(ms.anomalies).toBe(0);
   });
 });
 
@@ -57,6 +68,7 @@ describe("muography lane (spec 0096 FR15)", () => {
     const outbox = memoryOutbox();
     const p = new MuographyProcessor({
       deviceType: v2.MUOGRAPH_ASSUMED,
+      geometry: plannedMuograph(),
       streamId: "abcdefghijklmnopqrst",
       agentVersion: "test",
       synthetic: true,
@@ -93,6 +105,7 @@ describe("muography lane (spec 0096 FR15)", () => {
     const outbox = memoryOutbox();
     const p = new MuographyProcessor({
       deviceType: v2.MUOGRAPH_ASSUMED,
+      geometry: plannedMuograph(),
       streamId: "abcdefghijklmnopqrst",
       agentVersion: "test",
       synthetic: false,
@@ -113,6 +126,53 @@ describe("muography lane (spec 0096 FR15)", () => {
     expect(p.accumulator.discardedMinutes).toBeGreaterThanOrEqual(3);
   });
 
+  it("hits out of order keep their minute; the hour states the telescope as mounted", () => {
+    const geometry = plannedMuograph({ zenithDeg: 75, azimuthDeg: 120 });
+    const run = (swap: boolean) => {
+      const outbox = memoryOutbox();
+      const p = new MuographyProcessor({
+        deviceType: v2.MUOGRAPH_ASSUMED,
+        geometry,
+        streamId: "abcdefghijklmnopqrst",
+        agentVersion: "test",
+        synthetic: true,
+        outbox,
+        provider: null,
+        now: () => START,
+      });
+      const sim = simulateMuograph({ seed: 3, startMs: START, durationS: 300, geometry });
+      const lines = [...sim.lines];
+      if (swap)
+        for (let i = 100; i + 1 < lines.length; i += 40)
+          [lines[i], lines[i + 1]] = [lines[i + 1]!, lines[i]!];
+      for (const l of lines) p.line(l.text, l.hostMs, "s1");
+      p.end();
+      return outbox.pending(5);
+    };
+    const [a, b] = [run(false), run(true)];
+    expect(b.map((h) => h.completeMinutes)).toEqual([4]);
+    expect(b[0]!.counts).toEqual(a[0]!.counts);
+    expect(b[0]!.quality.clockAnomalies).toBeGreaterThan(0);
+    expect(combineHours(b).groups[0]?.geometry).toEqual(geometry);
+  });
+
+  it("refuses a telescope with other channels than the device", () => {
+    const g = plannedMuograph();
+    expect(
+      () =>
+        new MuographyProcessor({
+          deviceType: v2.MUOGRAPH_ASSUMED,
+          geometry: { ...g, channelMap: g.channelMap.slice(1) },
+          streamId: "abcdefghijklmnopqrst",
+          agentVersion: "test",
+          synthetic: false,
+          outbox: memoryOutbox(),
+          provider: null,
+          now: () => START,
+        }),
+    ).toThrow(/assigns 19 channels/);
+  });
+
   it("outbox flush: confirmed and already-existing documents leave; errors stay", async () => {
     const provider = dp.createMemoryProviderV2({ store: new dp.MemoryStore() });
     const sim = simulateMuograph({
@@ -123,6 +183,7 @@ describe("muography lane (spec 0096 FR15)", () => {
     const outbox = memoryOutbox();
     const p = new MuographyProcessor({
       deviceType: v2.MUOGRAPH_ASSUMED,
+      geometry: plannedMuograph(),
       streamId: "abcdefghijklmnopqrst",
       agentVersion: "test",
       synthetic: true,
@@ -158,6 +219,7 @@ describe("muography lane (spec 0096 FR15)", () => {
       const mem = memoryOutbox();
       const p = new MuographyProcessor({
         deviceType: v2.MUOGRAPH_ASSUMED,
+        geometry: plannedMuograph(),
         streamId: "abcdefghijklmnopqrst",
         agentVersion: "t",
         synthetic: true,
@@ -198,6 +260,7 @@ describe("muography lane (spec 0096 FR15)", () => {
     const outbox = memoryOutbox();
     const { stop } = attachMuography(agent as never, {
       deviceType: v2.MUOGRAPH_ASSUMED,
+      geometry: plannedMuograph(),
       streamId: "abcdefghijklmnopqrst",
       agentVersion: "t",
       synthetic: true,

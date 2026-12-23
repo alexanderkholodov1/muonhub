@@ -45,6 +45,29 @@ class Inversion(unittest.TestCase):
         pull = np.sqrt(np.mean(((r.mean - truth) / r.sigma) ** 2))
         self.assertTrue(0.7 < pull < 1.3, pull)
 
+    def test_refuses_what_is_not_a_measurement(self):
+        line = np.array([[0.0, -10, 10]]), np.array([[0.0, 1, 0]])
+
+        def run(opacity=100.0, sigma=1.0, spread=0.4, correlation=15.0):
+            return invert.invert(
+                self.grid, *line, np.array([opacity]), np.array([sigma]), 2.4, spread, correlation
+            )
+
+        run()
+        for bad in (
+            {"opacity": np.nan},
+            {"opacity": np.inf},
+            {"sigma": np.nan},
+            {"sigma": 0.0},
+            {"spread": 0.0},
+            {"correlation": 0.0},
+        ):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                run(**bad)
+        with self.assertRaises(ValueError):
+            none = np.empty((0, 3))
+            invert.invert(self.grid, none, none, np.array([]), np.array([]), 2.4, 0.4, 15)
+
     def test_without_lines_it_is_the_prior(self):
         up = np.array([[500.0, 0, 0]]), np.array([[0.0, 0, 1]])
         r = invert.invert(self.grid, *up, np.array([0.0]), np.array([1.0]), 2.4, 0.4, 15)

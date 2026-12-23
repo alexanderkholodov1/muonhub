@@ -31,6 +31,7 @@ import {
   timeOffsetAccidentals,
   transmissionRatio,
   invertOpacity,
+  type OpacityResult,
   FLUX_MODEL_ID,
   OPACITY_TABLE_ID,
   RECONSTRUCTION_VERSION,
@@ -69,6 +70,7 @@ const B = JSON.parse(boundsText) as {
       windowUs: number;
       offsetsUs: number[];
     };
+    accidentalsClockRun: { resolutionUs: number; windowUs: number };
   };
   bounds: {
     openSky: { minPValue: number; maxNormalizationDeviation: number; normalizationSigmas: number };
@@ -113,6 +115,13 @@ interface RunSummary {
 }
 
 /** Simulate day by day (bounded memory) and accumulate the reconstructed counts. */
+/** A region with this many tracks has a value and both limits; anything else is a failure. */
+function measured(r: OpacityResult): { value: number; lower: number; upper: number } {
+  if (r.value === null || r.lower === null || r.upper === null)
+    throw new Error(`the region gave no opacity (${r.kind})`);
+  return { value: r.value, lower: r.lower, upper: r.upper };
+}
+
 function run(days: number, seed: number, target?: OpacityField): RunSummary {
   const out: RunSummary = {
     binCounts: new Array<number>(quads.length).fill(0),
@@ -158,6 +167,7 @@ const inside = (q: BinQuadrature): boolean => Math.abs(q.bin.di) <= 1 && Math.ab
 const outside = (q: BinQuadrature): boolean => Math.abs(q.bin.di) >= 3 || Math.abs(q.bin.dj) >= 3;
 
 function fmt(x: number, digits = 3): string {
+  if (Number.isNaN(x)) return "—";
   if (!Number.isFinite(x)) return x > 0 ? "∞" : "−∞";
   return Math.abs(x) >= 1e4 || (Math.abs(x) < 1e-3 && x !== 0)
     ? x.toExponential(digits - 1)
@@ -196,9 +206,9 @@ it("recovers the planted values within the declared bounds", () => {
   const normDev = Math.abs(cmp.normalization - 1);
   check(
     "open sky: deviance p-value",
-    fmt(cmp.pValue, 3),
+    fmt(cmp.pValue ?? NaN, 3),
     `≥ ${B.bounds.openSky.minPValue}`,
-    cmp.pValue >= B.bounds.openSky.minPValue,
+    (cmp.pValue ?? 0) >= B.bounds.openSky.minPValue,
   );
   check(
     "open sky: fitted normalization â",
@@ -282,7 +292,7 @@ it("recovers the planted values within the declared bounds", () => {
     if (inside(q) || (q.bin.dj === 0 && q.bin.di % 2 === 0)) {
       const o = invertOpacity(q, table, t68, S.detectorOpacityGcm2);
       binRows.push(
-        `| (${q.bin.di}, ${q.bin.dj}) | ${ns} | ${nt} | ${fmt(p, 4)} | ${fmt(t68.value ?? NaN, 4)} [${fmt(t68.interval.lower, 4)}, ${fmt(t68.interval.upper, 4)}] | ${fmt(o.value ?? NaN, 1)} [${fmt(o.lower, 1)}, ${fmt(o.upper, 1)}] | ${inside(q) ? S.target.insideGcm2 : outside(q) ? S.target.outsideGcm2 : "edge"} |`,
+        `| (${q.bin.di}, ${q.bin.dj}) | ${ns} | ${nt} | ${fmt(p, 4)} | ${fmt(t68.value ?? NaN, 4)} [${fmt(t68.interval.lower, 4)}, ${fmt(t68.interval.upper, 4)}] | ${fmt(o.value ?? NaN, 1)} [${fmt(o.lower ?? NaN, 1)}, ${fmt(o.upper ?? NaN, 1)}] | ${inside(q) ? S.target.insideGcm2 : outside(q) ? S.target.outsideGcm2 : "edge"} |`,
       );
     }
   });
@@ -328,7 +338,7 @@ it("recovers the planted values within the declared bounds", () => {
         ? [{ quadrature: q, nTarget: tgt.binCounts[i]!, nSky: sky.binCounts[i]! }]
         : [],
     );
-    const r = regionOpacity(data, tgt.liveS, sky.liveS, table, S.detectorOpacityGcm2);
+    const r = measured(regionOpacity(data, tgt.liveS, sky.liveS, table, S.detectorOpacityGcm2));
     regionResults.push({ name, planted: x, ...r });
     const sigma = r.value >= x ? r.value - r.lower : r.upper - r.value;
     const rel = Math.abs(r.value - x) / x;
@@ -391,6 +401,40 @@ it("recovers the planted values within the declared bounds", () => {
         B.bounds.accidentalsStreams.plusSigmas * sComb,
   );
 
+  // Amendment 2: the same run read by the clock of the assumed format, which counts whole µs.
+  const C = S.accidentalsClockRun;
+  const clockCfg = { ...cfg, windowUs: C.windowUs };
+  const ticked = simulateTelescope(
+    {
+      geometry,
+      table,
+      durationS: A.seconds,
+      detectorOpacityGcm2: S.detectorOpacityGcm2,
+      efficiencies,
+      noiseRateHz: A.noiseRateHzPerChannel,
+      jitterUs: S.jitterUs,
+      resolutionUs: C.resolutionUs,
+    },
+    new SeededRandom(S.seeds.accidentals),
+  );
+  const cOff = timeOffsetAccidentals(geometry, ticked.hits, clockCfg, A.offsetsUs);
+  const cStreams = streamAccidentalRate(
+    C.windowUs,
+    streamCounts(geometry, ticked.hits),
+    A.seconds,
+    C.resolutionUs,
+  );
+  const cPred = cStreams.rate * A.seconds;
+  const cComb = Math.sqrt(cOff.perRunError ** 2 + (cStreams.error * A.seconds) ** 2);
+  check(
+    `accidentals (amendment 2): the same with a ${C.resolutionUs} µs clock and a ${C.windowUs} µs window`,
+    `${fmt(cOff.perRun, 1)} ± ${fmt(cOff.perRunError, 1)} vs ${fmt(cPred, 1)} ± ${fmt(cStreams.error * A.seconds, 1)} per run`,
+    `|Δ| ≤ ${B.bounds.accidentalsStreams.maxRelativeDifference}·estimate + ${B.bounds.accidentalsStreams.plusSigmas} σ`,
+    Math.abs(cOff.perRun - cPred) <=
+      B.bounds.accidentalsStreams.maxRelativeDifference * cPred +
+        B.bounds.accidentalsStreams.plusSigmas * cComb,
+  );
+
   // 6. Coverage over independent seeds (inside region).
   let covering = 0;
   const pulls: number[] = [];
@@ -401,7 +445,7 @@ it("recovers the planted values within the declared bounds", () => {
     const data = quads.flatMap((q, i) =>
       inside(q) ? [{ quadrature: q, nTarget: t.binCounts[i]!, nSky: s.binCounts[i]! }] : [],
     );
-    const r = regionOpacity(data, t.liveS, s.liveS, table, S.detectorOpacityGcm2);
+    const r = measured(regionOpacity(data, t.liveS, s.liveS, table, S.detectorOpacityGcm2));
     const x = S.target.insideGcm2;
     const covers = r.lower <= x && x <= r.upper;
     if (covers) covering++;
@@ -439,7 +483,7 @@ it("recovers the planted values within the declared bounds", () => {
     "> timing are not yet identified).",
     "",
     `- Result: **${allPass ? "all asserted bounds met" : "SOME BOUNDS FAILED"}** (${asserted.filter((c) => c.pass).length}/${asserted.length} asserted; ${checks.length - asserted.length} reported only)`,
-    `- Bounds: \`validation/bounds.json\`, SHA-256 \`${sha}\`. Declared before run 1 (commit 587b6b2); amendment 1 declared after run 1 and before this run (commit c89a7ae) — see \`REPORT-run1.md\` for the failed pairwise bound.`,
+    `- Bounds: \`validation/bounds.json\`, SHA-256 \`${sha}\`. Declared before run 1 (commit 587b6b2); amendment 1 declared after run 1 (commit c89a7ae), amendment 2 on 2026-12-22 after an independent review and before its run — see \`REPORT-run1.md\` for the failed pairwise bound.`,
     `- Reconstruction version ${RECONSTRUCTION_VERSION}; window ${cfg.windowUs} µs; max cluster ${cfg.maxClusterSize}; ambiguity "${cfg.ambiguity}"`,
     `- Geometry ${geometry.label}, pointing zenith ${S.pointing.zenithDeg}°, azimuth ${S.pointing.azimuthDeg}°; site ${S.siteAltitudeM} m; detector opacity ${S.detectorOpacityGcm2} g/cm²`,
     `- Open sky ${S.openSkyDays} d: ${sky.tracks} tracks (${sky.ambiguous} ambiguous, ${sky.incomplete} incomplete events); target ${S.targetDays} d: ${tgt.tracks} tracks; planted muons crossing both stations: ${sky.geometric} (sky), ${tgt.surviving} of ${tgt.geometric} surviving (target)`,
@@ -452,7 +496,7 @@ it("recovers the planted values within the declared bounds", () => {
     "|---|---|---|---|",
     ...checks.map(
       (c) =>
-        `| ${c.name} | ${c.value} | ${c.bound} | ${c.pass ? "yes" : "**NO**"}${c.asserted ? "" : " (reported, not asserted)"} |`,
+        `| ${c.name} | ${c.value} | ${c.bound.replaceAll("|", "\\|")} | ${c.pass ? "yes" : "**NO**"}${c.asserted ? "" : " (reported, not asserted)"} |`,
     ),
     "",
     "## Per-bin transmission and opacity (68.3 % intervals; inside bins and the dj = 0 row)",

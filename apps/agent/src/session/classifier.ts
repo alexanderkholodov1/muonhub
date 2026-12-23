@@ -5,10 +5,12 @@
  * A session ends and a new one starts on: a reset (event counter, device clock or dead-time counter
  * decreases — spec 0085), a clock step (the host wall clock and the monotonic clock disagree by more
  * than 2 s between two lines), and — decided by the caller — loss, configuration change and stop.
+ * A device that reads several channels may print the hits of one event out of order: for those a
+ * device clock that steps back by up to a second is not a reset.
  * A session is only created when the first line arrives, so a port that opens and stays silent never
  * produces empty sessions.
  */
-import type { v2 } from "@muonhub/shared";
+import { v2 } from "@muonhub/shared";
 import type { FramedLine } from "../framing/framer.js";
 import type { LineParser, ParsedEvent } from "../parsing/parser.js";
 import type { PipelineOp } from "./ops.js";
@@ -36,9 +38,11 @@ export class LineClassifier {
   private timeOffsetMs = 0;
   private readonly stepMs: number;
   private readonly modulusMs: number | null;
+  private readonly disorderMs: number;
 
   constructor(private readonly o: ClassifierOptions) {
     this.stepMs = o.clockStepMs ?? 2000;
+    this.disorderMs = v2.isMultichannelHitType(o.deviceType) ? 1000 : 0;
     const bits = o.deviceType.timeSource.rolloverBits;
     this.modulusMs =
       bits === undefined
@@ -113,13 +117,15 @@ export class LineClassifier {
     }
 
     let event: ParsedEvent | null = null;
+    let timed: ParsedEvent | null = null;
     if (parsed.kind === "event") {
       event = parsed.event;
-      const unwrapped = this.unwrap(event);
-      if (this.isReset(unwrapped)) {
+      timed = this.unwrap(event);
+      if (this.isReset(timed)) {
         ops.push(...this.end("reset", this.prevHost ?? line.hostTs));
         ops.push(this.open(line.hostTs));
         this.timeOffsetMs = 0;
+        timed = event;
       } else if (this.prevEventHost !== null && line.hostTs - this.prevEventHost > this.o.gapMs) {
         ops.push({ t: "gap" });
       }
@@ -129,11 +135,8 @@ export class LineClassifier {
     ops.push({
       t: "line",
       parsed:
-        event !== null && this.timeOffsetMs !== 0 && event.deviceTimeMs !== undefined
-          ? {
-              kind: "event",
-              event: { ...event, deviceTimeMs: event.deviceTimeMs + this.timeOffsetMs },
-            }
+        timed !== null && timed.deviceTimeMs !== event?.deviceTimeMs
+          ? { kind: "event", event: timed }
           : parsed,
       row: {
         deviceId: this.o.deviceId,
@@ -149,13 +152,18 @@ export class LineClassifier {
 
     this.prevHost = line.hostTs;
     this.prevMono = mono;
-    if (event !== null) {
+    if (event !== null && timed !== null) {
       this.prevEventHost = line.hostTs;
       this.prevEvent = {
         ...(event.eventId === undefined ? {} : { eventId: event.eventId }),
-        ...(event.deviceTimeMs === undefined
+        ...(timed.deviceTimeMs === undefined
           ? {}
-          : { deviceTimeMs: event.deviceTimeMs + this.timeOffsetMs }),
+          : {
+              deviceTimeMs: Math.max(
+                timed.deviceTimeMs,
+                this.prevEvent?.deviceTimeMs ?? Number.NEGATIVE_INFINITY,
+              ),
+            }),
         ...(event.deadTimeUs === undefined ? {} : { deadTimeUs: event.deadTimeUs }),
       };
     }
@@ -178,6 +186,14 @@ export class LineClassifier {
       e.deviceTimeMs < 0.25 * this.modulusMs
     ) {
       this.timeOffsetMs += this.modulusMs;
+    } else if (
+      this.disorderMs > 0 &&
+      this.timeOffsetMs > 0 &&
+      e.deviceTimeMs > 0.75 * this.modulusMs &&
+      prevRaw < 0.25 * this.modulusMs
+    ) {
+      // Printed after the rollover and measured before it.
+      return { ...e, deviceTimeMs: e.deviceTimeMs + this.timeOffsetMs - this.modulusMs };
     }
     return { ...e, deviceTimeMs: e.deviceTimeMs + this.timeOffsetMs };
   }
@@ -189,7 +205,7 @@ export class LineClassifier {
     if (
       e.deviceTimeMs !== undefined &&
       p.deviceTimeMs !== undefined &&
-      e.deviceTimeMs < p.deviceTimeMs
+      e.deviceTimeMs < p.deviceTimeMs - this.disorderMs
     ) {
       return true;
     }

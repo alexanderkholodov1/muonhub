@@ -3,10 +3,17 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { join } from "node:path";
 import { v2 as dp } from "@muonhub/data-provider";
+import { plannedMuograph } from "@muonhub/muography";
 import { v2 } from "@muonhub/shared";
 import { Agent } from "./agent.js";
 import { createSystemClockProbe } from "./clock/clock.js";
-import { BindingSchema, loadConfig, type AgentConfig, type Binding } from "./config.js";
+import {
+  BindingSchema,
+  loadConfig,
+  telescopeGeometry,
+  type AgentConfig,
+  type Binding,
+} from "./config.js";
 import { Daemon } from "./daemon.js";
 import { createStatfsProbe } from "./disk.js";
 import { createLogger } from "./log.js";
@@ -144,8 +151,18 @@ export async function buildDaemon(
     bootTimeMs: Date.now() - uptime() * 1000,
   });
   // Muography lane (spec 0096): only for device types that produce multichannel hits.
-  if (v2.isMultichannelHitType(deviceType) && binding?.streamId !== undefined) {
+  const geometry = telescopeGeometry(config) ?? (synthetic ? plannedMuograph() : null);
+  if (!v2.isMultichannelHitType(deviceType) || binding?.streamId === undefined) {
+    // Nothing to reconstruct, or nowhere to publish it.
+  } else if (geometry === null) {
+    reporter.report(
+      "warn",
+      "muography-geometry",
+      'hits are recorded but no tracks are published: describe the telescope and where it points in "muography" of the configuration',
+    );
+  } else {
     attachMuography(agent, {
+      geometry,
       deviceType,
       streamId: binding.streamId,
       agentVersion: AGENT_VERSION,

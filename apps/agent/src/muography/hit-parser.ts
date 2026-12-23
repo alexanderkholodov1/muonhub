@@ -16,8 +16,16 @@ export type HitParse =
   { kind: "hit"; hit: RawHit } | { kind: "header" } | { kind: "malformed"; reason: string };
 
 const SEP: Record<string, RegExp> = { whitespace: /[\t ]+/, tab: /\t/, comma: /,/, semicolon: /;/ };
-const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const TO_US: Partial<Record<v2.FieldMapping["unit"], number>> = { us: 1, ms: 1000, s: 1_000_000 };
+
+/** Microseconds of one unit of the device's time column. */
+export function tickUs(deviceType: v2.DeviceType): number {
+  const p = deviceType.parser;
+  const unit =
+    p.kind === "columns" ? p.fields.find((f) => f.quantity === "deviceTime")?.unit : undefined;
+  return (unit === undefined ? undefined : TO_US[unit]) ?? 1;
+}
 
 export function createHitParser(deviceType: v2.DeviceType): (text: string) => HitParse {
   const p = deviceType.parser;
@@ -62,47 +70,55 @@ export function createHitParser(deviceType: v2.DeviceType): (text: string) => Hi
 }
 
 /**
- * Unwraps a free-running device clock of `bits` bits (microseconds) and maps it to epoch ms through
- * an anchor on host time, re-anchored when the two drift apart by more than `resyncMs` (counted as
- * a clock anomaly). A small backward step (not a wrap) is also an anomaly; the hit is kept.
+ * Unwraps a free-running device clock of `bits` bits (counted in ticks of `tickUs`) and maps it to
+ * epoch ms through an anchor on host time, re-anchored when the two drift apart by more than
+ * `resyncMs` (counted as a clock anomaly). A small backward step is hits printed out of order: also
+ * an anomaly, and the hit keeps its own time, even across a rollover.
  */
 export class DeviceClock {
-  private offsetUs = 0;
-  private lastTick: number | null = null;
+  private wraps = 0;
+  /** Tick of the newest hit so far. */
+  private newest: number | null = null;
   private anchor: { deviceUs: number; epochMs: number } | null = null;
   anomalies = 0;
-  private readonly modulus: number | null;
+  private readonly modulus: number;
 
   constructor(
     bits: number | undefined,
     private readonly resyncMs = 2000,
+    tick = 1,
   ) {
-    this.modulus = bits === undefined ? null : 2 ** bits;
+    this.modulus = bits === undefined ? Number.POSITIVE_INFINITY : 2 ** bits * tick;
   }
 
   /** Continuous device time (µs) and its epoch time (ms) for a hit received at `hostMs`. */
   map(tickUs: number, hostMs: number): { deviceUs: number; epochMs: number } {
-    if (this.lastTick !== null && tickUs < this.lastTick) {
-      if (this.modulus !== null && this.lastTick - tickUs > this.modulus / 2)
-        this.offsetUs += this.modulus;
-      else this.anomalies++;
-    }
-    this.lastTick = tickUs;
-    const deviceUs = tickUs + this.offsetUs;
-    if (this.anchor === null) this.anchor = { deviceUs, epochMs: hostMs };
+    let wraps = this.wraps;
+    const step = this.newest === null ? 0 : tickUs - this.newest;
+    if (step < -this.modulus / 2) wraps += 1;
+    else if (step > this.modulus / 2 && wraps > 0) wraps -= 1; // from before the rollover
+    const late = wraps < this.wraps || (wraps === this.wraps && step < 0);
+    if (late) this.anomalies++;
+    const deviceUs = wraps === 0 ? tickUs : tickUs + wraps * this.modulus;
+    this.anchor ??= { deviceUs, epochMs: hostMs };
     let epochMs = this.anchor.epochMs + (deviceUs - this.anchor.deviceUs) / 1000;
-    if (Math.abs(epochMs - hostMs) > this.resyncMs) {
+    const jumped = Math.abs(epochMs - hostMs) > this.resyncMs;
+    if (jumped) {
       this.anomalies++;
       this.anchor = { deviceUs, epochMs: hostMs };
       epochMs = hostMs;
+    }
+    if (!late || jumped) {
+      this.wraps = wraps;
+      this.newest = tickUs;
     }
     return { deviceUs, epochMs };
   }
 
   /** Forget the mapping (new session). */
   reset(): void {
-    this.offsetUs = 0;
-    this.lastTick = null;
+    this.wraps = 0;
+    this.newest = null;
     this.anchor = null;
   }
 }

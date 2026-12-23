@@ -22,9 +22,15 @@ export const MuographyProvenanceSchema = z.strictObject({
   reconstructionVersion: z.number().int().positive(),
   geometryHash: z.string().regex(/^[0-9a-f]{8}$/),
   geometryLabel: z.string().min(1).max(80),
-  stations: z.number().int().min(2).max(8),
   pitchCm: z.number().positive(),
-  leverArmCm: z.number().positive(),
+  stripWidthCm: z.number().positive(),
+  /** Station positions along the axis, rear first. */
+  stationZCm: z.array(z.number()).min(2).max(8),
+  /** Per device channel: station, axis, strip ("0x3"). With it the acceptance can be recomputed. */
+  channelMap: z
+    .array(z.string().regex(/^[0-7][xy](?:\d|1[0-5])$/))
+    .min(4)
+    .max(256),
   pointing: z.strictObject({
     zenithDeg: z.number().min(0).max(180),
     azimuthDeg: z.number().min(0).lt(360),
@@ -32,6 +38,7 @@ export const MuographyProvenanceSchema = z.strictObject({
   windowUs: z.number().positive().max(1_000_000),
   maxClusterSize: z.number().int().positive().max(16),
   ambiguity: z.enum(["reject", "bestChi2"]),
+  maxResidualStrips: z.number().nonnegative().max(16),
   agentVersion: z.string().min(1).max(64),
   deviceTypeId: IdSchema,
   deviceTypeVersion: z.number().int().positive(),

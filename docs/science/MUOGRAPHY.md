@@ -19,6 +19,13 @@ When the real instrument is read, these assumptions are replaced and the results
 hour documents carry the geometry hash and the reconstruction version so old and new are never
 mixed.
 
+A real muograph publishes tracks only when its telescope is described in the agent's configuration
+(`muography`: strips, spacing, station positions, where it points, and which channel reads which
+strip). There is no default: a wrong tilt gives a wrong opacity. Until then its hits are recorded and
+the agent says what is missing. Every hour document states that whole telescope, so its acceptance
+can be computed again; hours are added or compared only when the telescope, the reconstruction and
+its settings are the same, and an hour cannot be both open sky and target.
+
 ## From hits to tracks (spec FR1–FR4)
 
 1. Hits closer than the coincidence window τc (1 µs by default) form an event.
@@ -30,6 +37,9 @@ mixed.
 4. Only complete minutes are kept (ADR-006); the agent uploads one document per stream, session and
    UTC hour with tracks per bin, live time, quality counters and provenance. Raw hits stay on the
    station.
+5. A silence of more than 10 s ends a minute; a shorter one counts as live time. Near the horizon a
+   telescope sees about one event per second, so a shorter limit would discard good minutes. A
+   detector that stops for a few seconds therefore lowers the rate unnoticed.
 
 ## Expected open-sky counts (FR5–FR7)
 
@@ -42,7 +52,10 @@ mixed.
   20 % normalization uncertainty.
 - **Comparison:** expected counts per bin = model rate × live time; Poisson deviance with the
   normalization fitted and reported, p-value from χ² with nbins − 1 degrees of freedom, and per-bin
-  pulls.
+  pulls. The p-value is about the shape only: a detector that counts a tenth of what it should has a
+  good one. The normalization is compared separately, against its counting error and the model's 20 %.
+  Without tracks there is no p-value.
+- The acceptance of three or more stations with gaps between strips is not modelled, and is refused.
 
 ## Transmission and opacity (FR8–FR10)
 
@@ -55,6 +68,13 @@ mixed.
   integral flux above that momentum to the open-sky flux above the detector's own threshold. It is
   inverted monotonically and the interval of T is mapped to an interval of X. A mean density needs a
   path length, which MuonHub does not assume.
+- The result says what the data allow: a value; only a **lower limit** (no track came through); only an
+  **upper limit** (as many tracks as under the open sky, within the errors); **inconsistent**
+  (significantly more tracks than under the open sky, which no opacity explains); or **not
+  computable** (no tracks, or a direction below the horizon). An edge of the search is never shown as
+  a number.
+- Accidental tracks are in both counts and are not subtracted: they make a thick target look more
+  transparent. Their share of each run is stated beside the result.
 - For thin targets the transmission depends on the sub-GeV part of the spectrum, where the model is
   extrapolated; this needs the physicist's review.
 
@@ -65,8 +85,13 @@ mixed.
   pairwise formula 2·τc·R₁·R₂ predicted 161.5, about twice as many, because station singles are then
   themselves random X·Y coincidences. The per-plane estimate Σᵢ Rᵢ Πⱼ≠ᵢ (1 − e^(−Rⱼτc)) over the four
   planes predicted 93.3 and is the one asserted (amendment 1, committed before run 2).
+- **The clock widens the window.** The assumed format prints whole microseconds, so a window of 1 µs
+  accepts hits in the same or the next microsecond. The estimate takes the clock's tick δ: with
+  m = ⌊τc/δ⌋, R = [Πⱼ(1 − e^(−Rⱼ(m+1)δ)) − Πⱼ(1 − e^(−Rⱼmδ))]/δ, up to 3.75 times the continuous
+  formula for four planes. In the validation: 37.8 ± 2.2 measured, 43.0 predicted (amendment 2).
 - The feasibility calculator gives, per direction, the open-sky rate, the transmission of a target
-  and the live time needed for a chosen relative precision on T.
+  and the live time needed for a chosen relative precision on T. It takes the open sky as perfectly
+  known, and its accidentals come from muons only, without detector noise: both make it optimistic.
 
 ## Density inside a target (offline, B-MU-06)
 
@@ -82,7 +107,7 @@ error of the flux model, and it has not been used on real data.
 ## Validation (FR17)
 
 Software-only, against the virtual muograph (`packages/simulator`), with the bounds committed before
-the first run (`packages/muography/validation/bounds.json`). Run 2
+the first run (`packages/muography/validation/bounds.json`). The latest run
 ([`REPORT.md`](../../packages/muography/validation/REPORT.md)) met every asserted bound: open-sky
 normalization 0.9991 ± 0.0019; tracks matched to planted muons 99.99 %; opacity inside a planted
 600 g/cm² block 589.8 [575.5, 604.0]; outside (200 g/cm²) 186.2 [166.7, 204.2].

@@ -35,6 +35,8 @@ export interface FeasibilityInput {
   /** Per-station XY singles rate (s⁻¹) for the accidental estimate; default: from the fold. */
   readonly stationSinglesPerS?: readonly number[];
   readonly windowUs?: number;
+  /** Tick of the instrument's clock (µs). Default 1, as the assumed format prints whole µs. */
+  readonly clockUs?: number;
 }
 
 export interface FeasibilityBin {
@@ -84,7 +86,9 @@ export function feasibility(
         ? binModelTransmission(q[idx]!, input.table, input.contrastOpacity, xDet)
         : null;
     const exposureS =
-      b.rate > 0 && t > 0 ? exposureForPrecision(b.rate, t, input.relativePrecision) : Infinity;
+      b.rate > 0 && t !== null && t > 0
+        ? exposureForPrecision(b.rate, t, input.relativePrecision)
+        : Infinity;
     return {
       index: b.index,
       di: b.di,
@@ -93,10 +97,11 @@ export function feasibility(
       azimuthDeg: b.direction.azimuthDeg,
       resolutionDeg: b.direction.spreadDeg,
       openSkyRatePerS: b.rate,
-      transmission: t,
-      targetRatePerS: b.rate * t,
+      transmission: t ?? 0,
+      targetRatePerS: b.rate * (t ?? 0),
       exposureS,
-      contrastExposureS: tc === null || b.rate <= 0 ? null : exposureForContrast(b.rate, t, tc, k),
+      contrastExposureS:
+        t === null || tc === null || b.rate <= 0 ? null : exposureForContrast(b.rate, t, tc, k),
     };
   });
   const finite = bins
@@ -108,7 +113,13 @@ export function feasibility(
   const singlesDefault = stationMuonRate(g, input.table, minimumMomentum(xDet));
   const singles = input.stationSinglesPerS ?? g.stationZCm.map(() => singlesDefault);
   const win = input.windowUs ?? 1;
-  const acc = pairwiseAccidentalRate(win, singles[0]!, singles[singles.length - 1]!, 1).rate;
+  const acc = pairwiseAccidentalRate(
+    win,
+    singles[0]!,
+    singles[singles.length - 1]!,
+    1,
+    input.clockUs ?? 1,
+  ).rate;
   return {
     bins,
     totalOpenSkyRatePerS: fold.totalRate,

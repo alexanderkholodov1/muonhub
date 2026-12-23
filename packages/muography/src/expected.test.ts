@@ -65,6 +65,17 @@ describe("acceptance-folded open sky (FR7)", () => {
     const c = compareOpenSky([10, null, 12, 0], [10, 10, 10, 1]);
     expect(c.bins).toBe(3);
     expect(c.pulls[1]).toBeNull();
+    // A dead detector does not agree with the model.
+    expect(compareOpenSky([0, 0, 0], [10, 10, 10])).toMatchObject({
+      status: "no-tracks",
+      normalization: 0,
+      pValue: null,
+      pulls: [null, null, null],
+    });
+    // The right shape at a tenth of the rate: the p-value is good and the normalization is not.
+    const tenth = compareOpenSky([100, 100, 100], [1000, 1000, 1000]);
+    expect(tenth.pValue).toBeCloseTo(1, 6);
+    expect(tenth.normalizationPull).toBeLessThan(-4);
     expect(() => compareOpenSky([1], [1, 2])).toThrow();
     expect(() => compareOpenSky([1, null], [1, 2])).toThrow();
   });

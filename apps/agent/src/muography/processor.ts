@@ -6,13 +6,12 @@
 import type { v2 as dp } from "@muonhub/data-provider";
 import {
   DEFAULT_RECONSTRUCTION,
-  plannedMuograph,
   type ReconstructionConfig,
   type TelescopeGeometry,
 } from "@muonhub/muography";
 import type { v2 } from "@muonhub/shared";
 import { MuographyAccumulator } from "./accumulator.js";
-import { createHitParser, DeviceClock, type HitParse } from "./hit-parser.js";
+import { createHitParser, DeviceClock, tickUs, type HitParse } from "./hit-parser.js";
 import { flushMuography, type MuographyOutbox } from "./outbox.js";
 
 export interface MuographyProcessorOptions {
@@ -22,7 +21,8 @@ export interface MuographyProcessorOptions {
   readonly synthetic: boolean;
   readonly outbox: MuographyOutbox;
   readonly provider: Pick<dp.DataProviderV2, "putMuographyHour"> | null;
-  readonly geometry?: TelescopeGeometry;
+  /** The telescope as it stands: a wrong tilt gives a wrong opacity, so there is no default. */
+  readonly geometry: TelescopeGeometry;
   readonly reconstruction?: ReconstructionConfig;
   readonly now: () => number;
   readonly onError?: (error: unknown) => void;
@@ -38,9 +38,18 @@ export class MuographyProcessor {
 
   constructor(private readonly o: MuographyProcessorOptions) {
     this.parse = createHitParser(o.deviceType);
-    this.clock = new DeviceClock(o.deviceType.timeSource.rolloverBits);
+    this.clock = new DeviceClock(
+      o.deviceType.timeSource.rolloverBits,
+      undefined,
+      tickUs(o.deviceType),
+    );
+    if (o.geometry.channelMap.length !== o.deviceType.channels) {
+      throw new RangeError(
+        `the telescope assigns ${o.geometry.channelMap.length} channels and ${o.deviceType.id} has ${o.deviceType.channels}`,
+      );
+    }
     this.accumulator = new MuographyAccumulator({
-      geometry: o.geometry ?? plannedMuograph(),
+      geometry: o.geometry,
       reconstruction: o.reconstruction ?? DEFAULT_RECONSTRUCTION,
       streamId: o.streamId,
       deviceType: o.deviceType,

@@ -5,6 +5,7 @@
  */
 import type { v2 as dp } from "@muonhub/data-provider";
 import type { v2 } from "@muonhub/shared";
+import type { TelescopeGeometry } from "@muonhub/muography";
 import type { Agent } from "../agent.js";
 import type { MuographyOutbox } from "./outbox.js";
 import { MuographyProcessor } from "./processor.js";
@@ -14,6 +15,7 @@ export interface AttachOptions {
   readonly streamId: string;
   readonly agentVersion: string;
   readonly synthetic: boolean;
+  readonly geometry: TelescopeGeometry;
   readonly outbox: MuographyOutbox;
   readonly provider: Pick<dp.DataProviderV2, "putMuographyHour"> | null;
   readonly intervalMs?: number;
@@ -29,6 +31,7 @@ export function attachMuography(
     streamId: o.streamId,
     agentVersion: o.agentVersion,
     synthetic: o.synthetic,
+    geometry: o.geometry,
     outbox: o.outbox,
     provider: o.provider,
     now: o.now ?? Date.now,

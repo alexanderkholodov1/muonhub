@@ -70,8 +70,14 @@ def invert(
     correlation_m: float,
 ) -> Density:
     """Densities in g/cm3."""
+    if len(opacity) == 0:
+        raise ValueError("no lines to invert")
+    if not all(np.all(np.isfinite(v)) for v in (points, direction, opacity, sigma)):
+        raise ValueError("every value of every line must be a finite number")
     if np.any(sigma <= 0):
         raise ValueError("every opacity needs a positive uncertainty")
+    if not (prior_sigma > 0 and correlation_m > 0 and np.isfinite(prior_mean)):
+        raise ValueError("the prior needs a density, a positive spread and a positive correlation")
     a = 100 * lengths(grid, points, direction)  # cm, so that opacity is g/cm2
     c = grid.centres()
     distance = np.sqrt(((c[:, None] - c[None]) ** 2).sum(-1))
@@ -101,6 +107,8 @@ def main() -> None:
     o = p.parse_args()
     with o.lines.open(newline="") as f:
         rows = list(csv.DictReader(f))
+    if not rows:
+        p.error(f"{o.lines} has no lines")
     col = {k: np.array([float(r[k]) for r in rows]) for k in rows[0]}
     grid = Grid(tuple(o.origin), tuple(o.size), tuple(o.shape))
     r = invert(

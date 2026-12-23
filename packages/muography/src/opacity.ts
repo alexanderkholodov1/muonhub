@@ -61,9 +61,10 @@ export const STANDARD_ROCK_DENSITY = 2.65;
 const LN_P = STANDARD_ROCK_CSDA.map((r) => Math.log(r[1] / 1000));
 const LN_X = STANDARD_ROCK_CSDA.map((r) => Math.log(r[2]));
 
-/** Minimum momentum (GeV/c) to cross opacity X (g cm⁻², standard rock). X ≤ 0 → 0. */
+/** Minimum momentum (GeV/c) to cross opacity X (g cm⁻², standard rock). X = 0 → 0. */
 export function minimumMomentum(opacityGcm2: number): number {
-  if (!(opacityGcm2 > 0)) return 0;
+  if (!(opacityGcm2 >= 0)) throw new RangeError("opacity must be a number ≥ 0");
+  if (opacityGcm2 === 0) return 0;
   const lx = Math.log(opacityGcm2);
   const n = LN_X.length;
   let i: number;
