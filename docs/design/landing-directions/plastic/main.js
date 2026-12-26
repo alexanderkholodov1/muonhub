@@ -270,7 +270,7 @@
   $("fire").addEventListener("click", fire);
 
   // ---------- section: live (simulated until the real feed is connected here)
-  const feed = { times: [], start: performance.now() - 23000, next: 0 };
+  const feed = { times: [], start: performance.now() - 23000, next: performance.now() };
   for (let t = -60; t < 0; t += P.wait(P.RATE)) feed.times.push(performance.now() + t * 1000);
   const bars = $("bars").getContext("2d");
   function drawBars(now) {
@@ -283,14 +283,24 @@
       for (let j = 0; j < v; j++) g.fillRect(i * 12, H - 15 - j * 15, 9, 12);
     });
   }
-  function onCount(now) {
-    feed.times.push(now);
-    while (feed.times[0] < now - 61000) feed.times.shift();
-    if (scene === "live" || scene === "hero") {
+  function onCount(t, fresh) {
+    feed.times.push(t);
+    while (feed.times[0] < t - 61000) feed.times.shift();
+    if (fresh && !still && camera && (scene === "live" || scene === "hero")) {
       const top = scene === "hero" ? boxes[2] : boxes[0];
       if (top.to) send([top.c[0] + (Math.random() - 0.5) * 2 * top.h[0] * 0.9, top.c[1], top.c[2] + (Math.random() - 0.5) * 2 * top.h[2] * 0.9], P.direction());
     }
   }
+  // Every arrival has its own time, so a slow or hidden page never leaves a false zero.
+  function pump(now) {
+    const skip = Math.floor((now - feed.next) / 60000) - 20;
+    if (skip > 0) { feed.next += skip * 60000; feed.start += skip * 60000; }
+    while (feed.next <= now) {
+      onCount(feed.next, now - feed.next < 300);
+      feed.next += P.wait(P.RATE) * 1000;
+    }
+  }
+  setInterval(() => { const n = performance.now(); pump(n); if (still && scene === "live") live(n); }, 250);
   function live(now) {
     while (now - feed.start >= 60000) feed.start += 60000;
     $("count").textContent = feed.times.filter((t) => t >= feed.start).length;
@@ -328,7 +338,7 @@
     c.className = stopped ? "stop" : inside ? "two" : "one";
     if (stopped) volley.stop++; else if (inside) volley.two++;
     if (volley.n === 100) {
-      $("pairOut").innerHTML = "<b>" + volley.two + " flashed both</b>, in violet. The rest flashed only the upper one" + (volley.stop ? ", and lead stopped " + volley.stop + " of them (illustrative share)." : ".");
+      $("pairOut").innerHTML = "Simulated. <b>" + volley.two + " flashed both</b>, in violet. The rest flashed only the upper one" + (volley.stop ? ", and lead stopped " + volley.stop + " of them (illustrative share)." : ".");
       volley = null;
     }
   }
@@ -419,7 +429,7 @@
       if (r.i <= 0) tracks.splice(i, 1);
     }
 
-    if (now >= feed.next) { if (feed.next) onCount(now); feed.next = now + P.wait(P.RATE) * 1000; }
+    pump(now);
     if (scene === "live") { const s = Math.floor(now / 120); if (s !== shownSecond) { shownSecond = s; live(now); } }
     if (volley && now > volley.next && boxes[1].to) { shoot(!still); if (volley) { volley.next = still ? 0 : now + 55; } }
     if (pulse.t < 1 && scene === "flash") { pulse.wait -= dt; if (pulse.wait <= 0) pulse.t = Math.min(1, pulse.t + dt * 1.3); drawScope(); }
@@ -443,7 +453,7 @@
     requestAnimationFrame(frame);
   }
   const joinTop = () => $("join").getBoundingClientRect().top + 80;
-  document.addEventListener("visibilitychange", () => { feed.next = 0; if (!document.hidden) { feed.start = performance.now() - ((performance.now() - feed.start) % 60000); wake(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
 
   // ---------- which section is on stage
   const parts = [...document.querySelectorAll("[data-scene]")];

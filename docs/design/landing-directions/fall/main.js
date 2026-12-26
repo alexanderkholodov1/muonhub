@@ -18,14 +18,14 @@
   const phoneCams = { birth: [14.2, 0.15, 1, 0, 0], clock: [-1.5, 0.0206, 1.04, 0, 0], land: [1.8, 0.32, 1.2, 1, 0] };
   const parts = [...document.querySelectorAll("[data-cam]")];
   const relief = [...document.querySelectorAll("#stage .relief")], NEAR = [0.5, 0.66, 0.83, 1];
-  let W = 0, H = 0, DPR = 1, cam = cams.hero.slice(), stops = [], total = 0, reliefH = 0, cloudH = 0;
+  let W = 0, H = 0, DPR = 1, AD = 1, cam = cams.hero.slice(), stops = [], total = 0, reliefH = 0, cloudH = 0;
   const air = $("air"), g = air.getContext("2d");
   function size() {
     W = innerWidth; H = $("stage").clientHeight; DPR = Math.min(devicePixelRatio || 1, 1.5);
-    air.width = Math.round(W * DPR); air.height = Math.round(H * DPR);
+    AD = Math.min(DPR, 1.2); air.width = Math.round(W * AD); air.height = Math.round(H * AD);
     reliefH = relief[0].clientHeight; cloudH = $("cloudA").clientHeight;
     stops = parts.map((p) => [p.offsetTop, p.offsetHeight, (W <= 760 && phoneCams[p.dataset.cam]) || cams[p.dataset.cam]]); total = $("shield").offsetTop;
-    globeSize(); wake();
+    globeSize(); drawNet(); wake();
   }
   function place() {
     const y = scrollY; let i = 0;
@@ -47,7 +47,7 @@
     $("soil").style.transform = "translateY(" + (ground - H * 0.2) + "px)";
     const drift = still ? 0 : now / 1000;
     const cs = clamp(cam[1] / 0.05, 0.8, 2.1);
-    $("cloudA").style.transform = "translate3d(calc(-50% + " + (Math.sin(drift / 60) * 90 - W * 0.12) + "px)," + (Y(8.7) - cloudH) + "px,0) scale(" + cs * 0.62 + ")";
+    $("cloudA").style.transform = "translate3d(calc(-50% + " + (Math.sin(drift / 60) * 60 + W * 0.3) + "px)," + (Y(8.7) - cloudH) + "px,0) scale(" + cs * 0.62 + ")";
     $("cloudB").style.transform = "translate3d(calc(-50% + " + (Math.sin(drift / 45 + 2) * 120 + W * 0.2) + "px)," + (Y(12.4) - cloudH) + "px,0) scale(" + cs * 0.5 + ")";
     $("title").style.transform = "translateY(" + (Y(11.4) - H * 0.5) * 0.8 + "px)";
     $("title").style.opacity = clamp(1 - Math.abs(cam[1] - 0.05) * 60 - scrollY / H * 0.5, 0, 1);
@@ -62,7 +62,7 @@
   // ---------- showers
   const showers = []; // {lines, t, speed, life, group}
   function drop(logE, x, slope, group) {
-    const s = { lines: P.shower(logE, x, slope, W <= 760 ? 800 : 1500), t: still ? 99 : 0, group, hit: 0 };
+    const s = { lines: P.shower(logE, x, slope, W <= 760 ? 700 : 1150), t: still ? 99 : 0, group, hit: 0 };
     s.lines.sort((a, b) => a[0] === 2 ? 1 : b[0] === 2 ? -1 : 0);
     s.marks = s.lines.filter((l) => l[0] === 2 && l[4] <= P.GROUND + 0.01).map((l) => [l[3], Math.random()]);
     if (showers.filter((o) => o.group === group).length > 2) showers.splice(showers.findIndex((o) => o.group === group), 1);
@@ -131,7 +131,7 @@
   function drawRace() {
     const top = 15, len = top - P.GROUND, front = Math.max(0, race.t * 6.5); let landed = 0;
     g.lineWidth = 3; g.lineCap = "round";
-    g.fillStyle = "#4a0e4a"; g.font = "800 18px Schibsted"; g.textAlign = "left"; g.fillText("born here, 15 km", race.all[0].x * W, Y(top) - 14);
+    g.fillStyle = "#4a0e4a"; g.font = "800 18px Schibsted"; g.textAlign = "left"; { const l = "born here, 15 km", lx = race.all[0].x * W; g.fillStyle = SUN; g.fillRect(lx, Y(top) - 34, g.measureText(l).width + 20, 27); g.fillStyle = PINE; g.fillText(l, lx + 10, Y(top) - 14); }
     for (const m of race.all) {
       const go = Math.min(front, m.d, len), x0 = m.x * W, y0 = Y(top), x1 = x0 + m.s * go * cam[1] * H * 3, y1 = Y(top - go);
       g.strokeStyle = SUN; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
@@ -142,15 +142,25 @@
   }
 
   // ---------- the live detector (simulated until the laboratory's feed is connected here)
-  const feed = { times: [], start: performance.now() - 26000, next: 0, streaks: [], glow: 0 };
+  const feed = { times: [], start: performance.now() - 26000, next: performance.now(), streaks: [], glow: 0 };
   for (let t = -60; t < 0; t += P.wait(P.RATE)) feed.times.push(performance.now() + t * 1000);
   const b = $("bars").getContext("2d");
-  function arrive(now) {
-    feed.times.push(now); while (feed.times[0] < now - 61000) feed.times.shift();
+  function arrive(t, fresh) {
+    feed.times.push(t); while (feed.times[0] < t - 61000) feed.times.shift();
     const c = Math.pow(1 - Math.random(), 0.25), a = Math.acos(c) * (Math.random() < 0.5 ? -1 : 1);
-    if (cam[3] > 0.6) { feed.streaks.push({ x: (Math.random() - 0.5) * $("rig").clientWidth * 0.55, a: clamp(a, -1.25, 1.25), t: 0 }); }
+    if (fresh && !still && cam[3] > 0.6) { feed.streaks.push({ x: (Math.random() - 0.5) * $("rig").clientWidth * 0.55, a: clamp(a, -1.25, 1.25), t: 0 }); }
   }
   let beat = 0;
+  // Every arrival has its own time, so a slow or hidden page never leaves a false zero.
+  function pump(now) {
+    const skip = Math.floor((now - feed.next) / 60000) - 20;
+    if (skip > 0) { feed.next += skip * 60000; feed.start += skip * 60000; }
+    while (feed.next <= now) {
+      arrive(feed.next, now - feed.next < 300);
+      feed.next += P.wait(P.RATE) * 1000;
+    }
+  }
+  setInterval(() => { const n = performance.now(); pump(n); if (still && W && camName() === "land") live(n); }, 250);
   function live(now) {
     while (now - feed.start > 60000) feed.start += 60000;
     $("count").textContent = feed.times.filter((t) => t >= feed.start).length;
@@ -173,13 +183,11 @@
 
   // ---------- the magnetic shield
   const gc = $("globe"), q = gc.getContext("2d"); let GW = 0, GH = 0, gx = 0, gy = 0, gr = 0;
-  function globeSize() { GW = gc.clientWidth; GH = gc.clientHeight; gc.width = GW * DPR; gc.height = GH * DPR; const ph = W <= 760; gr = ph ? GW * 0.24 : Math.min(GH * 0.31, GW * 0.15); gx = ph ? GW * 0.36 : GW * 0.2; gy = ph ? GH * 0.56 : GH * 0.53; }
+  function globeSize() { GW = gc.clientWidth; GH = gc.clientHeight; planet = null; gc.width = GW * DPR; gc.height = GH * DPR; const ph = W <= 760; gr = ph ? GW * 0.24 : Math.min(GH * 0.31, GW * 0.15); gx = ph ? GW * 0.36 : GW * 0.2; gy = ph ? GH * 0.56 : GH * 0.53; }
   const rays = Array.from({ length: 9 }, (_, i) => ({ R: [2, 4, 7, 10, 14, 18, 24, 34, 60][i], o: ((i * 4) % 9) - 4, t: Math.random() }));
-  let latNow = 0;
-  function drawGlobe(dt) {
-    const c = q; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, GW, GH);
-    latNow = still ? +$("lat").value : lerp(latNow, +$("lat").value, 1 - Math.exp(-dt * 7));
-    const th = P.threshold(latNow), ang = (-latNow * Math.PI) / 180;
+  let latNow = 0, planet = null;
+  // The planet and its field never change, so they are drawn once.
+  function drawPlanet(c) {
     // field lines of a dipole, thicker where the shield is thicker
     c.save(); c.translate(gx, gy);
     for (let k = 0; k < 5; k++) { const L = 1.3 + k * 0.3; c.strokeStyle = k % 2 ? "#ff8a1f" : "#ff6a3c"; c.lineWidth = 9 - k; c.setLineDash([2, 12]); c.lineCap = "round"; for (const s of [-1, 1]) { c.beginPath(); for (let a = -1.55; a <= 1.551; a += 0.05) { const r = gr * L * Math.cos(a) ** 2; c.lineTo(s * r * Math.cos(a), -r * Math.sin(a)); } c.stroke(); } }
@@ -189,6 +197,15 @@
     c.fillStyle = pl; c.beginPath(); c.arc(0, 0, gr, 0, 7); c.fill();
     c.save(); c.clip(); const cs = 7.2; for (let i = -gr; i < gr; i += cs) for (let j = -gr; j < gr; j += cs) { const x = i + ((Math.round((j + gr) / cs) % 2) * cs) / 2, d = (x * 0.62 + j * 0.62) / gr; const r = clamp(-d * 2.9 + 0.2, 0, 2.6); if (r > 0.3) { c.fillStyle = "#c5dc4a"; c.beginPath(); c.arc(x, j, r, 0, 7); c.fill(); } } c.restore();
     c.strokeStyle = "#ffdf3a"; c.lineWidth = 3; c.setLineDash([9, 8]); c.beginPath(); c.moveTo(-gr, 0); c.lineTo(gr, 0); c.stroke(); c.setLineDash([]);
+    c.restore();
+  }
+  function drawGlobe(dt) {
+    const c = q; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, GW, GH);
+    latNow = still ? +$("lat").value : lerp(latNow, +$("lat").value, 1 - Math.exp(-dt * 7));
+    const th = P.threshold(latNow), ang = (-latNow * Math.PI) / 180;
+    if (!planet) { planet = document.createElement("canvas"); planet.width = gc.width; planet.height = gc.height; const p = planet.getContext("2d"); p.scale(DPR, DPR); drawPlanet(p); }
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(planet, 0, 0); c.restore();
+    c.save(); c.translate(gx, gy);
     const sx = Math.cos(ang) * gr, sy = Math.sin(ang) * gr;
     // rays come from the right, towards the detector
     for (const r of rays) {
@@ -208,7 +225,7 @@
   }
   function lat() {
     const v = +$("lat").value; $("latOut").textContent = v === 0 ? "Quito, beside the equator" : v + "° from the equator";
-    const th = P.threshold(v); $("gv").textContent = v === 0 ? "12–13 GV" : th < 1 ? "Under 1 GV" : "~" + th.toFixed(0) + " GV"; wake();
+    const th = P.threshold(v); $("gv").textContent = v === 0 ? "12–13 GV" : th < 1.5 ? "~1 GV or less" : "~" + th.toFixed(0) + " GV"; wake();
   }
   $("lat").addEventListener("input", lat);
 
@@ -222,6 +239,17 @@
   }
   $("hgt").addEventListener("input", hgt);
 
+  // ---------- the network: one real station, and room for more
+  function drawNet() {
+    const c = $("net"), w = c.clientWidth, h = c.clientHeight; if (!w) return;
+    c.width = w * DPR; c.height = h * DPR; const n = c.getContext("2d"); n.scale(DPR, DPR);
+    const L = window.LATAM, k = Math.min(w / 84, h / 90), at = (la, lo) => [w / 2 + (lo + 76) * k, (33.5 - la) * k];
+    for (let i = 0; i < L.length; i += 2) { const [x, y] = at(L[i] / 10, L[i + 1] / 10), lit = clamp((x / w + y / h) / 1.5, 0, 1); n.fillStyle = lit < 0.5 ? "#c5dc4a" : "#5fae3f"; n.beginPath(); n.arc(x, y, k * lerp(0.62, 0.42, lit), 0, 7); n.fill(); }
+    const [x, y] = at(-0.2, -78.4); n.strokeStyle = SUN; n.lineWidth = 3; n.beginPath(); n.arc(x, y, 19, 0, 7); n.stroke();
+    n.fillStyle = "#ff3b1d"; n.beginPath(); n.arc(x, y, 9, 0, 7); n.fill();
+    n.fillStyle = CREAM; n.font = "800 17px Schibsted"; n.textAlign = "right"; n.fillText("USFQ, Quito", x - 28, y + 6);
+  }
+
   // ---------- loop
   let last = 0, running = false, awake = 0, was = "", auto = 0;
   const camName = () => { let n = parts[0]; for (const p of parts) if (p.offsetTop - H * 0.5 < scrollY) n = p; return n.dataset.cam; };
@@ -229,9 +257,9 @@
   function frame(now) {
     if (document.hidden) { running = false; return; }
     const dt = Math.min((now - last) / 1000, 0.05); last = now;
-    if (now >= feed.next) { if (feed.next) arrive(now); feed.next = now + P.wait(P.RATE) * 1000; }
+    pump(now);
     if (scrollY < total) {
-      stage(now); g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, W, H);
+      stage(now); g.setTransform(AD, 0, 0, AD, 0, 0); g.clearRect(0, 0, W, H);
       const name = camName();
       if (name !== was) {
         was = name;
@@ -254,7 +282,7 @@
     requestAnimationFrame(frame);
   }
   addEventListener("scroll", wake, { passive: true }); addEventListener("resize", size); addEventListener("pointerdown", wake);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { feed.next = 0; wake(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
 
   Promise.all([document.fonts.load("900 40px Shoulders").catch(() => {}), ...[...document.images].map((i) => i.decode().catch(() => {}))]).then(() => { size(); cam = place(); lat(); hgt(); live(performance.now()); document.documentElement.dataset.ready = "1"; });
 })();

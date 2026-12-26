@@ -120,17 +120,29 @@
   }
 
   // ---------- live minute (simulated until the laboratory's feed is connected here)
-  const feed = { start: performance.now() - 31000, next: 0, n: Math.round(2.4 * 31) };
+  const feed = { start: performance.now() - 31000, next: performance.now(), n: Math.round(2.4 * 31) };
   let minutes = [];
-  function arrive(now) {
+  function arrive(t, fresh) {
     feed.n++;
     const c = minutes[minutes.length - 1];
-    if (c) { c.count = feed.n; if (!still) { c.p[c.n * 2 - 2] += (Math.random() - 0.5) * 9; c.p[c.n + 1] += 1; pull(c.x, 0.7); } }
+    if (c) { c.count = feed.n; if (!still && fresh) { c.p[c.n * 2 - 2] += (Math.random() - 0.5) * 9; c.p[c.n + 1] += 1; pull(c.x, 0.7); } }
+  }
+  // Every arrival has its own time, so a slow or hidden page never leaves a false zero.
+  function pump(now) {
+    const skip = Math.floor((now - feed.next) / 60000) - 20;
+    if (skip > 0) { feed.next += skip * 60000; feed.start += skip * 60000; }
+    while (feed.next <= now) {
+      while (feed.next >= feed.start + 60000) { feed.start += 60000; turnMinute(); }
+      arrive(feed.next, now - feed.next < 300);
+      feed.next += P.wait(P.RATE) * 1000;
+    }
+    while (now >= feed.start + 60000) { feed.start += 60000; turnMinute(); }
     $("now").textContent = feed.n;
   }
+  setInterval(() => { if (W) { pump(performance.now()); if (still) wake(); } }, 250);
   function turnMinute() {
     for (let i = 0; i < minutes.length - 1; i++) minutes[i].count = minutes[i + 1].count;
-    feed.n = 0; minutes[minutes.length - 1].count = 0; $("now").textContent = 0;
+    feed.n = 0; minutes[minutes.length - 1].count = 0;
   }
 
   // ---------- reading a cord
@@ -140,7 +152,7 @@
     const d = [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
     const words = [["hundreds", "hundred"], ["tens", "ten"], ["ones, one turn each", "one, tied as an eight"]];
     d.forEach((v, i) => { const el = $("d" + (2 - i)); el.children[0].textContent = v; el.children[1].textContent = v === 0 ? "no knot" : words[i][v === 1 ? 1 : 0]; });
-    $("nOut").textContent = chance ? n + " this time. The next minute will differ, because particles arrive by chance." : "Slide to tie another number.";
+    $("nOut").textContent = chance ? "Simulated, " + n + " this time. The next minute will differ, because particles arrive by chance." : "Slide to tie another number.";
   }
   $("n").addEventListener("input", (e) => read(+e.target.value));
   $("chance").addEventListener("click", () => { const n = P.minute(); $("n").value = n; read(n, true); });
@@ -157,7 +169,7 @@
     if (innerWidth <= 760) go2(xs[0]);
   });
   const go2 = (x) => scrollTo({ top: clamp(x - W / 2, 0, total - W), behavior: "auto" });
-  const done = () => (tally % 10 === 0 ? tally + ". Ten turns became one knot higher up." : tally + ". One more turn on the last cord.");
+  const done = () => "Simulated count, " + (tally % 10 === 0 ? tally + ". Ten turns became one knot higher up." : tally + ". One more turn on the last cord.");
   function runPulse(dt) {
     if (!pulse) return;
     if (pulse.wait > 0) { pulse.wait -= dt; return; }
@@ -183,7 +195,7 @@
     time.m = +b.dataset.m; if (still) time.log = Math.log(time.m);
     const e = P.error(time.m) * 100;
     $("err").textContent = "± " + (e >= 1 ? e.toFixed(1) : e.toFixed(2)) + " %";
-    $("errText").textContent = time.m === 1 ? "Chance hides everything smaller than this." : time.m === 60 ? "About as wide as the change itself." : "Now a change of 1 % would show.";
+    $("errText").textContent = time.m === 1 ? "Chance hides everything smaller than this." : time.m === 60 ? "About as wide as the change itself." : "Now a change of 1 % would show, once air pressure is corrected.";
   }
   turns.forEach((b, i) => {
     b.addEventListener("click", () => pick(b));
@@ -296,8 +308,7 @@
     }
     runPulse(dt);
     time.log = still ? time.log : lerp(time.log, Math.log(time.m), 1 - Math.exp(-dt * 3.4));
-    if (now >= feed.next) { if (feed.next) arrive(now); feed.next = now + P.wait(P.RATE) * 1000; }
-    if (now - feed.start > 60000) { feed.start = now; turnMinute(); }
+    pump(now);
 
     const seen = cords.filter((c) => c.x > X - 260 && c.x < X + W + 260 || c === mouse.cord);
     for (const c of seen) {
@@ -347,6 +358,8 @@
     return best;
   };
   const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left + X, e.clientY - r.top]; };
+  // A finger that lands on a cord moves the cord; anywhere else it moves the page.
+  canvas.addEventListener("touchstart", (e) => { const [x, y] = at(e.touches[0]); if (near(x, y, 44)) e.preventDefault(); }, { passive: false });
   canvas.addEventListener("pointerdown", (e) => {
     const [x, y] = at(e), hit = near(x, y, e.pointerType === "touch" ? 44 : 30);
     mouse.x = x; mouse.y = y; mouse.down = true;
@@ -379,7 +392,7 @@
 
   addEventListener("scroll", wake, { passive: true });
   let sizing; addEventListener("resize", () => { clearTimeout(sizing); sizing = setTimeout(() => { if (W) { layout(); wake(); } }, 120); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { feed.next = 0; wake(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
   document.addEventListener("click", wake); document.addEventListener("input", wake);
 
   document.fonts.load("20px Caprasimo").catch(() => {}).then(() => { layout(); read(144); pick(turns[0]); $("now").textContent = feed.n; wake(); document.documentElement.dataset.ready = "1"; });
