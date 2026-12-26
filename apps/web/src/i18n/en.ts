@@ -29,6 +29,10 @@ export const en = {
   "notFound.title": "Page not found",
   "notFound.body": "The address does not match any page of MuonHub.",
   "notFound.back": "Go to the start page",
+  "crash.title": "This page could not be shown",
+  "crash.body":
+    "The fault is ours. What was already saved is safe. Try again, or go to the start page.",
+  "crash.retry": "Try again",
   "config.title": "MuonHub is not configured",
   "config.body":
     "This build is missing its public Firebase configuration, so it cannot connect. The following values are missing or invalid:",

@@ -74,7 +74,13 @@ export const enScience = {
     "Events of the live window are collected only while this page is open, in this browser; nothing is stored.",
   "science.coinc.files": "Event files (one per device)",
   "science.coinc.filesNote":
-    "One event per line, the first number of each line is its time in ms. Files are read in your browser and never uploaded.",
+    "One event per line. Best: the raw files the agent keeps of two detectors on the same computer. Otherwise the header names the time column and its unit, or the first number of each line is its time in ms. Files are read in your browser and never uploaded.",
+  "science.coinc.counterOnly":
+    "{file} does not say which column is the time, and its first column only numbers the events. Add a header line that names the time column, for example Event,Time[ms].",
+  "science.coinc.mixedClocks":
+    "These files were timed by different clocks, so their events cannot be compared. Use files recorded in the same way on the same computer.",
+  "science.coinc.ownClocks":
+    "The times of these files count from zero. If each detector used its own clock, the clocks drift apart and the coincidences found are not real. Use them only if one clock timed all the files.",
   "science.coinc.demo": "Generate a synthetic stacked pair (1 h)",
   "science.coinc.demoNote":
     "Synthetic data from the MuonHub simulator; never mixed with real data.",

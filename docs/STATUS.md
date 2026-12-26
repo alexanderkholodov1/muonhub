@@ -51,10 +51,12 @@ an opacity is published, measure a target of known opacity or use measured spect
 
 Not now, by his word: the size limit of a station's public card, and the deep audit of the tests.
 
-**Known and open:** creating twice with a new random id makes two stations (the interface must reuse the id,
-`architecture/BEHAVIOUR.md`); an exhausted Firestore quota appears as `outcome-unknown`; a purged station
-leaves its membership rows; `parseEventFile` of coincidences reads the first numeric field only; no limit
-of device types per person; `apps/web` has no error boundary.
+**Fixed 2026-12-26** (change 118): a creation form sent again reuses its id; coincidence files are read by
+their time column and by whose clock timed them; the web has its error pages; two runs of the emulators
+share no file. A purged station does not leave membership rows (the purge test of `apps/jobs` checks it).
+
+**Known and open:** an exhausted Firestore quota appears as `outcome-unknown` (the web SDK retries by itself and
+does not say why); no limit of device types per person.
 
 ## State of the branch (2026-12-22)
 

@@ -116,7 +116,11 @@ veto?: channel[] }` over ≥ 2 channels; the first required channel is the refer
   and p, bias and limits); the parameter card; export of the result with its card as CSV, JSON, PNG.
 - **FR16 — `/app/coincidences`:** choose a station and ≥ 2 of its streams; the event source (live
   window collected on the page, local file, demo); the hit pattern; window scan chart with
-  accidentals and the plateau; delay histogram; net rate ± σ; card and export.
+  accidentals and the plateau; delay histogram; net rate ± σ; card and export. A local file's time is
+  the one the agent or the v5 bridge wrote before each line, else the column its header names (ms, s or
+  µs), else the known MuNRa column, else the first column in ms. A file whose first column only numbers
+  the events, or files timed by different clocks, are refused; several files timed from zero carry a
+  warning, because each detector's own clock drifts.
 - **FR17 — Station page:** an assembly editor (member positions, tilt) with a 2D side-view SVG and the
   computed acceptance and expected rates per adjacent pair.
 - **FR18 — Device page `/app/device?id=`:** device data and a calibration manager: versions,

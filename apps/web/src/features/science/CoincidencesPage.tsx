@@ -58,6 +58,7 @@ export function CoincidencesPage(): ReactNode {
   const [maxLag, setMaxLag] = useState(100);
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState(0);
+  const [ownClocks, setOwnClocks] = useState(false);
   const [result, setResult] = useState<CoincidenceResult | null>(null);
   const scanChart = useRef<SVGSVGElement | null>(null);
 
@@ -99,15 +100,31 @@ export function CoincidencesPage(): ReactNode {
 
   async function loadFiles(files: FileList | null): Promise<void> {
     if (files === null) return;
-    const list: Channel[] = [];
-    let left = 0;
-    for (const f of [...files]) {
-      const { times, skipped: bad } = parseEventFile(await f.text());
-      left += bad;
-      list.push({ id: f.name, label: f.name, times, offsetMs: 0, role: "require" });
-    }
-    setChannels(list);
-    setSkipped(left);
+    const read = await Promise.all(
+      [...files].map(async (f) => ({ name: f.name, ...parseEventFile(await f.text()) })),
+    );
+    const numbered = read.find((f) => f.counterOnly);
+    const mixed = new Set(read.map((f) => f.clock)).size > 1;
+    const refused =
+      numbered !== undefined
+        ? t("science.coinc.counterOnly", { file: numbered.name })
+        : mixed
+          ? t("science.coinc.mixedClocks")
+          : null;
+    setError(refused);
+    setChannels(
+      refused !== null
+        ? []
+        : read.map((f) => ({
+            id: f.name,
+            label: f.name,
+            times: f.times,
+            offsetMs: 0,
+            role: "require",
+          })),
+    );
+    setSkipped(read.reduce((sum, f) => sum + f.skipped, 0));
+    setOwnClocks(refused === null && read.length > 1 && read.every((f) => f.clock === "own"));
     setResult(null);
   }
 
@@ -234,6 +251,7 @@ export function CoincidencesPage(): ReactNode {
           </label>
           <p className="text-sm text-secondary">{t("science.coinc.filesNote")}</p>
           {skipped > 0 && <p role="status">{t("science.coinc.skipped", { count: skipped })}</p>}
+          {ownClocks && <p role="status">{t("science.coinc.ownClocks")}</p>}
         </section>
       )}
       {source === "demo" && (

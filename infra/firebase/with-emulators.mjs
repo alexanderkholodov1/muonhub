@@ -174,13 +174,18 @@ const firebase = spawn(
     config,
   ],
   {
+    cwd: folder,
     stdio: ["ignore", "inherit", "inherit"],
     detached: !windows,
-    // An isolated config: the emulators never see a developer's signed-in Firebase account.
     windowsHide: true,
     env: {
       ...withRealJava(process.env),
-      XDG_CONFIG_HOME: join(tmpdir(), "muonhub-emulators-config"),
+      // Settings and temporary files of this run only: the emulators never see a developer's signed-in
+      // account, and two runs at once do not write the same hub file (they would leave it broken).
+      XDG_CONFIG_HOME: folder,
+      TEMP: folder,
+      TMP: folder,
+      TMPDIR: folder,
       NO_UPDATE_NOTIFIER: "1",
     },
   },

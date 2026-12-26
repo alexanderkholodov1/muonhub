@@ -8,6 +8,7 @@ import { v2 } from "@muonhub/shared";
 import { v2 as dp } from "@muonhub/data-provider";
 import { Button } from "@muonhub/ui";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
+import { useCreateOnce } from "@/lib/data/useCreateOnce";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
@@ -24,6 +25,7 @@ export function NewStreamForm(): ReactNode {
   const router = useRouter();
   const params = useSearchParams();
   const stationId = params.get("station");
+  const once = useCreateOnce(dp.newStreamId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const key =
@@ -49,7 +51,7 @@ export function NewStreamForm(): ReactNode {
     const data = new FormData(event.currentTarget);
     const stream = v2.StreamSchema.safeParse({
       schemaVersion: 2,
-      id: dp.newStreamId(),
+      id: once.id(),
       ownerUid: user.uid,
       stationId,
       deviceId: String(data.get("deviceId")),
@@ -63,7 +65,7 @@ export function NewStreamForm(): ReactNode {
     setBusy(true);
     setError(null);
     try {
-      await provider.createStream(stream.data);
+      await once.create(() => provider.createStream(stream.data));
       router.replace(`/app/station?id=${encodeURIComponent(stationId)}`);
     } catch (cause) {
       setError(errorMessage(cause));

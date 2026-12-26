@@ -38,6 +38,10 @@ export const es: Partial<Record<MessageKey, string>> = {
   "notFound.title": "Página no encontrada",
   "notFound.body": "La dirección no corresponde a ninguna página de MuonHub.",
   "notFound.back": "Ir a la página de inicio",
+  "crash.title": "No se pudo mostrar esta página",
+  "crash.body":
+    "La falla es nuestra. Lo que ya estaba guardado está a salvo. Inténtalo de nuevo o ve a la página de inicio.",
+  "crash.retry": "Intentar de nuevo",
   "state.loading": "Cargando…",
   "state.retry": "Reintentar",
   "network.station.notPublic": "Esta estación no existe o no es pública.",

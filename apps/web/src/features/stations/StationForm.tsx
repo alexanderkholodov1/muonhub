@@ -7,6 +7,7 @@ import { v2 } from "@muonhub/shared";
 import { v2 as dp } from "@muonhub/data-provider";
 import { Button } from "@muonhub/ui";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
+import { useCreateOnce } from "@/lib/data/useCreateOnce";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -39,6 +40,7 @@ export function StationForm({
   const provider = useDataProvider();
   const { user } = useAuth();
   const router = useRouter();
+  const once = useCreateOnce(dp.newStationId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [visibilityError, setVisibilityError] = useState<string | null>(null);
@@ -88,7 +90,7 @@ export function StationForm({
       mode === "create"
         ? v2.StationSchema.safeParse({
             ...base,
-            id: dp.newStationId(),
+            id: once.id(),
             ownerUid: user.uid,
             createdAt: at,
           })
@@ -106,7 +108,7 @@ export function StationForm({
     setBusy(true);
     try {
       if (mode === "create") {
-        await provider.createStation(parsed.data);
+        await once.create(() => provider.createStation(parsed.data));
         if (onSaved) onSaved(parsed.data);
         else router.replace(`/app/station?id=${encodeURIComponent(parsed.data.id)}`);
       } else {

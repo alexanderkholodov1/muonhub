@@ -9,6 +9,7 @@ import { v2 as dp } from "@muonhub/data-provider";
 import { Button } from "@muonhub/ui";
 import { withBuiltInTypes } from "@muonhub/app-core/catalogue/device-types";
 import { useDataProvider } from "@/lib/data/DataProviderContext";
+import { useCreateOnce } from "@/lib/data/useCreateOnce";
 import { useResource } from "@/lib/data/useResource";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/i18n/t";
@@ -25,6 +26,7 @@ export function NewDeviceForm(): ReactNode {
   const router = useRouter();
   const params = useSearchParams();
   const stationId = params.get("station");
+  const once = useCreateOnce(dp.newStationId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const accessKey =
@@ -62,7 +64,7 @@ export function NewDeviceForm(): ReactNode {
     }
     const device = v2.DeviceSchema.safeParse({
       schemaVersion: 2,
-      id: dp.newStationId(),
+      id: once.id(),
       ownerUid: user.uid,
       stationId,
       deviceType: { id: typeId, version: Number(typeVersion) },
@@ -78,7 +80,7 @@ export function NewDeviceForm(): ReactNode {
     setBusy(true);
     setError(null);
     try {
-      await provider.createDevice(device.data);
+      await once.create(() => provider.createDevice(device.data));
       const { station } = access.data;
       if (station.visibility === "public" && station.ownerUid === user.uid) {
         // The public projection counts devices; only the owner may refresh it (rules). The device
