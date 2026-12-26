@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuonHub</title>
+<meta name="description" content="MuonHub is an open-science platform for cosmic-ray detectors, started at USFQ in Quito, Ecuador.">
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div id="fallback" hidden>This page draws its scenes with WebGL2, which this browser has turned off. Everything written here still works.</div>
+
+<header class="bar">
+  <a class="name" href="#top">MuonHub</a>
+  <nav aria-label="Site">
+    <a href="/live" data-site>Live</a><a href="/network" data-site>Network</a><a href="/science" data-site>Science</a><a href="/data" data-site>Data</a><a href="/about" data-site>About</a>
+    <a class="go" href="#join">Join</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="s hero" data-scene="hero">
+    <div class="copy">
+      <h1>A piece of plastic can catch the sky</h1>
+      <p class="lead">Particles from space rain on us day and night. MuonHub is the open platform where universities, students and enthusiasts record them, compare them and share them.</p>
+      <p class="acts"><a class="btn" href="#join">Bring a detector</a><a class="btn thin" href="#live">See it count</a></p>
+    </div>
+    <p class="hint" id="heroHint"><b>Press the plastic</b> to send a particle through it. Drag to walk around.</p>
+  </section>
+
+  <section class="s right" data-scene="flash" id="flash">
+    <div class="copy">
+      <h2>It flashes when something crosses it</h2>
+      <p>A charged particle leaves a violet flash in the plastic. A light sensor turns the flash into a pulse. The longer the path inside, the bigger the pulse.</p>
+      <div class="tool">
+        <label for="tilt">Tilt of the path <output id="tiltOut">30°</output></label>
+        <input id="tilt" type="range" min="0" max="70" value="30">
+        <button class="btn" id="fire">Send a particle</button>
+        <canvas id="scope" width="640" height="220" role="img" aria-label="The electrical pulse of the last particle"></canvas>
+        <dl class="read"><div><dt>Path inside</dt><dd id="path">1.15 cm</dd></div><div><dt>Energy deposited</dt><dd id="energy">2.3 MeV</dd></div></dl>
+        <p class="fine">Drawn slowed down. A real crossing takes well under a billionth of a second.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="s left" data-scene="live" id="live">
+    <div class="copy">
+      <h2>Then it counts, every minute of the day</h2>
+      <p>This is the true tempo of a piece of 5 × 5 cm in Quito. It has no rhythm, because every particle arrives by chance.</p>
+      <div class="panel" aria-label="Live detector">
+        <p class="tag">Simulated</p>
+        <p class="who">LEOPARD Lab, USFQ<br><span>The laboratory’s live detector goes here</span></p>
+        <p class="big"><b id="count">0</b><span>charged particles this minute,<br><i id="secs">0</i> s in</span></p>
+        <canvas id="bars" width="720" height="150" role="img" aria-label="Particles of the last sixty seconds"></canvas>
+      </div>
+      <ol class="steps">
+        <li><b>Detector</b>catches the flash</li>
+        <li><b>Agent</b>a small program beside it keeps every line and sends each full minute</li>
+        <li><b>Stream</b>its open record in MuonHub</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="s right" data-scene="pair" id="pair">
+    <div class="copy">
+      <h2>One piece counts. Two pieces aim.</h2>
+      <p>If both flash at the same instant, almost surely one particle crossed both, so it came through that window. Slide them apart and the window narrows.</p>
+      <div class="tool">
+        <label for="gap">Distance between them <output id="gapOut">4 cm</output></label>
+        <input id="gap" type="range" min="2" max="12" step="0.5" value="4">
+        <label class="switch"><input type="checkbox" id="lead"><span></span>Slide in a plate of lead</label>
+        <p class="note" id="leadNote">Without lead, any charged particle can cross both.</p>
+        <button class="btn" id="hundred">Send 100 particles</button>
+        <div class="tally" id="tally" role="img" aria-label="Result of the last hundred particles"></div>
+        <p class="result" id="pairOut" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="s left" data-scene="sheets" id="sheets">
+    <div class="copy">
+      <h2>The raw record stays. You lay sheets over it.</h2>
+      <p>What a detector recorded is kept as it came. Every correction is a sheet you can add, share or take away.</p>
+      <div class="tool sheetset">
+        <button class="sheet lemon" aria-pressed="false" data-sheet="0"><b>Dead time</b>gives back what the detector missed while busy</button>
+        <button class="sheet orange" aria-pressed="false" data-sheet="1"><b>Hourly mean</b>calms the chance in each reading</button>
+        <button class="sheet violet" aria-pressed="false" data-sheet="2"><b>Air pressure</b>takes out the weight of the air above</button>
+      </div>
+      <p class="result" id="sheetOut" aria-live="polite"></p>
+      <p class="fine">Simulated day of a detector with 50 ms of dead time.</p>
+    </div>
+  </section>
+
+  <section class="s right" data-scene="map" id="network">
+    <div class="copy">
+      <h2>It starts in Quito. It grows with yours.</h2>
+      <p>The first station is at USFQ. Near the equator, the magnetic field of the Earth turns back the weaker cosmic rays. What gets through comes from the galaxy.</p>
+      <dl class="read big2"><div><dt>Height of the station</dt><dd>2,400 m</dd></div><div><dt>Magnetic threshold here</dt><dd>12–13 GV</dd></div><div><dt>Near the poles</dt><dd>~1 GV</dd></div></dl>
+      <p class="note" id="mapNote"><b>Press the map</b> where your detector would stand.</p>
+      <p class="acts"><a class="btn" href="#join">Make it real</a><a class="btn thin" href="/network" data-site>Network map</a></p>
+    </div>
+  </section>
+
+  <section class="join" id="join" data-scene="join">
+    <h2>Yours could be next</h2>
+    <ol>
+      <li><b>Open an account</b>Free, with your email.</li>
+      <li><b>Place your station</b>You choose how precisely others see where it is.</li>
+      <li><b>Plug in the detector</b>CosmicWatch v2, v3X or MuNRa today. More types are coming.</li>
+      <li><b>Run the agent</b>It starts your stream and keeps everything if the network fails.</li>
+    </ol>
+    <p class="acts"><a class="btn dark" href="/signup" data-site>Create an account</a><a class="btn thin" href="/join" data-site>Read the full guide</a></p>
+    <footer>
+      <p>MuonHub, open science for cosmic-ray detectors. Started at LEOPARD Lab, Universidad San Francisco de Quito (USFQ). Created by Alexander Kholodov.</p>
+      <nav aria-label="Footer"><a href="/live" data-site>Live</a><a href="/network" data-site>Network</a><a href="/science" data-site>Science</a><a href="/data" data-site>Data and citation</a><a href="/docs" data-site>Documentation</a><a href="/about" data-site>About</a><a href="/privacy" data-site>Privacy</a><a href="/terms" data-site>Terms</a><a href="https://github.com/alexanderkholodov1/muonhub">Source code</a></nav>
+    </footer>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script src="latam.js"></script>
+<script src="physics.js"></script>
+<script src="gl.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
