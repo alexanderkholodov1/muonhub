@@ -58,7 +58,7 @@ export function CoincidencesPage(): ReactNode {
   const [maxLag, setMaxLag] = useState(100);
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState(0);
-  const [ownClocks, setOwnClocks] = useState(false);
+  const [clockNote, setClockNote] = useState<string | null>(null);
   const [result, setResult] = useState<CoincidenceResult | null>(null);
   const scanChart = useRef<SVGSVGElement | null>(null);
 
@@ -100,15 +100,18 @@ export function CoincidencesPage(): ReactNode {
 
   async function loadFiles(files: FileList | null): Promise<void> {
     if (files === null) return;
+    // Two detectors recorded on the same day have files of the same name.
     const read = await Promise.all(
-      [...files].map(async (f) => ({ name: f.name, ...parseEventFile(await f.text()) })),
+      [...files].map(async (f, i, all) => ({
+        label: all.some((g, k) => k !== i && g.name === f.name) ? `${f.name} (${i + 1})` : f.name,
+        ...parseEventFile(await f.text()),
+      })),
     );
-    const numbered = read.find((f) => f.counterOnly);
-    const mixed = new Set(read.map((f) => f.clock)).size > 1;
+    const bad = read.find((f) => f.problem !== undefined);
     const refused =
-      numbered !== undefined
-        ? t("science.coinc.counterOnly", { file: numbered.name })
-        : mixed
+      bad?.problem !== undefined
+        ? t(`science.coinc.file.${bad.problem}`, { file: bad.label })
+        : new Set(read.map((f) => f.clock)).size > 1
           ? t("science.coinc.mixedClocks")
           : null;
     setError(refused);
@@ -116,15 +119,19 @@ export function CoincidencesPage(): ReactNode {
       refused !== null
         ? []
         : read.map((f) => ({
-            id: f.name,
-            label: f.name,
+            id: f.label,
+            label: f.label,
             times: f.times,
             offsetMs: 0,
             role: "require",
           })),
     );
     setSkipped(read.reduce((sum, f) => sum + f.skipped, 0));
-    setOwnClocks(refused === null && read.length > 1 && read.every((f) => f.clock === "own"));
+    setClockNote(
+      refused !== null || read.length < 2
+        ? null
+        : t(read[0]?.clock === "own" ? "science.coinc.ownClocks" : "science.coinc.sameComputer"),
+    );
     setResult(null);
   }
 
@@ -245,13 +252,13 @@ export function CoincidencesPage(): ReactNode {
             <input
               type="file"
               multiple
-              accept=".csv,.txt,.tsv"
+              accept=".csv,.txt,.tsv,.log"
               onChange={(e) => void loadFiles(e.target.files)}
             />
           </label>
           <p className="text-sm text-secondary">{t("science.coinc.filesNote")}</p>
           {skipped > 0 && <p role="status">{t("science.coinc.skipped", { count: skipped })}</p>}
-          {ownClocks && <p role="status">{t("science.coinc.ownClocks")}</p>}
+          {clockNote !== null && <p role="status">{clockNote}</p>}
         </section>
       )}
       {source === "demo" && (

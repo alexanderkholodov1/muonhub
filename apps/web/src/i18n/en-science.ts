@@ -74,13 +74,20 @@ export const enScience = {
     "Events of the live window are collected only while this page is open, in this browser; nothing is stored.",
   "science.coinc.files": "Event files (one per device)",
   "science.coinc.filesNote":
-    "One event per line. Best: the raw files the agent keeps of two detectors on the same computer. Otherwise the header names the time column and its unit, or the first number of each line is its time in ms. Files are read in your browser and never uploaded.",
-  "science.coinc.counterOnly":
-    "{file} does not say which column is the time, and its first column only numbers the events. Add a header line that names the time column, for example Event,Time[ms].",
+    "One event per line. Best: the raw files (.log) the agent keeps of two detectors on the same computer. Otherwise a header names the time column and its unit, for example Event,Time[ms]. A file with a single column is read as times in ms. Files are read in your browser and never uploaded.",
+  "science.coinc.file.empty": "No line of {file} has a time that can be read.",
+  "science.coinc.file.column":
+    "{file} does not say which column is the time. Add a header line that names it with its unit, for example Event,Time[ms].",
+  "science.coinc.file.unit":
+    "The unit of the time in {file} is missing or does not fit its values. Write it in the header, for example Time[ms], Time[s] or Time[us].",
+  "science.coinc.file.restart":
+    "The time in {file} goes back, as when a detector restarts. The parts before and after cannot be placed in time: split the file there and use one part.",
   "science.coinc.mixedClocks":
     "These files were timed by different clocks, so their events cannot be compared. Use files recorded in the same way on the same computer.",
   "science.coinc.ownClocks":
-    "The times of these files count from zero. If each detector used its own clock, the clocks drift apart and the coincidences found are not real. Use them only if one clock timed all the files.",
+    "The times of these files count from zero. If each detector used its own clock, each one starts at its own zero and drifts, so any coincidences found are only accidental. Use them only if one clock timed all the files.",
+  "science.coinc.sameComputer":
+    "These coincidences are valid only if one computer recorded all the files.",
   "science.coinc.demo": "Generate a synthetic stacked pair (1 h)",
   "science.coinc.demoNote":
     "Synthetic data from the MuonHub simulator; never mixed with real data.",

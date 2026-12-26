@@ -39,46 +39,70 @@ describe("hours as rates", () => {
 });
 
 describe("events for coincidences", () => {
-  it("reads the first number of every line, sorted, and counts what it skipped", () => {
-    expect(parseEventFile("time,mV\n20,1\n\n 10;2\n")).toEqual({
-      times: [10, 20],
-      skipped: 1,
-      clock: "own",
-      counterOnly: false,
-    });
+  const MUNRA = [
+    "270  111753  60  1881  0.9  76501.6  27.1  46100  0  COSMIC",
+    "271  111900  60  1881  0.9  76501.6  27.1  100  0  COSMIC",
+  ];
+  const HEADER =
+    "Event TimeStamp[ms] ADC1 ADC2 SiPM[mV] Pressure[Pa] Temp[C] DeadTime[us] Coincident COSMIC";
+
+  it.each<[string, string, number[]]>([
+    ["one column", "10\n20\n", [10, 20]],
+    ["MuNRa", MUNRA.join("\n"), [111753, 111900]],
+    ["MuNRa with its header", [HEADER, ...MUNRA].join("\n"), [111753, 111900]],
+    ["MuNRa glued", MUNRA.join(""), [111753, 111900]],
+    [
+      "MuNRa with a line cut short",
+      [MUNRA[0], "271  111900  60  18", MUNRA[1]].join("\n"),
+      [111753, 111900],
+    ],
+    ["v3X", "Event Timestamp[s] Flag ADC[12b] SiPM[mV] Deadtime[s]\n1 2.5 0 9 1 0.1\n", [2500]],
+    [
+      "a header after #",
+      "#Event\tTimestamp[s]\tFlag\n1\t0.5\t0\n2\t1.5\t0\n4\t3.5\t0\n",
+      [500, 1500, 3500],
+    ],
+    ["a quoted header", '"Time[s]","mV"\n1.5,3\n', [1500]],
+    ["an index column", ",time_s,mV\n0,1.5,3\n1,2.5,3\n", [1500, 2500]],
+    ["an index column, with tabs", "\ttime_s\tmV\n0\t1.5\t3\n1\t2.5\t3\n", [1500, 2500]],
+    ["seconds in words", "Time (sec),mV\n1.5,3\n", [1500]],
+    ["nanoseconds", "Time[ns],mV\n5000000,3\n", [5]],
+    ["microseconds joined", "timeUs,mV\n3000,3\n", [3]],
+    ["a unit after a space", "Event Time (us) ADC\n1 3000 7\n", [3]],
+    ["decimal commas", "time[s];mV\n1,234;5\n1,900;6\n", [1234, 1900]],
+    ["decimal commas, one column", "time[s]\n1,234\n", [1234]],
+    ["dead time before the time", "Event\tDeadTime (us)\tTime (us)\n1\t7\t3000\n", [3]],
+  ])("reads the time of %s", (_, text, times) => {
+    expect(parseEventFile(text)).toMatchObject({ times, clock: "own" });
+    expect(parseEventFile(text).problem).toBeUndefined();
   });
 
-  it("takes the time, not the event number, from what a detector prints", () => {
-    const munra = [
-      "270  111753  60  1881  0.9  76501.6  27.1  46100  0  COSMIC",
-      "271  111900  60  1881  0.9  76501.6  27.1  100  0  COSMIC",
-    ].join("\n");
-    const header =
-      "Event TimeStamp[ms] ADC1 ADC2 SiPM[mV] Pressure[Pa] Temp[C] DeadTime[us] Coincident COSMIC\n";
-    for (const text of [munra, header + munra])
-      expect(parseEventFile(text)).toMatchObject({ times: [111753, 111900], clock: "own" });
-    expect(
-      parseEventFile("Event Timestamp[s] Flag ADC[12b] SiPM[mV] Deadtime[s]\n1 2.5 0 9 1 0.1\n")
-        .times,
-    ).toEqual([2500]);
-    expect(parseEventFile("Event\tDeadTime (us)\tTime (us)\n1\t7\t3000\n").times).toEqual([3]);
+  it.each<[string, string, string]>([
+    ["numbered events", "1 0.5 0\n2 1.5 0\n4 3.5 0\n", "column"],
+    ["a header without a time", "Event,mV\n1,5\n2,9\n4,9\n", "column"],
+    ["the v5 order without a header", "1,20,14,76000,3,0,1500\n1,20,14,76000,3,0,1600\n", "column"],
+    ["a time without a unit", "time,adc\n1760000000.123,5\n", "unit"],
+    ["an unknown unit", "time[min],adc\n3,5\n", "unit"],
+    ["microseconds since 1970", "1760000000123000\n", "unit"],
+    ["a restarted detector", "500\n90000\n700\n800\n", "restart"],
+    [
+      "a header with columns the lines lack",
+      "Comp_date Comp_time Event Ardn_time[ms] ADC SiPM[mV] Deadtime[ms] Temp[C]\n1 2345 60 10.5 5 23\n",
+      "empty",
+    ],
+    ["no data", "### CosmicWatch\n", "empty"],
+  ])("refuses %s", (_, text, problem) => {
+    expect(parseEventFile(text)).toMatchObject({ problem, times: [] });
   });
 
   it("takes the computer's time from a recording of the agent or of the v5 bridge", () => {
     const at = Date.UTC(2026, 11, 7, 10, 0, 0, 250);
-    const agent =
-      "2026-12-07T10:00:00.000Z\tEvent TimeStamp[ms] ADC1\n2026-12-07T10:00:00.250Z\t270 111753 60\n";
-    expect(parseEventFile(agent)).toMatchObject({ times: [at], skipped: 1, clock: "utc" });
+    const agent = `2026-12-07T10:00:00.000Z\t${HEADER}\n2026-12-07T10:00:00.250Z\t${MUNRA[0] ?? ""}\n`;
+    expect(parseEventFile(agent)).toEqual({ times: [at], skipped: 1, clock: "utc" });
     expect(
-      parseEventFile("# MuNRa Detector Data\n2026-12-07 10:00:00.250\t270 111753 60\n"),
-    ).toMatchObject({ times: [at], skipped: 1, clock: "local" });
-    expect(parseEventFile(`${String(at)},3\n`).clock).toBe("utc");
-  });
-
-  it("says when the first column only numbers the events", () => {
-    expect(parseEventFile("1 500 3\n2 900 3\n3 950 3\n").counterOnly).toBe(true);
-    expect(parseEventFile("Event,mV\n1,5\n2,9\n3,9\n").counterOnly).toBe(true);
-    expect(parseEventFile("1\n2\n3\n").counterOnly).toBe(false);
+      parseEventFile(`# MuNRa Detector Data\n2026-12-07 10:00:00.250\t${MUNRA[0] ?? ""}\n`),
+    ).toEqual({ times: [at], skipped: 1, clock: "local" });
+    expect(parseEventFile(`${String(at)},3\n`)).toEqual({ times: [at], skipped: 0, clock: "utc" });
   });
 
   it("makes the same synthetic pair from the same seed", () => {
