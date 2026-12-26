@@ -35,10 +35,14 @@ it("keeps the id between tries and opens the station the first one saved", async
   const send = screen.getByRole("button", { name: t("station.createSubmit") });
   await userEvent.click(send);
   expect((await screen.findByRole("alert")).textContent).toBe(t("error.outcomeUnknown"));
+  // The first try was saved as private; what the person sees when sending again is what stays.
+  await userEvent.type(screen.getByLabelText(t("station.field.name")), " two");
+  await userEvent.click(screen.getByLabelText(t("station.visibility.institution")));
   await userEvent.click(send);
   await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
   const { items } = await provider.listMyStations();
-  expect(items.map((s) => s.name)).toEqual(["Roof"]);
+  expect(items.map((s) => s.name)).toEqual(["Roof two"]);
+  expect(items[0]?.visibility).toBe("institution");
   expect(replace).toHaveBeenCalledWith(`/app/station?id=${items[0]?.id ?? ""}`);
 });
 

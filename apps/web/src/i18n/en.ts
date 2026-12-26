@@ -242,6 +242,8 @@ export const en = {
     "Your browser blocked the sign-in window. Allow pop-ups for this site and try again.",
   "error.outcomeUnknown":
     "The server did not answer in time; the change may or may not have been saved. Reload to check.",
+  "error.firstTrySaved":
+    "Your first try was saved, with the values it had then. Open the station to see it.",
   "dashboard.title": "Stream",
   "account.title": "Account",
   "account.email": "Email:",

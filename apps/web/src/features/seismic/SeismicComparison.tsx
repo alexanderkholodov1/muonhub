@@ -91,6 +91,7 @@ export function SeismicComparison(): ReactNode {
   const [seismicId, setSeismicId] = useState(params.get("seismic") ?? "");
   const [choice, setChoice] = useState(0);
   const [busy, setBusy] = useState(false);
+  /** While a result is computed nothing else can be chosen: it belongs to the plan on screen. */
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<PlanData | null>(null);
@@ -209,6 +210,7 @@ export function SeismicComparison(): ReactNode {
       {t(label)}
       <select
         value={value}
+        disabled={running}
         onChange={(e) => {
           set(e.target.value);
           setLoaded(null);
@@ -261,6 +263,7 @@ export function SeismicComparison(): ReactNode {
             {t("seismic.compare.range")}
             <select
               value={choice}
+              disabled={running}
               onChange={(e) => {
                 setChoice(Number(e.target.value));
                 setLoaded(null);
@@ -277,7 +280,7 @@ export function SeismicComparison(): ReactNode {
           </label>
           <button
             className="rounded-md border border-accent px-3 py-1.5 text-accent disabled:opacity-50"
-            disabled={busy || particleId === "" || seismicId === ""}
+            disabled={busy || running || particleId === "" || seismicId === ""}
             onClick={() => void busyWith(store)}
           >
             {t("seismic.compare.load")}
@@ -310,7 +313,7 @@ export function SeismicComparison(): ReactNode {
                 {canRun(p, Date.now()) ? (
                   <button
                     className="rounded-md border border-accent px-3 py-1.5 text-accent disabled:opacity-50"
-                    disabled={busy}
+                    disabled={busy || running}
                     onClick={() => void busyWith(() => open(p))}
                   >
                     {t("seismic.plans.open")}
@@ -324,7 +327,7 @@ export function SeismicComparison(): ReactNode {
           {planList.older !== null && (
             <button
               className="rounded-md border border-border px-3 py-1.5 disabled:opacity-50"
-              disabled={busy}
+              disabled={busy || running}
               onClick={() => void busyWith(readOlder)}
             >
               {t("seismic.plans.older")}

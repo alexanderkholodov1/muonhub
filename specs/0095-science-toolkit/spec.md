@@ -119,7 +119,7 @@ veto?: channel[] }` over ≥ 2 channels; the first required channel is the refer
   accidentals and the plateau; delay histogram; net rate ± σ; card and export. A local file's time is
   the one the agent or the v5 bridge wrote before each line, else the column its header names with its
   unit, else the known MuNRa column, else the only column, in ms. A time is never guessed: a file that
-  does not say its column or its unit, or whose clock goes back, is refused with the reason, and so are
+  does not say its column or its unit, names several, or whose clock goes back, is refused with the reason, and so are
   files timed by different clocks. Several files timed from zero carry a warning, because each
   detector's own clock starts at its own zero and drifts.
 - **FR17 — Station page:** an assembly editor (member positions, tilt) with a 2D side-view SVG and the

@@ -4,6 +4,7 @@
  */
 import { v2 as dp } from "@muonhub/data-provider";
 import { t, type MessageKey } from "@/i18n/t";
+import { FirstTrySavedError } from "@/lib/data/useCreateOnce";
 
 const BY_CODE: Record<dp.DataErrorCode, MessageKey> = {
   "permission-denied": "error.permissionDenied",
@@ -24,6 +25,7 @@ const BY_CODE: Record<dp.DataErrorCode, MessageKey> = {
 
 export function errorMessage(error: unknown): string {
   if (error instanceof dp.DataProviderError) return t(BY_CODE[error.code]);
+  if (error instanceof FirstTrySavedError) return t("error.firstTrySaved");
   console.error("Unexpected error", error);
   return t("error.generic");
 }

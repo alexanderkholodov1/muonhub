@@ -19,7 +19,7 @@ export type EventFileProblem =
   | "column"
   /** The time column has no unit, or one that is not known, or its values do not fit it. */
   | "unit"
-  /** The detector's clock goes back: it restarted, and the runs cannot be placed in time. */
+  /** The clock goes back (the detector restarted, or the hour changed): the parts cannot be placed in time. */
   | "restart";
 
 export interface EventFile {
@@ -38,8 +38,14 @@ const BRIDGE_LINE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}\.\d{3})\t(.*)$/;
 /** Times since 1970 in ms lie between these (1973 and 5138); a detector's own clock stays below. */
 const EPOCH_MS = 1e11;
 const EPOCH_MS_END = 1e14;
-/** Fewer fields than this and a MuNRa line lost its start. */
-const MUNRA_FIELDS = 7;
+/** A bare number up to here may be a clock of months or seconds since 1970: the file must say which. */
+const MAYBE_SECONDS = 1e9;
+/** A computer's clock may be corrected back by this much while it records; more is another hour. */
+const CORRECTION_MS = 1000;
+/** With fewer fields than the firmware sends, a MuNRa line was cut. */
+const MUNRA_FIELDS = 10;
+/** What a downloaded recording writes between the time and the line: the same time in ms. */
+const TIME_AGAIN = /^\d{13}\t/;
 
 const UNITS: readonly [RegExp, number][] = [
   [/^(ms|msec|millis|milliseconds?)$/i, 1],
@@ -58,7 +64,9 @@ function fieldsOf(raw: string): string[] {
       : line.includes(",")
         ? line.split(",")
         : line.trim().split(/\s+/);
-  return fields.map((f) => f.trim().replace(/^"(.*)"$/, "$1"));
+  const clean = fields.map((f) => f.trim().replace(/^"(.*)"$/, "$1"));
+  // A separator at the end of a line starts no column.
+  return clean.at(-1) === "" ? clean.slice(0, -1) : clean;
 }
 
 interface TimeColumn {
@@ -69,16 +77,24 @@ interface TimeColumn {
   fields: number;
 }
 
-/** The time column of a header, or undefined when the line is not a header that names one. */
-function timeColumn(fields: readonly string[]): TimeColumn | undefined {
-  const named = fields.flatMap((name, index) => {
+/**
+ * The time column of a header; "ambiguous" when it names several; undefined when the line is not a header
+ * with a time. A line with a number among its fields is data or a note ("Run time (s), 3600").
+ */
+function timeColumn(fields: readonly string[]): TimeColumn | "ambiguous" | undefined {
+  if (fields.some((f) => Number.isFinite(numberOf(f)))) return undefined;
+  // "Accel(XYZ)" stands for three columns.
+  const names = fields.flatMap((f) => (/xyz/i.test(f) ? [f, f, f] : [f]));
+  const named = names.flatMap((name, index) => {
     if (!/time|^t$|^t[_[(]/i.test(name) || /dead|live/i.test(name)) return [];
-    const unit = (/[[(]([^\])]+)[\])]/.exec(name) ??
-      /(?:time|stamp|^t)[_\s-]*([a-zµμ]+)$/i.exec(name))?.[1];
+    const joined = /(?:time|stamp|^t)(?:[_\s-]+([a-zµμ]+)|([a-zµμ]{2,}))$/i.exec(name);
+    const unit = /[[(]([^\])]+)[\])]/.exec(name)?.[1] ?? joined?.[1] ?? joined?.[2];
     const toMs = UNITS.find(([is]) => is.test(unit?.trim() ?? ""))?.[1];
-    return [{ index, toMs, fields: fields.length }];
+    return [{ index, toMs, fields: names.length }];
   });
-  return named.find((c) => c.toMs !== undefined) ?? named[0];
+  const withUnit = named.filter((c) => c.toMs !== undefined);
+  const candidates = withUnit.length > 0 ? withUnit : named;
+  return candidates.length > 1 ? "ambiguous" : candidates[0];
 }
 
 function numberOf(field: string | undefined): number {
@@ -96,31 +112,37 @@ export function parseEventFile(text: string): EventFile {
   const read: number[] = [];
   let column: TimeColumn | undefined;
   let munra = false;
+  /** Text before the first number that names no time: a header of something else, or of an unknown unit. */
+  let otherText = false;
   let problem: EventFileProblem | undefined;
   let lines = 0;
 
   const lineTime = (raw: string): number => {
     const fields = fieldsOf(raw);
     const header = timeColumn(fields);
-    if (header !== undefined) {
-      column = header;
-      return NaN;
-    }
+    if (header === "ambiguous") problem ??= "column";
+    else if (header !== undefined) column = header;
+    // A line that starts with # is a header or a comment, never an event.
+    if (header !== undefined || raw.trimStart().startsWith("#")) return NaN;
     if (column !== undefined) {
       if (column.fields === 1) return numberOf(raw.trim()) * (column.toMs ?? NaN);
-      // A line cut short, or a header of another program: its columns are not where the header says.
-      if (fields.length < column.fields) return NaN;
+      // With other fields than the header's, its columns are not where the header says.
+      if (fields.length !== column.fields) return NaN;
       const value = numberOf(fields[column.index]);
       if (Number.isFinite(value) && column.toMs === undefined) problem ??= "unit";
       return value * (column.toMs ?? NaN);
     }
     if (fields.at(-1) === "COSMIC") {
       munra = true;
-      return fields.length < MUNRA_FIELDS ? NaN : numberOf(fields[1]);
+      return fields.length === MUNRA_FIELDS ? numberOf(fields[1]) : NaN;
     }
     if (munra) return NaN;
     const value = numberOf(fields[0]);
-    if (Number.isFinite(value) && fields.length > 1 && value < EPOCH_MS) problem ??= "column";
+    if (!Number.isFinite(value)) otherText ||= read.length === 0;
+    else if (value < EPOCH_MS) {
+      if (fields.length > 1) problem ??= "column";
+      else if (otherText || value >= MAYBE_SECONDS) problem ??= "unit";
+    }
     return value;
   };
 
@@ -131,7 +153,7 @@ export function parseEventFile(text: string): EventFile {
     if (agent !== null || bridge !== null) {
       lines++;
       // The recorder also stamps the header a detector prints when it starts: not an event.
-      const rest = (agent?.[2] ?? bridge?.[3] ?? "").trim();
+      const rest = (agent?.[2] ?? bridge?.[3] ?? "").replace(TIME_AGAIN, "").trim();
       const at = Date.parse(agent?.[1] ?? `${bridge?.[1] ?? ""}T${bridge?.[2] ?? ""}Z`);
       if (Number.isFinite(at) && /^[-\d{]/.test(rest)) stamped[agent ? "utc" : "local"].push(at);
       continue;
@@ -150,10 +172,10 @@ export function parseEventFile(text: string): EventFile {
   const clock = recorded ?? ((read[0] ?? 0) > EPOCH_MS ? "utc" : "own");
   const times = recorded === undefined ? read : stamped[recorded === "utc" ? "utc" : "local"];
   if (recorded !== undefined) problem = undefined;
-  else if (problem === undefined) {
+  if (problem === undefined) {
+    const back = clock === "own" ? 0 : CORRECTION_MS;
     if (times.some((v) => v > EPOCH_MS_END)) problem = "unit";
-    else if (clock === "own" && times.some((v, i) => i > 0 && v < (times[i - 1] ?? v)))
-      problem = "restart";
+    else if (times.some((v, i) => i > 0 && v < (times[i - 1] ?? v) - back)) problem = "restart";
   }
   if (problem === undefined && times.length === 0) problem = "empty";
   return {

@@ -84,7 +84,7 @@ export class AuthManager {
   }
 
   stop(): void {
-    this.cancelRetry();
+    this.decide("stop");
     this.unsubscribe?.();
     this.unsubscribe = null;
   }
@@ -102,6 +102,16 @@ export class AuthManager {
 
   isSignedIn(): boolean {
     return this.state === "signed-in" && this.provider.currentUser() !== null;
+  }
+
+  /** Counts what a person or the shutdown decided; a restore still waiting for its answer obeys it. */
+  private decisions = 0;
+  private lastDecision: "in" | "out" | "stop" | null = null;
+
+  private decide(what: "in" | "out" | "stop"): void {
+    this.decisions += 1;
+    this.lastDecision = what;
+    this.cancelRetry();
   }
 
   private cancelRetry(): void {
@@ -135,16 +145,24 @@ export class AuthManager {
       return "failed";
     }
     this.set("restoring");
+    const before = this.decisions;
     try {
       await this.support.signInWithRefreshToken(token);
+      if (this.decisions !== before && this.lastDecision === "out") {
+        await this.provider.signOut();
+        this.set("signed-out");
+        return "none";
+      }
       this.lastError = null;
       this.set("signed-in");
       this.reporter.clear("signed-out");
       this.retryMs = RESTORE_RETRY_MIN_MS;
       return "restored";
     } catch (error) {
+      if (this.decisions !== before && this.lastDecision === "in") return "failed";
       this.set("signed-out");
       this.fail(error);
+      if (this.decisions !== before) return "failed";
       if (!FINAL.has(dp.mapError(error).code)) {
         this.retry = setTimeout(() => void this.restore(), this.retryMs);
         this.retry.unref();
@@ -163,8 +181,9 @@ export class AuthManager {
 
   /** Setup wizard: signs in with the password (never stored) and keeps only the refresh token. */
   async signIn(email: string, password: string): Promise<dp.AuthUser> {
-    this.cancelRetry();
+    // Only once it worked: without network it fails, and the automatic retry must go on.
     const user = await this.provider.signInWithEmail(email, password);
+    this.decide("in");
     const token = this.support?.getRefreshToken() ?? null;
     if (token !== null) this.credentials.write(token);
     this.lastError = null;
@@ -175,7 +194,7 @@ export class AuthManager {
 
   /** Signs out and deletes the credential file. */
   async signOut(): Promise<void> {
-    this.cancelRetry();
+    this.decide("out");
     this.credentials.clear();
     await this.provider.signOut();
     this.set("signed-out");

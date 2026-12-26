@@ -65,7 +65,16 @@ export function NewStreamForm(): ReactNode {
     setBusy(true);
     setError(null);
     try {
-      await once.create(() => provider.createStream(stream.data));
+      await once.create(
+        () => provider.createStream(stream.data),
+        async () => {
+          const { id, deviceId, status } = stream.data;
+          const saved = await provider.getStream(id);
+          if (saved?.deviceId !== deviceId) return false;
+          if (saved.status !== status) await provider.setStreamStatus(id, status);
+          return true;
+        },
+      );
       router.replace(`/app/station?id=${encodeURIComponent(stationId)}`);
     } catch (cause) {
       setError(errorMessage(cause));

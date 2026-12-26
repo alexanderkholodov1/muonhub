@@ -80,7 +80,16 @@ export function NewDeviceForm(): ReactNode {
     setBusy(true);
     setError(null);
     try {
-      await once.create(() => provider.createDevice(device.data));
+      await once.create(
+        () => provider.createDevice(device.data),
+        async () => {
+          const { id, deviceType, label, geometry, status } = device.data;
+          const saved = (await provider.getDevice(id))?.deviceType;
+          if (saved?.id !== deviceType.id || saved.version !== deviceType.version) return false;
+          await provider.updateDevice(id, { label, geometry, status });
+          return true;
+        },
+      );
       const { station } = access.data;
       if (station.visibility === "public" && station.ownerUid === user.uid) {
         // The public projection counts devices; only the owner may refresh it (rules). The device

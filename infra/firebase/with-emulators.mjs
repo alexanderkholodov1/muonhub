@@ -152,7 +152,8 @@ function stopTree(child) {
     if (child.exitCode === null) kill(child.pid);
     // Firebase may have ended and left its Java behind.
     for (const pid of ownJava()) kill(pid);
-  } else if (child.exitCode === null) {
+  } else {
+    // The whole group, also when Firebase ended and left its Java behind.
     try {
       process.kill(-child.pid, "SIGINT");
     } catch {
@@ -217,6 +218,7 @@ try {
       E2E_WEB_PORT: String(ports.web),
     },
   });
+  if (result.error) throw result.error;
   status = result.status ?? 1;
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

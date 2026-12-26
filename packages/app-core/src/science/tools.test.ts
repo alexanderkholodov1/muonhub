@@ -71,6 +71,23 @@ describe("events for coincidences", () => {
     ["a unit after a space", "Event Time (us) ADC\n1 3000 7\n", [3]],
     ["decimal commas", "time[s];mV\n1,234;5\n1,900;6\n", [1234, 1900]],
     ["decimal commas, one column", "time[s]\n1,234\n", [1234]],
+    [
+      "a note with a number before the lines",
+      ["# Acquisition time (s): 3600", ...MUNRA].join("\n"),
+      [111753, 111900],
+    ],
+    ["a comment that is a number", "# 5\n10\n20\n", [10, 20]],
+    [
+      "a recording that starts in the middle of a line",
+      ["60  1881  0.9  76501.6  27.1  46100  0  COSMIC", ...MUNRA].join("\n"),
+      [111753, 111900],
+    ],
+    [
+      "v3X with its three axes",
+      "Event Timestamp[s] Accel(XYZ) Gyro(XYZ)\n1 2.5 1 2 3 4 5 6\n",
+      [2500],
+    ],
+    ["lines that end in a separator", "Event,Time[ms],\n1,30,\n", [30]],
     ["dead time before the time", "Event\tDeadTime (us)\tTime (us)\n1\t7\t3000\n", [3]],
   ])("reads the time of %s", (_, text, times) => {
     expect(parseEventFile(text)).toMatchObject({ times, clock: "own" });
@@ -83,6 +100,19 @@ describe("events for coincidences", () => {
     ["the v5 order without a header", "1,20,14,76000,3,0,1500\n1,20,14,76000,3,0,1600\n", "column"],
     ["a time without a unit", "time,adc\n1760000000.123,5\n", "unit"],
     ["an unknown unit", "time[min],adc\n3,5\n", "unit"],
+    ["a note taken for a header", "Run time (s),3600\nid,ms\n1,10\n2,30\n", "column"],
+    ["decimal commas between commas", "time[s],mV\n1,234,5\n1,900,6\n", "empty"],
+    ["the plural of time", "times,adc\n100,5\n", "unit"],
+    ["two times", "time_s,time_us,adc\n10,500000,3\n", "column"],
+    ["a rise time and a time", "Event,RiseTime[ns],Timestamp[ms]\n1,5,30\n", "column"],
+    ["one column of another unit", "seconds\n1.5\n2.5\n", "unit"],
+    ["one column that is no time", "mV\n5\n9\n", "unit"],
+    ["seconds since 1970", "1760000000.123\n1760000001.456\n", "unit"],
+    [
+      "an hour that repeats",
+      "2026-11-01 01:59:00.000\t1 2 3\n2026-11-01 01:00:01.000\t2 3 4\n",
+      "restart",
+    ],
     ["microseconds since 1970", "1760000000123000\n", "unit"],
     ["a restarted detector", "500\n90000\n700\n800\n", "restart"],
     [
@@ -102,6 +132,12 @@ describe("events for coincidences", () => {
     expect(
       parseEventFile(`# MuNRa Detector Data\n2026-12-07 10:00:00.250\t${MUNRA[0] ?? ""}\n`),
     ).toEqual({ times: [at], skipped: 1, clock: "local" });
+    // A downloaded recording: the time twice, then the line; the detector's header is no event.
+    const row = (ms: number, line: string) =>
+      `${new Date(ms).toISOString()}\t${String(ms)}\t${line}\n`;
+    expect(
+      parseEventFile(`# time_utc\ttime_ms\tline\n${row(at - 9, HEADER)}${row(at, MUNRA[0] ?? "")}`),
+    ).toEqual({ times: [at], skipped: 2, clock: "utc" });
     expect(parseEventFile(`${String(at)},3\n`)).toEqual({ times: [at], skipped: 0, clock: "utc" });
   });
 

@@ -105,21 +105,28 @@ export function StationForm({
       setError(errorMessage(new dp.DataProviderError("invalid-argument")));
       return;
     }
+    const values = {
+      name: parsed.data.name,
+      timezone: parsed.data.timezone,
+      location: parsed.data.location,
+      publicPrecision: parsed.data.publicPrecision,
+      visibility: parsed.data.visibility,
+      ...(about === undefined ? {} : { experiment: about }),
+    };
     setBusy(true);
     try {
       if (mode === "create") {
-        await once.create(() => provider.createStation(parsed.data));
+        await once.create(
+          () => provider.createStation(parsed.data),
+          async () => {
+            await provider.updateStation(parsed.data.id, values);
+            return true;
+          },
+        );
         if (onSaved) onSaved(parsed.data);
         else router.replace(`/app/station?id=${encodeURIComponent(parsed.data.id)}`);
       } else {
-        await provider.updateStation(stationId!, {
-          name: parsed.data.name,
-          timezone: parsed.data.timezone,
-          location: parsed.data.location,
-          publicPrecision: parsed.data.publicPrecision,
-          visibility: parsed.data.visibility,
-          ...(about === undefined ? {} : { experiment: about }),
-        });
+        await provider.updateStation(stationId!, values);
         if (onSaved) onSaved(parsed.data);
       }
     } catch (cause) {

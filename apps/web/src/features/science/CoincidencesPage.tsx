@@ -253,7 +253,16 @@ export function CoincidencesPage(): ReactNode {
               type="file"
               multiple
               accept=".csv,.txt,.tsv,.log"
-              onChange={(e) => void loadFiles(e.target.files)}
+              onChange={(e) => {
+                loadFiles(e.target.files).catch((cause: unknown) => {
+                  // Never the previous files as if they were these.
+                  setChannels([]);
+                  setResult(null);
+                  setSkipped(0);
+                  setClockNote(null);
+                  setError(errorMessage(cause));
+                });
+              }}
             />
           </label>
           <p className="text-sm text-secondary">{t("science.coinc.filesNote")}</p>

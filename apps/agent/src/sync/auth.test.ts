@@ -10,7 +10,15 @@ const user = { uid: "u1", email: null, emailVerified: true };
 function setup(answers: dp.DataErrorCode[]) {
   let attempts = 0;
   let current: typeof user | null = null;
-  const provider = { currentUser: () => current } as unknown as dp.DataProviderV2;
+  const provider = {
+    currentUser: () => current,
+    signInWithEmail: async () => {
+      throw new dp.DataProviderError("unavailable");
+    },
+    signOut: async () => {
+      current = null;
+    },
+  } as unknown as dp.DataProviderV2;
   const auth = new AuthManager(
     provider,
     {
@@ -58,5 +66,28 @@ describe("signing in again after a start without network", () => {
     stopped.auth.stop();
     await vi.advanceTimersByTimeAsync(3_600_000);
     expect([revoked.attempts(), stopped.attempts()]).toEqual([1, 1]);
+  });
+
+  it("goes on trying after a person's sign-in fails without network", async () => {
+    const { auth, attempts } = setup(["unavailable"]);
+    expect(await auth.restore()).toBe("failed");
+    await expect(auth.signIn("a@example.org", "x")).rejects.toMatchObject({ code: "unavailable" });
+    await vi.advanceTimersByTimeAsync(RESTORE_RETRY_MIN_MS);
+    expect(attempts()).toBe(2);
+    expect(auth.isSignedIn()).toBe(true);
+  });
+
+  it("stays signed out when somebody signs out while it waits for the answer", async () => {
+    const { auth } = setup([]);
+    const waiting = auth.restore();
+    await auth.signOut();
+    expect(await waiting).toBe("none");
+    expect(auth.isSignedIn()).toBe(false);
+    const late = setup(["unavailable"]);
+    const stopping = late.auth.restore();
+    late.auth.stop();
+    expect(await stopping).toBe("failed");
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(late.attempts()).toBe(1);
   });
 });
