@@ -24,7 +24,8 @@ the same name.
 - **FR2 — Rules:** the time is the server's own (`request.time`), never the client's; the id must be the hash
   of the text, which the rules compute again. Nobody changes or deletes a plan; it goes away only with its
   station. It is created, in their own name, by the owner or an editor of the particle
-  stream's station who may read the seismic one, and read by whoever may read the particle stream. A list asks for at most 100.
+  stream's station who may read the seismic one, and read by whoever may read the particle stream. A list asks for at most 100, and the
+  older ones are read page by page.
 - **FR3 — Stored first:** the page stores the plan and only then reads data. If it cannot be stored, nothing is
   read.
 - **FR4 — A span to come:** a plan may cover the next 7, 14 or 30 days. Its data are read, and its test

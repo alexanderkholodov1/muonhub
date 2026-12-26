@@ -1621,6 +1621,7 @@ export function createFirebaseProviderV2(config: FirebaseV2Config): DataProvider
       listParsed,
       serverNow,
       serverDoc,
+      serverDocs,
     }),
 
     ...firebaseCatalogue({

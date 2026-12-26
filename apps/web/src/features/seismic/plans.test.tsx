@@ -106,3 +106,19 @@ it("reads nothing when the plan cannot be stored", async () => {
   expect(read).not.toHaveBeenCalled();
   expect(screen.queryAllByTestId("chart")).toEqual([]);
 });
+
+it("shows the older plans when asked, and says while there are more", async () => {
+  const w = await page();
+  const list = w.provider.listSeismicPlans.bind(w.provider);
+  vi.spyOn(w.provider, "listSeismicPlans").mockImplementation(async (id, options) => {
+    const all = await list(id);
+    // Two pages: nothing of these streams in the first one, the plan in the second.
+    return options?.cursor == null
+      ? { ...all, items: [], nextCursor: "older" }
+      : { ...all, nextCursor: null };
+  });
+  await w.save();
+  await userEvent.click(await screen.findByRole("button", { name: t("seismic.plans.older") }));
+  await screen.findByText(t("seismic.plans.count", { count: 1 }));
+  expect(screen.queryByRole("button", { name: t("seismic.plans.older") })).toBeNull();
+});

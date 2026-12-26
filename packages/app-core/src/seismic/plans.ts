@@ -131,17 +131,18 @@ export interface PlanList {
   readonly ofParticle: number;
   /** Plans that cannot be read, do not match their hash or are not of MuonHub's protocols. */
   readonly damaged: number;
-  /** There are older plans of the particle stream that were not read. */
-  readonly more: boolean;
+  /** Where the older plans of the particle stream begin; null when there are none left to read. */
+  readonly older: string | null;
 }
 
-/** The stored plans of two streams. */
+/** The stored plans of two streams: the newest, or those after `cursor`. */
 export async function listPlans(
   provider: Pick<dp.DataProviderV2, "listSeismicPlans">,
   particleId: string,
   seismicId: string,
+  cursor: string | null = null,
 ): Promise<PlanList> {
-  const stored = await provider.listSeismicPlans(particleId);
+  const stored = await provider.listSeismicPlans(particleId, { cursor });
   const plans: StoredPlan[] = [];
   let damaged = stored.quarantine.count;
   for (const p of stored.items) {
@@ -153,8 +154,16 @@ export async function listPlans(
     }
   }
   const ofParticle = stored.items.length + stored.quarantine.count;
-  return { plans, ofParticle, damaged, more: stored.truncated === true };
+  return { plans, ofParticle, damaged, older: stored.nextCursor };
 }
+
+/** A list with the older plans read after it. */
+export const withOlder = (list: PlanList, next: PlanList): PlanList => ({
+  plans: [...list.plans, ...next.plans],
+  ofParticle: list.ofParticle + next.ofParticle,
+  damaged: list.damaged + next.damaged,
+  older: next.older,
+});
 
 /** Its span has ended, so its data can be read. */
 export const canRun = (plan: StoredPlan, now: number): boolean => now >= plan.toTs;

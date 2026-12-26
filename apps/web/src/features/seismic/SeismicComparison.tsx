@@ -12,11 +12,13 @@ import { familySize } from "@muonhub/seismic";
 import {
   canRun,
   listPlans,
+  withOlder,
   readPlanData,
   registerPlan,
   runPlan,
   templateName,
   type PlanData,
+  type PlanList,
   type PlanRun,
   type SpanChoice,
   type StoredPlan,
@@ -103,6 +105,20 @@ export function SeismicComparison(): ReactNode {
     if (provider === null) throw new Error("no provider");
     return listPlans(provider, particleId, seismicId);
   });
+  /** The list with the older plans asked for; it belongs to the first page it was made from. */
+  const [longer, setLonger] = useState<{ from: PlanList; list: PlanList } | null>(null);
+  const planList =
+    plans.status !== "ready"
+      ? null
+      : longer !== null && longer.from === plans.data
+        ? longer.list
+        : plans.data;
+
+  async function readOlder(): Promise<void> {
+    if (provider === null || plans.status !== "ready" || planList === null) return;
+    const next = await listPlans(provider, particleId, seismicId, planList.older);
+    setLonger({ from: plans.data, list: withOlder(planList, next) });
+  }
 
   const notice = (
     <p role="note" className="rounded-md border border-border bg-surface px-4 py-3">
@@ -269,20 +285,19 @@ export function SeismicComparison(): ReactNode {
         </div>
       )}
 
-      {plans.status === "ready" && plansKey !== null && (
+      {planList !== null && plansKey !== null && (
         <section aria-labelledby="plans-heading" className="space-y-2">
           <h2 id="plans-heading" className="text-xl font-semibold">
             {t("seismic.plans")}
           </h2>
           <p className="text-secondary">{t("seismic.plans.note")}</p>
           <p>
-            {t("seismic.plans.count", { count: plans.data.plans.length })}
-            {plans.data.more && ` ${t("seismic.plans.more")}`}
-            {plans.data.damaged > 0 &&
-              ` ${t("seismic.plans.damaged", { count: plans.data.damaged })}`}
+            {t("seismic.plans.count", { count: planList.plans.length })}
+            {planList.older !== null && ` ${t("seismic.plans.more")}`}
+            {planList.damaged > 0 && ` ${t("seismic.plans.damaged", { count: planList.damaged })}`}
           </p>
           <ul className="space-y-2">
-            {plans.data.plans.map((p) => (
+            {planList.plans.map((p) => (
               <li key={p.frozen.hash} className="flex flex-wrap items-center gap-3">
                 <span>
                   {t("seismic.plans.item", {
@@ -306,6 +321,15 @@ export function SeismicComparison(): ReactNode {
               </li>
             ))}
           </ul>
+          {planList.older !== null && (
+            <button
+              className="rounded-md border border-border px-3 py-1.5 disabled:opacity-50"
+              disabled={busy}
+              onClick={() => void busyWith(readOlder)}
+            >
+              {t("seismic.plans.older")}
+            </button>
+          )}
         </section>
       )}
       {plans.status === "error" && plansKey !== null && <p role="alert">{plans.error}</p>}
@@ -434,7 +458,7 @@ export function SeismicComparison(): ReactNode {
           </dl>
           <p>
             {t("seismic.result.scope", {
-              count: Math.max(0, (plans.data?.ofParticle ?? 1) - 1),
+              count: `${String(Math.max(0, (planList?.ofParticle ?? 1) - 1))}${planList?.older == null ? "" : "+"}`,
             })}
           </p>
           <p>{t("seismic.result.late")}</p>

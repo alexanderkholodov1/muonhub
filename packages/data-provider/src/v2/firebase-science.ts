@@ -11,15 +11,17 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  startAfter,
   Timestamp,
   type DocumentReference,
   type DocumentSnapshot,
   type Firestore,
   type Query,
+  type QuerySnapshot,
 } from "firebase/firestore";
 import { v2 } from "@muonhub/shared";
 import { DataProviderError } from "./errors.js";
-import type { ListResult } from "./quarantine.js";
+import { parseEntries, type ListResult } from "./quarantine.js";
 import { PLAN_LIMIT, byIdThenVersion, type ScienceApi } from "./science-api.js";
 
 export interface FirebaseScienceHelpers {
@@ -30,6 +32,7 @@ export interface FirebaseScienceHelpers {
   listParsed<T>(q: Query, schema: { parse(value: unknown): T }): Promise<ListResult<T>>;
   serverNow(): Promise<number>;
   serverDoc(ref: DocumentReference): Promise<DocumentSnapshot>;
+  serverDocs(q: Query): Promise<QuerySnapshot>;
 }
 
 /** A stored plan, with the server's time as every other time of the contracts. */
@@ -89,12 +92,23 @@ export function firebaseScience(h: FirebaseScienceHelpers): ScienceApi {
         await h.createStrict([[ref, { ...plan, registeredAt: serverTimestamp() }]]);
         return StoredPlan.parse((await h.serverDoc(ref)).data());
       }),
-    listSeismicPlans: (streamId) =>
+    listSeismicPlans: (streamId, options) =>
       guard(async () => {
         const plans = collection(fs, "streams", streamId, "plans");
-        const newest = query(plans, orderBy("registeredAt", "desc"), limit(PLAN_LIMIT));
-        const r = await h.listParsed(newest, StoredPlan);
-        return { ...r, truncated: r.items.length + r.quarantine.count >= PLAN_LIMIT };
+        const from = [];
+        if (options?.cursor != null) {
+          const last = await h.serverDoc(doc(plans, options.cursor));
+          if (!last.exists()) throw new DataProviderError("invalid-argument");
+          from.push(startAfter(last));
+        }
+        const { docs } = await h.serverDocs(
+          query(plans, orderBy("registeredAt", "desc"), ...from, limit(PLAN_LIMIT)),
+        );
+        const r = parseEntries(
+          docs.map((d) => [d.id, d.data()] as const),
+          (_, value) => StoredPlan.parse(value),
+        );
+        return { ...r, nextCursor: docs.length < PLAN_LIMIT ? null : (docs.at(-1)?.id ?? null) };
       }),
     serverNow: () => guard(() => h.serverNow()),
     deleteDerived: (streamId, derivedId) =>

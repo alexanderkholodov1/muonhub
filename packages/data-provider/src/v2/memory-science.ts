@@ -5,7 +5,7 @@
  */
 import { v2 } from "@muonhub/shared";
 import { DataProviderError } from "./errors.js";
-import type { ListResult } from "./quarantine.js";
+import { emptyQuarantine, type ListResult } from "./quarantine.js";
 import { PLAN_LIMIT, byIdThenVersion, type ScienceApi } from "./science-api.js";
 
 export interface MemoryScienceHelpers {
@@ -49,10 +49,19 @@ export function memoryScience(h: MemoryScienceHelpers): ScienceApi {
       h.createDoc(`streams/${plan.streamId}/plans/${plan.id}`, stored);
       return stored;
     },
-    async listSeismicPlans(streamId) {
+    async listSeismicPlans(streamId, options) {
       const r = h.listDocs(`streams/${streamId}/plans`, v2.SeismicPlanSchema);
-      const items = r.items.sort((a, b) => b.registeredAt - a.registeredAt).slice(0, PLAN_LIMIT);
-      return { ...r, items, truncated: r.items.length + r.quarantine.count >= PLAN_LIMIT };
+      const all = r.items.sort((a, b) => b.registeredAt - a.registeredAt || (a.id < b.id ? 1 : -1));
+      const cursor = options?.cursor ?? null;
+      const start = cursor === null ? 0 : all.findIndex((p) => p.id === cursor) + 1;
+      if (cursor !== null && start === 0) throw new DataProviderError("invalid-argument");
+      const items = all.slice(start, start + PLAN_LIMIT);
+      return {
+        items,
+        // Damaged plans have no readable time to place them by: they are counted once.
+        quarantine: cursor === null ? r.quarantine : emptyQuarantine(),
+        nextCursor: items.length < PLAN_LIMIT ? null : (items.at(-1)?.id ?? null),
+      };
     },
     serverNow: async () => h.now(),
     async deleteDerived(streamId, derivedId) {

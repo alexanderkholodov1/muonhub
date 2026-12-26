@@ -10,6 +10,7 @@ import {
 } from "@muonhub/seismic";
 import {
   listPlans,
+  withOlder,
   openPlan,
   planSpan,
   readPlanData,
@@ -175,7 +176,31 @@ describe("the plan of a seismic analysis", () => {
       });
     const list = await listPlans(provider, PARTICLE, SEISMIC);
     expect(list.plans.map((p) => p.frozen.hash)).toEqual([kept.frozen.hash]);
-    expect(list).toMatchObject({ damaged: 2, ofParticle: 4, more: false });
+    expect(list).toMatchObject({ damaged: 2, ofParticle: 4, older: null });
+  });
+
+  it("reaches every plan of a stream with more than one page, once each", async () => {
+    const { store, provider } = world();
+    await registerPlan(provider, ask({ when: "past", days: 7 }));
+    const [stored] = (await provider.listSeismicPlans(PARTICLE)).items;
+    // Same time for all: the pages must not lose nor repeat those of equal time.
+    for (let i = 0; i < 230; i++) {
+      const id = i.toString(16).padStart(64, "0");
+      store.plantDoc(`streams/${PARTICLE}/plans/${id}`, { ...stored!, id, registeredAt: 5 });
+    }
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await provider.listSeismicPlans(PARTICLE, { cursor });
+      seen.push(...page.items.map((p) => p.id));
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    expect(seen).toHaveLength(231);
+    expect(new Set(seen).size).toBe(231);
+    const first = await listPlans(provider, PARTICLE, SEISMIC);
+    const both = withOlder(first, await listPlans(provider, PARTICLE, SEISMIC, first.older));
+    expect(both).toMatchObject({ ofParticle: 200 });
+    expect(both.older).not.toBeNull();
   });
 
   it("refuses a plan filed under other streams, and names its template", async () => {

@@ -53,13 +53,14 @@ export const enSeismic = {
   "seismic.plans.note":
     "The plan of each analysis is stored before its data are read, with the time of the server. Nobody can change it, and it is deleted only with its station. For the strongest evidence, choose days to come: the test can be run once they have passed. A plan listed here may not have been run, or its result not reported. The owner and the editors of a station store plans; its viewers can open and run them.",
   "seismic.plans.count": "Plans stored for these two streams: {count}.",
-  "seismic.plans.more": "There may be older ones that are not shown.",
+  "seismic.plans.more": "There may be older ones.",
   "seismic.plans.damaged":
     "Plans of this particle stream that cannot be opened (damaged, or not one of MuonHub's protocols): {count}.",
   "seismic.plans.item": "{from} to {to}. Stored {at}.",
   "seismic.plans.before": "Fixed before the data existed.",
   "seismic.plans.after": "Its days had already begun: some or all of the data existed.",
   "seismic.plans.open": "Open",
+  "seismic.plans.older": "Show older plans",
   "seismic.plans.waiting": "Can be run when its days have passed.",
   "seismic.compare.particleRate": "Particle rate",
   "seismic.compare.particleUnit": "events/min",

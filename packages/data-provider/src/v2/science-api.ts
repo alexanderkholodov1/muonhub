@@ -5,7 +5,7 @@
  * touched. The plan of a seismic analysis is stored once and never changed (spec 0115).
  */
 import type { v2 } from "@muonhub/shared";
-import type { ListResult } from "./quarantine.js";
+import type { ListResult, Page } from "./quarantine.js";
 
 export interface ScienceApi {
   /** Create-only at `stations/{stationId}/recipes/{id}_v{version}`; `already-exists` otherwise. */
@@ -25,8 +25,11 @@ export interface ScienceApi {
    * at `streams/{streamId}/plans/{id}`: a plan is never changed nor deleted.
    */
   registerSeismicPlan(plan: v2.NewSeismicPlan): Promise<v2.SeismicPlan>;
-  /** The newest plans of the particle stream (at most 100), newest first. */
-  listSeismicPlans(streamId: string): Promise<ListResult<v2.SeismicPlan>>;
+  /** The plans of the particle stream, newest first, 100 at a time; `cursor` gives the older ones. */
+  listSeismicPlans(
+    streamId: string,
+    options?: { cursor?: string | null },
+  ): Promise<Page<v2.SeismicPlan>>;
   /** The server's clock now (epoch ms), for what a wrong clock here must not decide. */
   serverNow(): Promise<number>;
   /** Removes a derived series (station owner only); raw data is not affected. */

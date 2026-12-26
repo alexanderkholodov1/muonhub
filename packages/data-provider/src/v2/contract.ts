@@ -788,6 +788,24 @@ export const CONTRACT: readonly ContractCase[] = [
       },
     ],
     [
+      "the plans older than the oldest one",
+      0,
+      async (w) => {
+        const plan = await planOf(w);
+        await w.ana.provider.registerSeismicPlan(plan);
+        const older = { cursor: plan.id };
+        return (await w.ana.provider.listSeismicPlans(plan.streamId, older)).items.length;
+      },
+    ],
+    [
+      "the plans older than one that does not exist",
+      "invalid-argument",
+      async (w) => {
+        const { streamId } = await planOf(w);
+        return w.ana.provider.listSeismicPlans(streamId, { cursor: "0".repeat(64) });
+      },
+    ],
+    [
       "the server's clock",
       true,
       async (w) => Math.abs((await w.ana.provider.serverNow()) - Date.now()) < 60_000,
