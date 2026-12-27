@@ -1,13 +1,25 @@
 # Landing directions
 
-Three working prototypes of the public landing page, different in kind. They replace nothing yet: the maintainer picks
-or corrects one before anything reaches `apps/web`.
+Working prototypes of the public landing page. They replace nothing yet: the maintainer picks or corrects one before
+anything reaches `apps/web`.
 
-| | Question it answers | How the page moves | Main gesture |
-|---|---|---|---|
-| [`knots/`](knots/README.md) | How is it kept? | sideways along a cord | pluck, tie |
-| [`fall/`](fall/README.md) | Where does it come from? | down through the air | hold, throw |
-| [`plastic/`](plastic/README.md) | How is it seen? | one table that rearranges itself | press, stack |
+## Round 2
+
+Each one starts from an idea of what MuonHub is, and everything on the page serves it.
+
+| | What MuonHub is | Main gesture |
+|---|---|---|
+| [`instrument/`](instrument/README.md) | Many small detectors, one instrument the size of the Earth | join detectors until the storm appears |
+| [`trace/`](trace/README.md) | One unbroken line from the particle to the result | follow the line, then pull it back |
+| [`table/`](table/README.md) | One laboratory table with room for any instrument | set instruments down, side by side |
+
+`shared/kit.js` holds the simulated live count and small helpers. `vendor/` holds the parts of three.js they use
+(MIT) and the land outlines (Natural Earth, public domain).
+
+## Round 1
+
+Kept to compare; none was chosen: [`knots/`](knots/README.md), [`fall/`](fall/README.md),
+[`plastic/`](plastic/README.md).
 
 See them: `node docs/design/landing-directions/serve.mjs`, then http://127.0.0.1:8765/. No build and no network needed.
 

@@ -6,19 +6,28 @@
 <title>MuonHub landing directions</title>
 <link rel="icon" href="data:,">
 <style>
-*{box-sizing:border-box;margin:0}html,body{height:100%}
-body{display:grid;grid-template-columns:repeat(3,1fr);font:600 1.1rem/1.4 system-ui,sans-serif;background:#111}
-a{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:.5rem;min-height:33vh;padding:2rem;color:#fff;text-decoration:none;background:top/cover;overflow:hidden;transition:flex .4s}
-a:before{content:"";position:absolute;inset:0;background:linear-gradient(#0000 40%,#000d 88%);transition:opacity .3s}
-a:hover:before,a:focus-visible:before{opacity:.75}
-a>*{position:relative}b{font-size:2.6rem;line-height:1}
-a:focus-visible{outline:4px solid #fff;outline-offset:-8px}
-@media(max-width:760px){body{grid-template-columns:1fr}}
+*{box-sizing:border-box;margin:0}
+body{font:500 1.05rem/1.4 system-ui,sans-serif;background:#f4f7f8;color:#10262c;padding:clamp(1rem,2.5vw,2.4rem)}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4rem}
+a{color:inherit;text-decoration:none;display:grid;gap:.3rem;align-content:start}
+img{width:100%;aspect-ratio:1463/746;object-fit:cover;border-radius:14px;box-shadow:0 10px 30px -12px #10262c66;transition:transform .25s}
+a:hover img{transform:translateY(-4px)}a:focus-visible{outline:3px solid #10262c;outline-offset:6px;border-radius:14px}
+b{font-size:1.7rem;letter-spacing:-.02em;margin-top:.6rem}
+h2{font-size:1.1rem;margin:2.6rem 0 1rem}.old{grid-template-columns:repeat(3,minmax(0,15rem))}.old b{font-size:1.1rem}
+@media(max-width:760px){main{grid-template-columns:1fr}.old{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
 <body>
-<a href="knots/" style="background-image:url(covers/knots.webp)"><b>Knots</b><span>How is it kept? The sky counted in knotted cords.</span></a>
-<a href="fall/" style="background-image:url(covers/fall.webp)"><b>The Fall</b><span>Where does it come from? Down through the air to the Andes.</span></a>
-<a href="plastic/" style="background-image:url(covers/plastic.webp)"><b>Plastic</b><span>How is it seen? Blocks of plastic that flash.</span></a>
+<main>
+<a href="instrument/"><img src="covers/instrument.webp" alt=""><b>One Instrument</b><span>Many small detectors, one instrument the size of the Earth.</span></a>
+<a href="trace/"><img src="covers/trace.webp" alt=""><b>The Trace</b><span>One unbroken line from the particle to the result.</span></a>
+<a href="table/"><img src="covers/table.webp" alt=""><b>The Open Table</b><span>One laboratory table with room for any instrument.</span></a>
+</main>
+<h2>Round 1</h2>
+<main class="old">
+<a href="plastic/"><img src="covers/plastic.webp" alt=""><b>Plastic</b></a>
+<a href="fall/"><img src="covers/fall.webp" alt=""><b>The Fall</b></a>
+<a href="knots/"><img src="covers/knots.webp" alt=""><b>Knots</b></a>
+</main>
 </body>
 </html>

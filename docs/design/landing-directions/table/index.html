@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuonHub</title>
+<meta name="description" content="MuonHub is one laboratory table for the whole world: any cosmic-ray detector can join it, and anyone can use what it records. Started at USFQ in Quito, Ecuador.">
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="../vendor/three.js">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<header class="bar">
+  <a class="name" href="#top">MuonHub</a>
+  <nav aria-label="Site">
+    <a href="/live" data-site>Live</a><a href="/network" data-site>Network</a><a href="/science" data-site>Science</a><a href="/data" data-site>Data</a><a href="/about" data-site>About</a>
+    <a class="go" href="#join">Join</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="s hero">
+    <div class="copy">
+      <h1>One laboratory table for the whole world</h1>
+      <p class="lead">Particles from space cross us day and night. On MuonHub, detectors from any place measure them side by side, and anyone can use what they record.</p>
+      <p class="acts"><button class="btn" id="add">Set a detector down</button><a class="btn thin" href="#join">Bring your own</a></p>
+      <p class="fine" id="heroSays" aria-live="polite">Move the instruments, they stay connected. Simulated readings.</p>
+    </div>
+  </section>
+
+  <section class="s" id="pairs">
+    <div class="copy">
+      <h2>Side by side they say more</h2>
+      <div class="chips" role="group" aria-label="Choose what stands beside the detector">
+        <button aria-pressed="true">A second detector</button><button aria-pressed="false">A ground sensor</button><button aria-pressed="false">A barometer</button>
+      </div>
+      <p id="pairSays" aria-live="polite"></p>
+      <p class="acts"><button class="btn" id="act"></button></p>
+      <p class="fine" id="pairFine"></p>
+    </div>
+  </section>
+
+  <section class="s" id="yours">
+    <div class="copy">
+      <h2>Yours fits too</h2>
+      <p>Built it yourself? Tell MuonHub once what each number means. From then on it speaks with all the others.</p>
+      <div class="cols" id="cols"></div>
+      <p class="say" id="yoursSays" aria-live="polite"></p>
+      <p class="fine">You can share the description, so the next person with the same detector just plugs it in. Simulated readings.</p>
+    </div>
+  </section>
+
+  <section class="s" id="world">
+    <div class="copy">
+      <h2>The table has no edge</h2>
+      <p>Each place records on its own, and here they lie on one scale. When all of them dip together, something passed over the whole Earth.</p>
+      <p class="say" id="worldSays" aria-live="polite">Press any place to set a table there.</p>
+      <canvas id="lines" width="1120" height="460" role="img" aria-label="Ten days of each table, one line for each, with the same dip on day 5"></canvas>
+      <p class="acts"><button class="btn thin" id="take">Take this record</button></p>
+      <p class="fine">Simulated tables. The first real one is at USFQ, beside Quito. Public data are CC BY 4.0.</p>
+    </div>
+  </section>
+
+  <section class="s last" id="join">
+    <div class="copy">
+      <h2>There is room for you</h2>
+      <ol>
+        <li><b>Open an account</b>It is free.</li>
+        <li><b>Place your station</b>You choose how exactly others see where it is.</li>
+        <li><b>Plug in the detector</b>CosmicWatch v2, v3X or MuNRa, or describe your own.</li>
+        <li><b>Share what you want</b>What you make public is CC BY 4.0. The rest stays yours.</li>
+      </ol>
+      <p class="acts"><a class="btn" href="/signup" data-site="the new account">Create an account</a><a class="btn thin" href="/join" data-site="the full guide">Read the guide</a></p>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>MuonHub, open science for cosmic-ray detectors. Started at LEOPARD Lab, Universidad San Francisco de Quito. Created by Alexander Kholodov.</p>
+  <nav aria-label="Footer"><a href="/docs" data-site>Documentation</a><a href="/data" data-site>Data and citation</a><a href="/privacy" data-site>Privacy</a><a href="/terms" data-site>Terms</a><a href="https://github.com/alexanderkholodov1/muonhub">Source code</a></nav>
+</footer>
+<noscript>This page needs JavaScript to draw its table.</noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>
