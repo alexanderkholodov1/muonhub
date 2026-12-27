@@ -10,4 +10,5 @@ the magnetic threshold of each place, five detectors brought to one scale, a pie
 - **For a physicist:** the noise is Poisson and falls as 1/√n; each correction is separate; the cutoff is traced.
 - **Colours:** blue `#14a5e3`, magenta `#e6006f`, on white enamel. **Type:** Geologica (SIL OFL, `fonts/`).
 - **Simulated:** every count (`record.js`). All detectors see the same 2.5% drop, a simplification stated in the code.
-- **Calculated:** `cutoff.js`, from `tools/analysis/cutoff.py` (IGRF-14, internal field, quiet day), by `source/`.
+- **Calculated:** `cutoff.js`, every ten degrees, by `source/cutoff_grid.py` with the field and rules of
+  `tools/analysis/cutoff.py` (IGRF-14, internal field, quiet day); between points it is interpolated.

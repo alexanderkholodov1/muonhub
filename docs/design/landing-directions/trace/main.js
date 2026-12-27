@@ -174,7 +174,7 @@ function drawDay() {
   const value = (f) => { const i = Math.min(BINS - 2, Math.floor(f)), u = f - i, at = (k) => lerp(lerp(raw[k].v, busy(raw[k]), a), lerp(H0[k], H1[k], a), b); return lerp(at(i), at(i + 1), u); };
   const n = BINS * 2;
   for (let i = 0; i < 8; i++) { const t = smooth(i / 8); dayPts[i].set(lerp(DAY[0], xDay(0), i / 8), lerp(LIFT, up, t), lerp(BASE, zOf(value(0)), t)); }
-  for (let i = 0; i < n; i++) dayPts[8 + i].set(xDay((i / n) * (BINS - 1)), up, zOf(value((i / n) * (BINS - 1.001))));
+  for (let i = 0; i < n; i++) dayPts[8 + i].set(xDay((i / n) * (BINS - 1)), up, zOf(value((i / n) * (BINS - 1.001))) + up); // lowered by its own height, so from the reader's angle it reads true on the axis
   for (let i = 0; i < 7; i++) { const t = smooth((i + 1) / 7); dayPts[8 + n + i].set(lerp(xDay(BINS - 1), DAY[1], (i + 1) / 7), lerp(up, LIFT, t), lerp(zOf(value(BINS - 1.001)), 0.9, t)); }
   dayLine.geometry.dispose();
   dayLine.geometry = new T.TubeGeometry(new Path(dayPts), dayPts.length - 1, R * 0.82, 7);

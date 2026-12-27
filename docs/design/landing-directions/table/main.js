@@ -305,7 +305,7 @@ const LONG = 80, places = [[cells[home], home]], paper = $("#lines"), LINE = ["#
 const tenDays = (k) => { const r = rng(400 + k), s = 100 / Math.sqrt(RATE * 3 * 3600); return Array.from({ length: LONG }, (_, i) => 100 + storm((i * 10) / LONG) * 100 + r.normal() * s); };
 const nameOf = ([c, k]) => (k === home ? "Quito" : `${Math.abs(c.lat)}°${c.lat < 0 ? "S" : "N"} ${Math.abs(c.lon)}°${c.lon < 0 ? "W" : "E"}`);
 function drawLines() {
-  const g = paper.getContext("2d"), w = paper.width, h = paper.height, last = places.slice(-5), rh = (h - 60) / last.length, L = 250, R = w - 30;
+  const g = paper.getContext("2d"), w = paper.width, h = paper.height, last = [places[0], ...places.slice(1).slice(-4)], rh = (h - 60) / last.length, L = 250, R = w - 30;
   g.clearRect(0, 0, w, h); g.textBaseline = "middle"; g.textAlign = "center"; g.font = `560 26px ${FONT}`;
   g.fillStyle = "#ffb30040"; g.fillRect(lerp(L, R, 0.41), 12, (R - L) * 0.16, h - 60);
   for (let d = 1; d <= 10; d++) { g.fillStyle = "#255856"; g.fillText(d === 1 ? "day 1" : String(d), lerp(L, R, (d - 0.5) / 10), h - 24); }

@@ -57,7 +57,7 @@ footer p{max-width:36rem}footer nav{flex-wrap:wrap;gap:.6rem 1.3rem}footer nav a
 @media(max-width:820px){
   nav a:not(.go){display:none}footer nav a:not(.go){display:inline}
   .s,.left{align-items:flex-end;justify-content:flex-start;padding:52svh 1.2rem 1.4rem}
-  .hero{padding-bottom:1rem}.s+.s{margin-top:30vh}
+  .hero{padding:49svh 1.2rem 1rem}.hero .copy{gap:.6rem}.join-dial{gap:.4rem;margin:0}.s+.s{margin-top:30vh}
   .copy{width:100%;gap:.8rem}
   .s .copy{background:linear-gradient(#c4ecfb00,#c4ecfbe6 2.4rem);margin:0 -1.2rem;padding:1.6rem 1.2rem 0;width:calc(100% + 2.4rem)}
   h1{font-size:2.35rem}h2{font-size:2.05rem}.lead{font-size:1.05rem}.big output{font-size:3rem}.big{font-size:1.2rem}
