@@ -14,11 +14,14 @@ what the detector in Quito is recording, with everything needed to trust it: val
 ## What is real
 - **Live:** the detector at USFQ, from the public v5 record, read-only (`feed.js`): 60 minutes and 240 detections at first, then only what is new,
   every ten seconds, and only while the page is seen. If it stops or cannot be reached, the page shows recorded data and says so.
-- **Recorded:** `data/record.json`, `data/minutes.bin`, `data/usfq-hourly.csv`, made by `source/bake.py` from the public v5 recordings. Nothing is corrected.
+- **Recorded:** `data/record.json`, `data/minutes.bin`, `data/usfq-hourly.csv`, `data/all-hourly.csv`, made by `source/bake.py` from the public v5 recordings. Nothing is corrected.
 - **Calculated:** the cutoff rigidity (`data/cutoff.json`, `source/cutoff_grid.py`, IGRF-14, a quiet day, every five degrees, interpolated between them);
-  the correction for dead time; the expected effect of the pressure; the position of the Sun.
+  the correction for dead time, from what the detector reports (not yet verified); the expected effect of the pressure; the position of the Sun.
 - **Ground:** relief and the section of Ecuador, `source/relief.py` and `source/profile.py`, from
   [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/): ETOPO1 (NOAA), SRTM and GMTED2010 (USGS) and others.
 - **Illustrative, and said so on the page:** the directions of arrival, the shower, the shape of the pulse, the 3 % line.
+
+A physicist's review of the text is applied. Open: the counts do not follow the air pressure, which the page asks about; and their scatter
+suggests less dead time than the detector reports.
 
 Only one station exists today. No other is drawn as if it did.

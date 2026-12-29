@@ -70,6 +70,18 @@ x -= x.mean()
 beta = float((x @ y) / (x @ x))
 error = float((y - y.mean() - beta * x).std() / math.sqrt(x @ x))
 
+# Every public recording by the hour, in one file. The medians keep a single wrong reading out of the hour's pressure. Dead
+# time is left out: the uploaded files (PLANE, COSMIC-3) hold it in another unit.
+rows = ["recording,hour_start_utc,minutes_recorded,counts,counts_per_minute,uncertainty_sqrt_n,pressure_hpa_median,temperature_c_median"]
+for r in recordings:
+    m, by_hour = minutes(profiles[r["key"]]), {}
+    for t in sorted(m):
+        by_hour.setdefault(t // 3600, []).append(m[t])
+    for h, vs in sorted(by_hour.items()):
+        n, c = len(vs), sum(v["ec"] for v in vs)
+        rows.append(f"{r['name']},{datetime.fromtimestamp(h * 3600, timezone.utc):%Y-%m-%dT%H:%MZ},{n},{c},{c / n:.3f},{math.sqrt(c) / n:.3f},{np.median([v['pr'] for v in vs]) / 100:.2f},{np.median([v['tp'] for v in vs]):.2f}")
+(OUT / "all-hourly.csv").write_text("\n".join(rows) + "\n", newline="\n")
+
 recent = times[-60:]
 events = sorted((v["ts"], v["sipm"]) for v in profiles[LIVE]["realtime"].values())[-600:]
 page = {

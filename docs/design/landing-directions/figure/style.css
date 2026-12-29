@@ -67,7 +67,7 @@ dl,dd{margin:0}
 .switch button:first-child{border-left:0}.switch button:hover{background:var(--mist)}.switch [aria-pressed=true]{background:var(--blue)!important;color:#fff}
 .switch button:focus-visible{outline-offset:-4px}
 canvas.tall{height:380px}
-.reading{border-top:1px solid var(--ink);padding-top:1rem;align-self:start}
+.reading{border-top:1px solid var(--ink);padding-top:1.5rem;align-self:start}
 .reading .value{font-size:4.6rem}
 .reading dl{margin-top:1.1rem}
 .reading dl div{border-top:1px solid var(--line);padding:.6rem 0}
@@ -82,7 +82,9 @@ canvas.tall{height:380px}
 .totals span{color:var(--soft)}
 #chart-year{height:290px}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.5rem;margin-top:2.4rem}
-.cards>div{border-top:1px solid var(--ink);padding-top:.9rem;display:flex;flex-direction:column;align-items:flex-start}
+.cards>div,.reading{--t:var(--ink);background:repeating-linear-gradient(90deg,var(--t) 0 1px,transparent 1px 10px) 0 0/100% 5px no-repeat,repeating-linear-gradient(90deg,var(--t) 0 1px,transparent 1px 50px) 0 0/100% 10px no-repeat}
+.deep .cards>div{--t:#8fb4da}
+.cards>div{border-top:1px solid var(--ink);padding-top:1.4rem;display:flex;flex-direction:column;align-items:flex-start}
 .cards p{margin:.4rem 0 1.1rem;color:var(--soft)}.cards .button{margin-top:auto}
 
 .deep{position:relative;color:#f1f6fb;background:var(--deep)}
@@ -105,7 +107,8 @@ th{font-weight:500;font-size:.8438rem;color:var(--soft);border-bottom:1px solid 
 .map figure{max-width:96rem;margin:0 auto}
 #chart-map{aspect-ratio:2.8;cursor:crosshair}
 .plate.dark{position:absolute;left:52px;bottom:64px;width:17.5rem;background:#fff;color:var(--ink);padding:.9rem 1.1rem 1rem;border:0;pointer-events:none}
-.plate.dark .value{font-size:2.9rem}
+.plate.dark.right{left:auto;right:8px}
+.plate.dark .value{font-size:2.3rem}.plate.dark h2{margin:0 0 .3rem}.means{font-size:.9688rem;line-height:1.38;margin-bottom:.8rem}
 .deep .cards>div{border-color:#8fb4da}.deep .cards p{color:#c6d8eb;margin-bottom:0}
 footer{background:#071d3c;color:#b9cde3;padding:2.4rem var(--m) 2.8rem;display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:1.2rem 3rem;font-size:.9375rem;line-height:1.45}
 footer .name{color:#fff}
@@ -114,13 +117,13 @@ footer .name{color:#fff}
 
 @media(max-width:1240px){.bar nav a:not(.button){display:none}.hero{grid-template-columns:minmax(0,30rem) 12rem 1fr;column-gap:1.5rem}}
 @media(max-width:900px){
-  .hero{height:auto;min-height:0;max-height:none;grid-template:auto/1fr;padding-top:1.4rem;row-gap:1rem}
-  .stage{position:relative;inset:auto;height:19rem;order:2}.plate{order:3}.strip{order:4;grid-column:auto}.say{order:1}
-  .lead{font-size:1.0625rem;margin-top:.9rem}.acts{margin-top:1.1rem}
+  .hero{height:auto;min-height:0;max-height:none;grid-template:auto/1fr;padding-top:1rem;row-gap:.6rem}
+  .stage{position:relative;inset:auto;height:13.5rem;order:2}.plate{order:3}.strip{order:4;grid-column:auto}.say{order:1}
+  .lead{font-size:1.0313rem;line-height:1.42;margin-top:.7rem}.acts{margin-top:1.1rem}.hero .acts{margin-top:.9rem;flex-wrap:nowrap}.hero .button{padding:.3rem .9rem;font-size:.9375rem}.hero h1{font-size:2.35rem}
   .hero .plate{display:grid;grid-template-columns:auto 1fr;gap:0 1.5rem;align-items:start}.hero .plate .tag,.hero .plate h2{grid-column:1/-1}.hero .plate dl{grid-column:2;grid-row:3/5;margin:0}.hero .plate h2{margin:.1rem 0 .5rem}
   .two,.two.even,.two.flip,.three,.cards,.map .over,footer{grid-template-columns:minmax(0,1fr)}.two.flip{gap:1.5rem}
   .cards{gap:1.6rem}.places{justify-content:flex-start}canvas.tall{height:300px}
-  #sky .over{padding:2.6rem 1.2rem 2.5rem 1.2rem}#sky h2{padding-left:3rem}.steps{width:auto;margin:34.5rem 0 0}
+  #sky .over{padding:2.6rem 1.2rem 2.5rem 1.2rem}#sky h2{padding-left:3rem}.steps{width:auto;margin:36.5rem 0 0}
   #chart-map{aspect-ratio:auto;height:330px}.plate.dark{position:static;width:auto;margin-top:.6rem}
   .now{padding-left:0;border:0;margin-left:auto}.bar nav{margin-left:0}.bar{gap:.8rem}#bar-where,#bar-unit,.bar .button{display:none}
 }

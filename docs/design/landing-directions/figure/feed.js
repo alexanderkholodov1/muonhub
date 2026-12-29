@@ -23,7 +23,7 @@ const readMinutes = (raw) => Object.entries(raw)
   .sort((a, b) => a.t - b.t);
 const readEvents = (raw) => Object.values(raw)
   .filter((v) => v?.ts > 0)
-  .map((v) => ({ ts: v.ts, mv: v.sipm ?? 0, hpa: v.pressure > 0 ? v.pressure / 100 : null, temp: v.temp ?? null }))
+  .map((v) => ({ ts: v.ts, mv: v.sipm ?? null, hpa: v.pressure > 0 ? v.pressure / 100 : null, temp: v.temp ?? null }))
   .sort((a, b) => a.ts - b.ts);
 
 let session = null, nextMinute = 0, busy = false;

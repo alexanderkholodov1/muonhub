@@ -39,6 +39,7 @@ const strip = canvas(el("strip"), (ctx, w, h) => {
   f.clip(() => {
     ctx.lineWidth = w < 700 ? 2 : 3;
     for (const e of feed.events) {
+      if (e.mv === null) continue;
       const age = now - e.ts;
       if (age < 0 || age > span * 1000) continue;
       const x = f.sx(e.ts / 1000), fresh = still.matches ? 0 : Math.max(0, 1 - age / 2500), y = f.sy(Math.max(0.21, e.mv));
@@ -50,7 +51,6 @@ const strip = canvas(el("strip"), (ctx, w, h) => {
     }
   });
   f.edge();
-  note(ctx, "Pulse, mV", f.l + 14, f.t + 16, { ground: "#ffffffd9" });
 });
 let slow = 0;
 whileSeen(el("strip"), (t) => { if (!still.matches || t - slow > 1000) { slow = t; strip.draw(); } });
@@ -68,7 +68,7 @@ onFeed(() => {
   set("p-hpa", last.hpa === null ? "not sent" : `${last.hpa.toFixed(1)} hPa`);
   set("bar-value", `${last.c} ± ${Math.round(root(last.c))}`);
   set("bar-unit", feed.live ? `counts in the minute from ${when}` : `counts in one minute, ${date}`);
-  set("strip-say", feed.live ? "Each line is one detection, as tall as its pulse of light, shown some seconds later." : `The detector ${feed.state === "quiet" ? "is not sending now" : "cannot be reached now"}. These detections were recorded on ${date}.`);
+  set("strip-say", feed.live ? "Each line is one detection, as tall as its pulse in mV, shown some seconds later." : `The detector ${feed.state === "quiet" ? "is not sending now" : "cannot be reached now"}. These detections were recorded on ${date}.`);
   set("hour-tag", feed.live ? "Recording now" : `Recorded on ${date}`);
   hour.draw(); hpa.draw(); temp.draw(); sizes.draw();
   read(null);
@@ -77,9 +77,10 @@ onFeed(() => {
 
 /* The last hour. */
 let view = "raw", picked = null;
-const deadOf = (m) => (m.dead === null ? 0 : (m.c * m.dead) / 60);
-const valueOf = (m) => (view === "raw" ? m.c : m.c / (1 - deadOf(m)));
-const errorOf = (m) => (view === "raw" ? root(m.c) : root(m.c) / (1 - deadOf(m)));
+const deadOf = (m) => (m.dead === null ? null : (m.c * m.dead) / 60);
+const corrected = (m) => view !== "raw" && m.dead !== null; // an unknown dead time is never taken as zero
+const valueOf = (m) => (corrected(m) ? m.c / (1 - deadOf(m)) : m.c);
+const errorOf = (m) => (corrected(m) ? root(m.c) / (1 - deadOf(m)) : root(m.c));
 const span = () => { const t1 = (feed.minutes.at(-1)?.t ?? 0) / 60 + 1; return [t1 - 60, t1]; };
 const minuteLabel = (v) => (feed.minutes.length ? clock(v * 60_000) : "");
 let hourFrame = null;
@@ -87,8 +88,8 @@ const hour = canvas(el("chart-hour"), (ctx, w, h) => {
   const [a, b] = span();
   const f = (hourFrame = frame(ctx, w, h, { pad: [8, 2, 28, 44], x: { min: a, max: b + 1, major: w < 600 ? 20 : 10, minor: 1, label: minuteLabel }, y: { min: 80, max: 230, major: 20, minor: 5, label: String } }));
   if (feed.minutes.length) f.clip(() => {
-    const total = feed.minutes.reduce((s, m) => s + m.c, 0) / feed.minutes.length;
-    const mean = feed.minutes.reduce((s, m) => s + valueOf(m), 0) / feed.minutes.length, e = root(total) * (mean / total);
+    const used = feed.minutes.filter((m) => view === "raw" || corrected(m)), n = used.length || 1;
+    const total = used.reduce((s, m) => s + m.c, 0) / n, mean = used.reduce((s, m) => s + valueOf(m), 0) / n, e = root(total) * (mean / total || 1);
     ctx.fillStyle = "#d9e6f3a6";
     ctx.fillRect(f.l, f.sy(mean + e), f.W, f.sy(mean - e) - f.sy(mean + e));
     ctx.strokeStyle = C.blue;
@@ -99,9 +100,9 @@ const hour = canvas(el("chart-hour"), (ctx, w, h) => {
       const x = f.sx(m.t / 60 + 0.5);
       if (view !== "raw") mark(ctx, x, f.sy(m.c), 0, { colour: C.pale, size: 2.5 });
       if (i === chosen) { ctx.strokeStyle = C.copper; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, f.t); ctx.lineTo(x, f.t + f.H); ctx.stroke(); }
-      mark(ctx, x, f.sy(valueOf(m)), root(m.c) * (f.sy(0) - f.sy(1)) * (valueOf(m) / m.c || 1), { colour: i === chosen ? C.copper : C.blue, size: i === chosen ? 4.5 : 3.25, open: view !== "raw" });
+      mark(ctx, x, f.sy(valueOf(m)), root(m.c) * (f.sy(0) - f.sy(1)) * (valueOf(m) / m.c || 1), { colour: i === chosen ? C.copper : C.blue, size: i === chosen ? 4.5 : 3.25, open: corrected(m) });
     });
-    note(ctx, `mean ${mean.toFixed(1)} ± ${(errorOf({ c: total, dead: null }) / root(feed.minutes.length) * (mean / total)).toFixed(1)}`, f.l + f.W - 16, f.t + 20, { align: "right", ground: "#fff", colour: C.blue, weight: 620 });
+    if (used.length) note(ctx, `mean ${mean.toFixed(1)} ± ${(e / root(n)).toFixed(1)}`, f.l + f.W - 16, f.t + 20, { align: "right", ground: "#fff", colour: C.blue, weight: 620 });
   });
   f.edge();
 });
@@ -109,12 +110,13 @@ function read(i) {
   picked = i;
   const m = feed.minutes[i ?? feed.minutes.length - 1];
   if (!m) return;
-  const v = Math.round(valueOf(m)), e = Math.round(errorOf(m)), f = (deadOf(m) * 100).toFixed(1);
+  const v = Math.round(valueOf(m)), e = Math.round(errorOf(m)), fixed = corrected(m), f = ((deadOf(m) ?? 0) * 100).toFixed(1);
   set("r-value", String(v)); set("r-err", `± ${e}`); set("r-e", `± ${e}`);
   set("r-time", `${clock(m.t * 1000)} to ${clock(m.t * 1000 + 60_000)}`);
-  set("r-state", view === "raw" ? "As recorded" : "Corrected for dead time");
-  set("r-state-say", view === "raw" ? "The original. MuonHub never writes over it." : `After each pulse the detector cannot hear for a moment, ${f} % of this minute. The correction is a layer on top; the pale dots are the original.`);
-  set("r-what", view === "raw" ? "Every pulse the detector registered." : "What it would have counted while always listening.");
+  set("r-state", fixed ? "Corrected for dead time" : view === "raw" ? "As recorded" : "Not corrected");
+  set("r-state-say", fixed ? `The detector reports that it could not hear for ${f} % of this minute, a figure still to be verified. The pale dots are the original.` : view === "raw" ? "The original. MuonHub never writes over it." : "The detector did not send its dead time for this minute.");
+  set("r-e-say", fixed ? "The square root of the original count, corrected in the same way." : "How much a minute varies by chance: the square root of the count.");
+  set("r-what", fixed ? "An estimate of what it would have counted while always listening." : "Every pulse the detector registered.");
   hour.draw();
 }
 const pick = (e) => {
@@ -166,7 +168,7 @@ function save(name, text) {
 }
 el("save-hour").addEventListener("click", () => {
   if (!feed.minutes.length) return toast("The hour is still loading.");
-  const rows = feed.minutes.map((m) => [new Date(m.t * 1000).toISOString().slice(0, 16) + "Z", m.c, root(m.c).toFixed(2), m.hpa?.toFixed(2) ?? "", m.temp ?? "", m.dead === null ? "" : deadOf(m).toFixed(4)].join(","));
+  const rows = feed.minutes.map((m) => [new Date(m.t * 1000).toISOString().slice(0, 16) + "Z", m.c, root(m.c).toFixed(2), m.hpa?.toFixed(2) ?? "", m.temp ?? "", deadOf(m)?.toFixed(4) ?? ""].join(","));
   save("muonhub-usfq-last-hour.csv", ["minute_start_utc,counts,uncertainty_sqrt_n,pressure_hpa,temperature_c,dead_time_fraction", ...rows].join("\n") + "\n");
   toast(`${feed.minutes.length} minutes saved, as recorded.`);
 });
@@ -200,13 +202,18 @@ const shower = (() => {
     if (i < 6) for (let c = 0; c < 2; c++) cascade(x + g() * 0.01, y - 0.2, 0.062, i < 4 ? 5 : 4);
     x = nx; y = ny;
   }
+  for (let i = 0, p = [lean(9) + 0.05, 9]; i < 5; i++) {
+    const km = 9 - ((i + 1) / 5) * (9 - FLOOR), q = [i === 4 ? 0.006 : lean(km) + 0.05 * (1 - (i + 1) / 5) + g() * 0.02, km];
+    out.push({ kind: "light", a: p, b: q });
+    p = q;
+  }
   return { out, start: [lean(TOP) + 0.12, TOP], hit: [lean(HIT), HIT] };
 })();
 const KIND = { light: ["#cfe4fa", 0.9, 0.46], core: ["#eda070", 1.5, 0.8], muon: ["#ffffff", 1.5, 0.8] };
 let skyTime = 1.6;
 const sky = canvas(el("chart-sky"), (ctx, w, h) => {
   const m = parseFloat(getComputedStyle($("#precision")).paddingLeft), narrow = w <= 900, l = narrow ? 48 : Math.max(m, (w - 1536) / 2) + 46;
-  const T = 26, B = narrow ? 640 : h - 34, H = B - T, W = w - l - (narrow ? 14 : l - 46), y = (km) => B - (km / TOP) * H;
+  const T = 26, B = narrow ? 610 : h - 34, H = B - T, W = w - l - (narrow ? 14 : l - 46), y = (km) => B - (km / TOP) * H;
   const air = ctx.createLinearGradient(0, 0, 0, h);
   for (let i = 0; i <= 12; i++) {
     const p = i / 12, km = Math.max(0, TOP * (1 - (p * h - T) / H)), d = Math.exp(-km / 8);
@@ -251,21 +258,21 @@ const sky = canvas(el("chart-sky"), (ctx, w, h) => {
     const dx = X, dy = y(FLOOR);
     ctx.fillStyle = "#fff"; ctx.fillRect(dx - 9, dy - 5, 18, 5);
     ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(dx + 14, dy - 3); ctx.lineTo(dx + (narrow ? 40 : 90), dy - 3); ctx.stroke();
-    note(ctx, "USFQ, 2,400 m", dx + (narrow ? 46 : 97), dy - 3, { colour: "#fff", weight: 640, ground: "#2b5f9ecc" });
-    note(ctx, "Most showers start here", l + 16, y(20) + 15, { colour: "#dfeaf6" });
+    note(ctx, "USFQ, 2,400 m", dx + (narrow ? 46 : 97), dy - 3, { colour: "#fff", weight: 640, ground: "#1f4f8c" });
+    note(ctx, "A typical first collision", l + 16, y(20) + 15, { colour: "#dfeaf6" });
     ctx.setLineDash([5, 4]); ctx.strokeStyle = "#ffffff8c"; ctx.beginPath(); ctx.moveTo(l + 12, y(11)); ctx.lineTo(l + (narrow ? 60 : 130), y(11)); ctx.stroke(); ctx.setLineDash([]);
-    note(ctx, "Airliners, 11 km", l + 16, y(11) + (narrow ? 13 : -13), { colour: "#dfeaf6" });
-    const keys = [["core", "protons, neutrons, pions"], ["light", "electrons and gamma rays"], ["muon", "muons"]];
-    keys.forEach(([k, s], i) => {
-      const kx = l + 16, ky = y(narrow ? 14.3 : 9.2) + i * 21;
-      ctx.globalAlpha = k === "light" ? 0.75 : 1;
-      ctx.strokeStyle = KIND[k][0]; ctx.lineWidth = k === "light" ? 1.2 : 2.4; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx + 22, ky); ctx.stroke();
-      ctx.globalAlpha = 1;
-      note(ctx, s, kx + 30, ky, { colour: "#dfeaf6", ground: narrow ? "#12356acc" : null });
-    });
+    note(ctx, narrow ? "11 km" : "Airliners, 11 km", l + 16, y(11) - 13, { colour: "#dfeaf6" });
   });
   f.edge();
-  if (!narrow) note(ctx, "Ground: a real section of Ecuador along 0.2° S. The shower is illustrative; its width is not to scale.", l, B + 17, { colour: "#dfeaf6" });
+  const keys = [["core", "protons, neutrons, pions"], ["light", "electrons and gamma rays"], ["muon", "muons"]];
+  keys.forEach(([k, s], i) => {
+    const kx = narrow ? 20 : l + 16, ky = (narrow ? B + 22 : y(9.2)) + i * 21;
+    ctx.globalAlpha = k === "light" ? 0.75 : 1;
+    ctx.strokeStyle = KIND[k][0]; ctx.lineWidth = k === "light" ? 1.2 : 2.4; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx + 22, ky); ctx.stroke();
+    ctx.globalAlpha = 1;
+    note(ctx, s, kx + 30, ky, { colour: "#dfeaf6" });
+  });
+  if (!narrow) note(ctx, "Ground: a real section along 0.2° S, from the Pacific to the Amazon. The shower is illustrative; its width is not to scale.", l, B + 17, { colour: "#dfeaf6" });
 });
 let skyLast = 0;
 whileSeen(el("chart-sky"), (t) => { if (still.matches) return; skyTime += Math.min(0.05, (t - skyLast) / 1000 || 0); skyLast = t; sky.draw(); block.draw(); });
@@ -288,20 +295,20 @@ const block = canvas(el("chart-block"), (ctx, w, h) => {
   note(ctx, "5 cm", bx + bw, by + cm + 27, { colour: "#dfeaf6", align: "right" });
   note(ctx, "sensor", bx + bw + 8, by - 9, { colour: "#eda070", align: "center" });
   const L = bx + bw + 62;
-  const f = frame(ctx, w, h, { pad: [6, 1, 25, L], x: { min: 0, max: 300, major: 100, minor: 20, label: (v) => (v === 300 ? "300 µs" : String(v)) }, y: { min: 0, max: 1.2, major: 2, minor: 0.2 }, colours: { ...DARK, ink: "#ffffffb8", soft: "#dfeaf6" }, grid: false, ground: false });
+  const f = frame(ctx, w, h, { pad: [6, 1, 25, L], x: { min: 0, max: 300, major: 100, minor: 20, label: (v) => (v ? `${v} µs` : "0") }, y: { min: 0, max: 1.2, major: 2, minor: 0.2 }, colours: { ...DARK, ink: "#ffffffb8", soft: "#dfeaf6" }, grid: false, ground: false });
   f.clip(() => {
     ctx.setLineDash([5, 3]); ctx.strokeStyle = "#eda070"; ctx.lineWidth = 2; ctx.beginPath();
     for (let t = 0; t <= 300; t += 2) { const v = t < 30 ? 0 : (1 - Math.exp(-(t - 30) / 6)) * Math.exp(-(t - 30) / 100); ctx.lineTo(f.sx(t), f.sy(v)); }
     ctx.stroke(); ctx.setLineDash([]);
   });
-  note(ctx, "Pulse, illustrative", f.l + f.W - 10, f.t + 14, { colour: "#dfeaf6", align: "right" });
+  note(ctx, f.W > 215 ? "After the electronics, illustrative" : "Illustrative", f.l + f.W - 10, f.t + 14, { colour: "#dfeaf6", align: "right" });
   f.edge();
 });
 function latest() {
   const e = feed.events.findLast?.((v) => v.ts <= (shownNow() ?? Infinity)) ?? feed.events.at(-1);
   if (!e) return;
   const m = feed.minutes.at(-1), cells = $("#row tbody tr").children;
-  [`${clock(e.ts, true)}.${String(e.ts % 1000).padStart(3, "0")}`, `${e.mv} mV`, `${(e.hpa ?? m?.hpa)?.toFixed(1) ?? "not sent"} hPa`, `${(e.temp ?? m?.temp)?.toFixed(1) ?? "not sent"} °C`].forEach((s, i) => { if (cells[i].textContent !== s) cells[i].textContent = s; });
+  [`${clock(e.ts, true)}.${String(e.ts % 1000).padStart(3, "0")}`, e.mv === null ? "not sent" : `${e.mv} mV`, `${(e.hpa ?? m?.hpa)?.toFixed(1) ?? "not sent"} hPa`, `${(e.temp ?? m?.temp)?.toFixed(1) ?? "not sent"} °C`].forEach((s, i) => { if (cells[i].textContent !== s) cells[i].textContent = s; });
   set("row-say", feed.live ? "This is the latest one from Quito, as it was recorded." : `This one was recorded in Quito on ${day(e.ts)}.`);
 }
 setInterval(() => { if (!document.hidden) latest(); }, 1000);
@@ -412,8 +419,8 @@ const year = canvas(el("chart-year"), (ctx, w, h) => {
     const row = f.H / n, y = f.t + row * i, now = i === 0 && feed.live;
     ctx.fillStyle = i === 0 ? C.copper : C.blue;
     r.days.forEach((p, d) => { if (p) { const s = Math.max(1.5, (p / 100) * (row - 14)), x = f.sx(d); ctx.fillRect(x, y + row - 7 - s, Math.max(1.5, f.sx(d + 1) - x + 0.3), s); } });
-    note(ctx, r.name, L - 10, y + row / 2 - (now ? 8 : 0), { align: "right", colour: C.ink, weight: 620 });
-    if (now) note(ctx, "recording now", L - 10, y + row / 2 + 9, { align: "right", colour: C.copper });
+    note(ctx, i === 0 ? "USFQ, Quito" : r.name, L - 10, y + row / 2 - (i === 0 ? 8 : 0), { align: "right", colour: C.ink, weight: 620 });
+    if (i === 0) note(ctx, now ? "recording now" : r.name, L - 10, y + row / 2 + 9, { align: "right", colour: C.copper });
     if (w >= 700) note(ctx, `${(r.counts / 1e6).toFixed(r.counts < 1e6 ? 2 : 1)} million`, f.l + f.W + 12, y + row / 2, { colour: C.ink });
   });
   f.edge();
@@ -454,6 +461,12 @@ let field = null, mapFrame = null;
 fetch("data/cutoff.json").then((r) => r.json()).then((g) => {
   grid = g;
   field = Array.from({ length: NORTH - SOUTH + 1 }, (_, a) => Array.from({ length: 361 }, (_, o) => rigidity(SOUTH + a, o - 180)));
+  // The lines are drawn from means over 5 degrees, so that the calculation's own steps do not make false islands.
+  for (let pass = 0; pass < 2; pass++) field = field.map((row, a) => row.map((_, o) => {
+    let sum = 0, n = 0;
+    for (let i = Math.max(0, a - 2); i <= Math.min(field.length - 1, a + 2); i++) for (let j = -2; j <= 2; j++) { sum += field[i][(o + j + 360) % 360]; n++; }
+    return sum / n;
+  }));
   map.draw(); tellSpot();
 });
 const map = canvas(el("chart-map"), (ctx, w, h) => {
@@ -467,10 +480,10 @@ const map = canvas(el("chart-map"), (ctx, w, h) => {
       ctx.drawImage(relief, (west + 180) * k, (90 - NORTH) * k, wide * k, (NORTH - SOUTH) * k, f.l, f.t, f.W, f.H);
       ctx.fillStyle = "#0b2a5524"; ctx.fillRect(f.l, f.t, f.W, f.H);
     }
+    const labels = [];
     if (field) {
       for (let level = 2; level <= 16; level += 2) {
         ctx.beginPath();
-        const labels = [];
         for (let a = 0; a < NORTH - SOUTH; a++) for (let o = 0; o < 360; o++) {
           const p = [field[a][o], field[a][o + 1], field[a + 1][o + 1], field[a + 1][o]], cut = [];
           for (let s = 0; s < 4; s++) {
@@ -479,15 +492,15 @@ const map = canvas(el("chart-map"), (ctx, w, h) => {
             const t = (level - u) / (v - u), [dx, dy] = [[t, 0], [1, t], [1 - t, 1], [0, 1 - t]][s];
             cut.push([f.sx(o - 180 + dx), f.sy(SOUTH + a + dy)]);
           }
-          for (let c = 0; c + 1 < cut.length; c += 2) { ctx.moveTo(...cut[c]); ctx.lineTo(...cut[c + 1]); if ((o - 180) % 90 === (level % 4 ? -25 : 20)) labels.push(cut[c]); }
+          for (let c = 0; c + 1 < cut.length; c += 2) { ctx.moveTo(...cut[c]); ctx.lineTo(...cut[c + 1]); if ((o - 180) % 90 === (level % 4 ? -25 : 20)) labels.push([...cut[c], level]); }
         }
         ctx.strokeStyle = "#0b2a5580"; ctx.lineWidth = 3.2; ctx.stroke();
         ctx.strokeStyle = "#fff"; ctx.lineWidth = level % 4 ? 0.9 : 1.6; ctx.stroke();
-        for (const [x, y] of labels) if (x > f.l + 20 && x < f.l + f.W - 20 && y > f.t + 14 && y < f.t + f.H - 14) note(ctx, String(level), x, y, { colour: "#fff", ground: "#123f7ce6", align: "center", weight: 640 });
       }
     }
     const qx = f.sx(QUITO.lon), qy = f.sy(QUITO.lat), x = f.sx(spot.lon), y = f.sy(spot.lat);
     ctx.strokeStyle = C.copper; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, f.t); ctx.lineTo(x, f.t + f.H); ctx.moveTo(f.l, y); ctx.lineTo(f.l + f.W, y); ctx.stroke();
+    for (const [lx, ly, level] of labels) if (lx > f.l + 20 && lx < f.l + f.W - 20 && ly > f.t + 14 && ly < f.t + f.H - 14 && Math.hypot(lx - x, ly - y) > 24) note(ctx, String(level), lx, ly, { colour: "#fff", ground: "#123f7c", align: "center", weight: 640 });
     ctx.fillStyle = C.copper; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(qx, qy, 6, 0, 7); ctx.fill(); ctx.stroke();
     if (spot.name !== "Quito") note(ctx, "USFQ", qx - 14, qy, { align: "right", colour: "#fff", ground: "#b05a26", weight: 640 });
     ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.stroke();
@@ -500,7 +513,12 @@ function tellSpot() {
   const far = 6371 * Math.acos(Math.min(1, Math.sin(spot.lat * R) * Math.sin(QUITO.lat * R) + Math.cos(spot.lat * R) * Math.cos(QUITO.lat * R) * Math.cos((spot.lon - QUITO.lon) * R)));
   const where = `${Math.abs(spot.lat).toFixed(1)}° ${spot.lat < 0 ? "S" : "N"}, ${Math.abs(spot.lon).toFixed(1)}° ${spot.lon < 0 ? "W" : "E"}`;
   const box = el("spot");
-  box.innerHTML = `<h2></h2><p class="value"><b></b><span>GV</span></p><p class="unit">gigavolts needed to arrive from above</p><dl><div><dt>At USFQ, Quito</dt><dd>${grid.quito.toFixed(1)} GV</dd></div><div><dt>${here ? "Stations here" : "Nearest station"}</dt><dd>${here ? "USFQ, recording" : `${fmt(Math.round(far / 10) * 10)} km away`}</dd></div></dl>`;
+  box.classList.toggle("right", spot.lon < -80); // never over the chosen place
+  box.innerHTML = `<h2></h2><p class="means"></p><p class="value"><b></b><span>GV</span></p><p class="unit">gigavolts a cosmic ray needs to reach the air from straight above</p><dl><div><dt>At USFQ, Quito</dt><dd>${grid.quito.toFixed(1)} GV</dd></div><div><dt>${here ? "Stations here" : "Nearest station"}</dt><dd>${here ? "USFQ, recording" : `${fmt(Math.round(far / 10) * 10)} km away`}</dd></div></dl>`;
+  const gap = v - grid.quito;
+  box.querySelector(".means").textContent = here ? "The first station is here. A second detector nearby would let each check the other."
+    : Math.abs(gap) < 1 ? "Almost the same cosmic rays arrive as in Quito, so two stations could check each other."
+    : gap < 0 ? "Weaker cosmic rays arrive here that the Earth's field keeps away from Quito." : "The Earth's field lets even fewer cosmic rays through than in Quito. Only the stronger ones arrive.";
   box.querySelector("h2").textContent = spot.name ?? where;
   box.querySelector("b").textContent = v < 0.5 ? "under 0.5" : v.toFixed(1);
   document.querySelectorAll(".places button").forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === spot.name)));
