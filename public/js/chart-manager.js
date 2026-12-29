@@ -352,6 +352,9 @@ const ChartManager = (() => {
             return;
         }
 
+        // Only the last minutes are loaded on opening; longer views need the rest.
+        if (typeof _globalTimeRange !== 'number' || _globalTimeRange > 15) DataManager.loadFullHistory();
+
         const allData = DataManager.getAllData();
         if (!allData.length && !_isStackedMode && !isRtRange) return;
 

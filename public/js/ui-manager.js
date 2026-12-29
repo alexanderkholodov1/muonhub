@@ -58,6 +58,8 @@ const UIManager = (() => {
         document.querySelectorAll('.time-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.range === String(range));
         });
+        const mobile = document.getElementById('timeRangeMobile');
+        if (mobile) mobile.value = String(range);
     }
 
     // ─── Settings Modal ─────────────────────────────────────────────────
@@ -118,7 +120,8 @@ const UIManager = (() => {
     }
 
     // ─── Custom Range Picker ────────────────────────────────────────────
-    function openCustomRange() {
+    async function openCustomRange() {
+        await DataManager.loadFullHistory(); // its first and last dates fill the form
         const modal = document.getElementById('customRangeModal');
         modal.classList.add('active');
 

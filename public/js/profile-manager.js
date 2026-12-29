@@ -17,7 +17,19 @@ const ProfileManager = (() => {
     /** Cache of all loaded profiles — metadata only (no sessions/realtime). */
     let _allProfiles = {};
 
+    /** The live profile is preferred once, when the page opens; later reloads keep the current one. */
+    let _opened = false;
+
     function getAllProfiles() { return _allProfiles; }
+
+    /** Id of the public profile receiving data now (the newest if several), or ''. */
+    function _findLiveProfile(items) {
+        const newestFirst = items
+            .filter(({ vis, profile }) => vis === 'public' &&
+                Date.now() - (profile.latest?.ts || 0) * 1000 < PERF.REALTIME_RETENTION_MS)
+            .sort((a, b) => b.profile.latest.ts - a.profile.latest.ts);
+        return newestFirst[0]?.id || '';
+    }
 
     // ─── Load & Populate Dropdown ───────────────────────────────────────
     /**
@@ -63,7 +75,7 @@ const ProfileManager = (() => {
             const profileKeys = Object.keys(keysObj);
 
             // Step 2: Fetch only metadata for each profile (parallel)
-            const META_FIELDS = ['name', 'visibility', 'ownerUid', 'ownerEmail', 'ownerName', 'sharedWith', 'meta'];
+            const META_FIELDS = ['name', 'visibility', 'ownerUid', 'ownerEmail', 'ownerName', 'sharedWith', 'meta', 'latest'];
             const profiles = {};
 
             await Promise.all(profileKeys.map(async (key) => {
@@ -134,20 +146,22 @@ const ProfileManager = (() => {
         });
         _addOpts(buckets.mine); _addOpts(buckets.shared); _addOpts(buckets.pub);
 
-        // Populate sidebar tree
-        _populateTree(buckets);
-
-        // Restore saved selection
+        // Choose the profile: the one on screen, else (on opening the page) the live
+        // one, else the saved one. Live goes before saved because automatic choices
+        // are saved too, which kept returning visitors on inactive profiles.
         const saved = localStorage.getItem('munra_profile');
         const all = [...buckets.mine, ...buckets.shared, ...buckets.pub];
         const accessible = Object.fromEntries(all.map(i => [i.id, 1]));
 
-        let profileId = '';
-        if (saved && accessible[saved]) {
-            profileId = saved;
-        } else {
-            profileId = buckets.mine[0]?.id || buckets.shared[0]?.id || buckets.pub[0]?.id || '';
-        }
+        const current = DataManager.getCurrentProfile();
+        const profileId = (accessible[current] && current)
+            || (!_opened && _findLiveProfile(all))
+            || (accessible[saved] && saved)
+            || all[0]?.id || '';
+        _opened = true;
+
+        // Populate sidebar tree
+        _populateTree(buckets, profileId);
 
         if (profileId) {
             if (select) select.value = profileId;
@@ -156,9 +170,7 @@ const ProfileManager = (() => {
     }
 
     /** Build sidebar tree items for each section. */
-    function _populateTree(buckets) {
-        const curProfile = DataManager.getCurrentProfile();
-
+    function _populateTree(buckets, curProfile) {
         const fillSection = (sectionId, countId, items) => {
             const section = document.getElementById(sectionId);
             const countEl = document.getElementById(countId);
@@ -201,9 +213,6 @@ const ProfileManager = (() => {
                     document.querySelectorAll('.tree-item.active').forEach(el => el.classList.remove('active'));
                     div.classList.add('active');
                     selectProfile(id);
-                    // Update stat
-                    const statName = document.getElementById('statProfileName');
-                    if (statName) statName.textContent = name;
                 });
 
                 body.appendChild(div);
@@ -230,6 +239,9 @@ const ProfileManager = (() => {
     function selectProfile(id) {
         localStorage.setItem('munra_profile', id);
         _trackRecent(id);
+        const statName = document.getElementById('statProfileName');
+        const profile = _allProfiles[id];
+        if (statName) statName.textContent = profile?.name || profile?.meta?.name || id || 'None';
         DataManager.subscribeToProfile(id);
     }
 

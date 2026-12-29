@@ -25,9 +25,15 @@ const DataManager = (() => {
     let _realtimeData = [];       // last N realtime entries
     let _latestData = null;
     let _hasRealtimeData = false; // true when profile has realtime entries
+    let _lastRealtimeTs = 0;      // newest realtime timestamp (ms) of this profile
+    let _realtimeLoaded = false;  // true once the initial realtime backlog has arrived
+    let _subscribedDb = null;     // database instance the current listeners belong to
 
     // Firebase listener refs (so we can .off() cleanly)
-    let _sessionRef = null;
+    let _sessionRef = null;       // whole history, only once something needs it
+    let _historyPromise = null;
+    let _recentRefs = new Map();  // session id → query of its last minutes
+    let _lastSessionCheck = 0;
     let _realtimeRef = null;
     let _latestRef = null;
 
@@ -48,11 +54,14 @@ const DataManager = (() => {
     function getSessionsData()   { return _sessionsData; }
     function getCurrentProfile() { return _currentProfile; }
     function hasRealtimeData()   { return _hasRealtimeData; }
+    /** False while the initial backlog is still arriving: too early to judge freshness. */
+    function isRealtimeLoaded()  { return _realtimeLoaded; }
 
     /** Returns the timestamp (ms) of the most recent realtime entry, or 0 */
     function getLastRealtimeTimestamp() {
-        if (!_realtimeData.length) return 0;
-        return _realtimeData[_realtimeData.length - 1].ts;
+        // Not the last array element: entries can arrive out of order (e.g. the SDK
+        // re-adds old ones when a read-only visitor's cleanup is denied).
+        return _realtimeData.length ? _lastRealtimeTs : 0;
     }
 
     /** Returns true if realtime data exists but is older than PERF.REALTIME_RETENTION_MS */
@@ -87,18 +96,20 @@ const DataManager = (() => {
      * Subscribe to a profile's data in Firebase.
      * Uses efficient listeners to minimize bandwidth:
      *   • latest: .on('value') — tiny payload, always needed
-     *   • sessions: child_added/changed/removed — only new/changed data
+     *   • sessions: the last minutes; the whole history only on demand
      *   • realtime: child_added — only new entries, not full re-download
      */
     function subscribeToProfile(profileId) {
         const db = FirebaseManager.getDb();
         if (!db || !profileId) return;
 
-        // Unsub previous
-        _unsubscribe();
+        // Already listening: resubscribing would download everything again.
+        if (profileId === _currentProfile && db === _subscribedDb) return;
+
+        // Unsub previous and drop its data, so two profiles never mix.
+        disconnect();
         _currentProfile = profileId;
-        _sessionsData = {};
-        _allData = [];
+        _subscribedDb = db;
 
         const base = db.ref(`profiles/${profileId}`);
 
@@ -106,29 +117,14 @@ const DataManager = (() => {
         _latestRef = base.child('latest');
         _latestRef.on('value', snap => {
             _latestData = snap.val();
-            if (_latestData) _updateLiveStatus(_latestData);
+            if (_latestData) {
+                _updateLiveStatus(_latestData);
+                _followNewSession(_latestData.ts);
+            }
         });
 
-        // ── Sessions (minute data) — incremental via child events ──
-        // child_added fires once per existing session, then for new ones.
-        // child_changed fires when minutes are added to a session.
-        // This avoids re-downloading ALL sessions on every change.
-        _sessionRef = base.child('sessions');
-
-        _sessionRef.on('child_added', snap => {
-            _sessionsData[snap.key] = snap.val();
-            _scheduleRebuild();
-        });
-
-        _sessionRef.on('child_changed', snap => {
-            _sessionsData[snap.key] = snap.val();
-            _scheduleRebuild();
-        });
-
-        _sessionRef.on('child_removed', snap => {
-            delete _sessionsData[snap.key];
-            _scheduleRebuild();
-        });
+        // ── Minute data — only the last minutes; see loadFullHistory() ──
+        _loadRecentMinutes();
 
         // ── Realtime — incremental via child_added ──
         // OLD: .on('value') re-downloaded ALL 500 entries on every new event
@@ -146,6 +142,7 @@ const DataManager = (() => {
                 if (val) {
                     _realtimeData.push(val);
                     _hasRealtimeData = true;
+                    _lastRealtimeTs = Math.max(_lastRealtimeTs, val.ts || 0);
                     // Lightweight notify — debounced via chart throttle
                     _notifyRealtime();
                 }
@@ -160,12 +157,89 @@ const DataManager = (() => {
                     if (!_realtimeData.length) _hasRealtimeData = false;
                 }
             });
+
+        // Same query as above, so nothing extra is downloaded; 'value' fires after
+        // the whole initial backlog has been delivered through child_added.
+        _realtimeRef.orderByChild('ts').limitToLast(PERF.REALTIME_LIMIT)
+            .once('value', () => {
+                _realtimeLoaded = true;
+                _notifyRealtime();
+            }, err => console.warn('[DataManager] realtime unavailable:', err.message));
+    }
+
+    /**
+     * Listen to the last minutes of each session. Listening to 'sessions' would
+     * download the whole history (several MB); a shallow read gives only the ids.
+     */
+    async function _loadRecentMinutes() {
+        const profileId = _currentProfile, db = _subscribedDb;
+        const isCurrent = () => profileId === _currentProfile && db === _subscribedDb && !_historyPromise;
+        _lastSessionCheck = Date.now();
+        try {
+            const dbUrl = localStorage.getItem('munra_firebase_url') || DEFAULT_FIREBASE_URL;
+            const res = await fetch(`${dbUrl}/profiles/${encodeURIComponent(profileId)}/sessions.json?shallow=true`);
+            if (!res.ok) throw new Error(`Shallow query failed: ${res.status}`);
+            const ids = Object.keys(await res.json() || {});
+            if (!isCurrent()) return;
+            ids.filter(id => !_recentRefs.has(id)).forEach(id => {
+                const query = db.ref(`profiles/${profileId}/sessions/${id}/minutes`)
+                    .orderByKey().limitToLast(PERF.RECENT_MINUTES);
+                _recentRefs.set(id, query);
+                const minutes = {};
+                _sessionsData[id] = { minutes };
+                const save = snap => { minutes[snap.key] = snap.val(); _scheduleRebuild(); };
+                query.on('child_added', save);
+                query.on('child_changed', save);
+                query.on('child_removed', snap => { delete minutes[snap.key]; _scheduleRebuild(); });
+            });
+            _scheduleRebuild();
+        } catch (err) {
+            console.warn('[DataManager] recent minutes unavailable, loading all:', err);
+            if (isCurrent()) loadFullHistory();
+        }
+    }
+
+    /** Live data without new minutes means that a new session started: look for it, at most once a minute. */
+    function _followNewSession(latestTs) {
+        if (_historyPromise || Date.now() - _lastSessionCheck < 60_000) return;
+        const lastMinute = _allData.length ? _allData[_allData.length - 1].timestamp : 0;
+        if (latestTs - lastMinute > 180) _loadRecentMinutes();
+    }
+
+    /**
+     * Load every minute of the current profile, once, and keep it updated.
+     * Only for what needs it: ranges over 15m, custom range and export.
+     */
+    function loadFullHistory() {
+        if (_historyPromise) return _historyPromise;
+        if (!_subscribedDb) return Promise.resolve();
+        UIManager.showToast('Loading history…', 'info');
+
+        _recentRefs.forEach(query => query.off());
+        _recentRefs.clear();
+        _sessionRef = _subscribedDb.ref(`profiles/${_currentProfile}/sessions`);
+
+        // child events: a new minute does not download every session again.
+        const save = snap => { _sessionsData[snap.key] = snap.val(); _scheduleRebuild(); };
+        _sessionRef.on('child_added', save);
+        _sessionRef.on('child_changed', save);
+        _sessionRef.on('child_removed', snap => {
+            delete _sessionsData[snap.key];
+            _scheduleRebuild();
+        });
+        // 'value' fires after every child_added of the initial load.
+        _historyPromise = _sessionRef.once('value').then(() => _rebuildAllData());
+        _historyPromise.catch(err => UIManager.showToast('Error loading history: ' + err.message, 'error'));
+        return _historyPromise;
     }
 
     /** Remove all Firebase listeners for the current profile. */
     function _unsubscribe() {
         if (_latestRef)   { _latestRef.off();   _latestRef = null; }
         if (_sessionRef)  { _sessionRef.off();  _sessionRef = null; }
+        _historyPromise = null;
+        _recentRefs.forEach(query => query.off());
+        _recentRefs.clear();
         if (_realtimeRef) { _realtimeRef.off(); _realtimeRef = null; }
         if (_rebuildTimer) { clearTimeout(_rebuildTimer); _rebuildTimer = null; }
     }
@@ -283,6 +357,9 @@ const DataManager = (() => {
         _realtimeData = [];
         _latestData = null;
         _hasRealtimeData = false;
+        _lastRealtimeTs = 0;
+        _realtimeLoaded = false;
+        _subscribedDb = null;
     }
 
     /**
@@ -292,6 +369,7 @@ const DataManager = (() => {
      */
     function pushLocalRealtime(point) {
         _realtimeData.push(point);
+        _lastRealtimeTs = Math.max(_lastRealtimeTs, point.ts || 0);
         // Time-based cleanup: remove entries older than 8 minutes
         const cutoff = Date.now() - PERF.REALTIME_RETENTION_MS;
         while (_realtimeData.length > 0 && _realtimeData[0].ts < cutoff) {
@@ -310,11 +388,13 @@ const DataManager = (() => {
         getCurrentProfile,
         getStorageStats,
         hasRealtimeData,
+        isRealtimeLoaded,
         getLastRealtimeTimestamp,
         isRealtimeExpired,
         onChange,
         onRealtimeChange,
         subscribeToProfile,
+        loadFullHistory,
         disconnect,
         downsample,
         pushLocalRealtime

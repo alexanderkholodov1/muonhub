@@ -1,7 +1,7 @@
 # MunHub — Cosmic Ray Monitoring Platform (v5, production)
 
 <div align="center">
-  <img src="https://img.shields.io/badge/version-5.4.2--rc-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-5.4.6-blue" alt="Version">
   <img src="https://img.shields.io/badge/status-production-brightgreen" alt="Production">
   <img src="https://img.shields.io/badge/firebase-hosting-orange" alt="Firebase Hosting">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
