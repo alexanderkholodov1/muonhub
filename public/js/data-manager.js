@@ -25,6 +25,9 @@ const DataManager = (() => {
     let _realtimeData = [];       // last N realtime entries
     let _latestData = null;
     let _hasRealtimeData = false; // true when profile has realtime entries
+    let _lastRealtimeTs = 0;      // newest realtime timestamp (ms) of this profile
+    let _realtimeLoaded = false;  // true once the initial realtime backlog has arrived
+    let _subscribedDb = null;     // database instance the current listeners belong to
 
     // Firebase listener refs (so we can .off() cleanly)
     let _sessionRef = null;
@@ -48,11 +51,14 @@ const DataManager = (() => {
     function getSessionsData()   { return _sessionsData; }
     function getCurrentProfile() { return _currentProfile; }
     function hasRealtimeData()   { return _hasRealtimeData; }
+    /** False while the initial backlog is still arriving: too early to judge freshness. */
+    function isRealtimeLoaded()  { return _realtimeLoaded; }
 
     /** Returns the timestamp (ms) of the most recent realtime entry, or 0 */
     function getLastRealtimeTimestamp() {
-        if (!_realtimeData.length) return 0;
-        return _realtimeData[_realtimeData.length - 1].ts;
+        // Not the last array element: entries can arrive out of order (e.g. the SDK
+        // re-adds old ones when a read-only visitor's cleanup is denied).
+        return _realtimeData.length ? _lastRealtimeTs : 0;
     }
 
     /** Returns true if realtime data exists but is older than PERF.REALTIME_RETENTION_MS */
@@ -94,11 +100,13 @@ const DataManager = (() => {
         const db = FirebaseManager.getDb();
         if (!db || !profileId) return;
 
-        // Unsub previous
-        _unsubscribe();
+        // Already listening: resubscribing would download everything again.
+        if (profileId === _currentProfile && db === _subscribedDb) return;
+
+        // Unsub previous and drop its data, so two profiles never mix.
+        disconnect();
         _currentProfile = profileId;
-        _sessionsData = {};
-        _allData = [];
+        _subscribedDb = db;
 
         const base = db.ref(`profiles/${profileId}`);
 
@@ -146,6 +154,7 @@ const DataManager = (() => {
                 if (val) {
                     _realtimeData.push(val);
                     _hasRealtimeData = true;
+                    _lastRealtimeTs = Math.max(_lastRealtimeTs, val.ts || 0);
                     // Lightweight notify — debounced via chart throttle
                     _notifyRealtime();
                 }
@@ -160,6 +169,14 @@ const DataManager = (() => {
                     if (!_realtimeData.length) _hasRealtimeData = false;
                 }
             });
+
+        // Same query as above, so nothing extra is downloaded; 'value' fires after
+        // the whole initial backlog has been delivered through child_added.
+        _realtimeRef.orderByChild('ts').limitToLast(PERF.REALTIME_LIMIT)
+            .once('value', () => {
+                _realtimeLoaded = true;
+                _notifyRealtime();
+            }, err => console.warn('[DataManager] realtime unavailable:', err.message));
     }
 
     /** Remove all Firebase listeners for the current profile. */
@@ -283,6 +300,9 @@ const DataManager = (() => {
         _realtimeData = [];
         _latestData = null;
         _hasRealtimeData = false;
+        _lastRealtimeTs = 0;
+        _realtimeLoaded = false;
+        _subscribedDb = null;
     }
 
     /**
@@ -292,6 +312,7 @@ const DataManager = (() => {
      */
     function pushLocalRealtime(point) {
         _realtimeData.push(point);
+        _lastRealtimeTs = Math.max(_lastRealtimeTs, point.ts || 0);
         // Time-based cleanup: remove entries older than 8 minutes
         const cutoff = Date.now() - PERF.REALTIME_RETENTION_MS;
         while (_realtimeData.length > 0 && _realtimeData[0].ts < cutoff) {
@@ -310,6 +331,7 @@ const DataManager = (() => {
         getCurrentProfile,
         getStorageStats,
         hasRealtimeData,
+        isRealtimeLoaded,
         getLastRealtimeTimestamp,
         isRealtimeExpired,
         onChange,

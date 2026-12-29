@@ -7,9 +7,9 @@
  * NO application logic belongs here — only values and references.
  */
 
-const APP_VERSION = '5.4.2-rc';
+const APP_VERSION = '5.4.6';
 const APP_NAME    = 'MunHub';
-const APP_BUILD   = 'Jul 2026';
+const APP_BUILD   = 'Dec 2026';
 
 // ─── Firebase ───────────────────────────────────────────────────────────────
 // munhub-1 web app config. The web apiKey is PUBLIC (shipped to the browser; protected by

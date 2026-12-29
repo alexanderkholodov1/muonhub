@@ -39,8 +39,10 @@ document.addEventListener('DOMContentLoaded', () => {
     ChartManager.init();
 
     ChartManager.setStackedMode(savedStacked);
-    const range = savedRange === 'all' || savedRange === 'custom'
+    let range = savedRange === 'all' || savedRange === 'custom'
         ? savedRange : parseInt(savedRange) || 15;
+    // 1m/5m need live data, which has not arrived yet: start at 15m (see _openInLiveView).
+    if (range === 1 || range === 5) range = 15;
     ChartManager.setTimeRange(range);
     UIManager.highlightTimeButton(range);
 
@@ -53,12 +55,28 @@ document.addEventListener('DOMContentLoaded', () => {
         const r = ChartManager.getTimeRange();
         if (r === 1 || r === 5) ChartManager.scheduleUpdate();
         _updateRealtimeButtonStates();
+        _openInLiveView();
     });
+
+    function _showRange(r) {
+        ChartManager.setTimeRange(r);
+        UIManager.highlightTimeButton(r);
+        _updateGlobalRtButton();
+    }
+
+    /** Once per page: if the first profile is live, show it in 5m, unless a range was already picked. */
+    let _rangeDecided = false;
+    function _openInLiveView() {
+        if (_rangeDecided || !DataManager.isRealtimeLoaded()) return;
+        _rangeDecided = true;
+        if (DataManager.hasRealtimeData() && !DataManager.isRealtimeExpired()) _showRange(5);
+    }
 
     /** Disable 1m/5m buttons when no realtime data or data is stale */
     function _updateRealtimeButtonStates() {
+        if (!DataManager.isRealtimeLoaded()) return; // backlog still arriving
         const hasRT = DataManager.hasRealtimeData();
-        const expired = DataManager.isRealtimeExpired ? DataManager.isRealtimeExpired() : false;
+        const expired = DataManager.isRealtimeExpired();
         const available = hasRT && !expired;
         document.querySelectorAll('.time-btn').forEach(btn => {
             const r = btn.dataset.range;
@@ -67,14 +85,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 btn.title = available ? '' : (expired ? 'Real-time data is stale. Reconnect detector.' : 'Enable real-time data when connecting a detector');
             }
         });
-        if (expired) {
+        if (!available) {
             const curRange = ChartManager.getTimeRange();
             if (curRange === 1 || curRange === 5) {
-                UIManager.showToast('Real-time data expired. Switching to 15m view.', 'info');
-                document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
-                const btn15 = document.querySelector('.time-btn[data-range="15"]');
-                if (btn15) btn15.classList.add('active');
-                ChartManager.setTimeRange(15);
+                UIManager.showToast(`${expired ? 'Real-time data expired' : 'No real-time data'}. Switching to 15m view.`, 'info');
+                _showRange(15);
             }
         }
     }
@@ -278,9 +293,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.time-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const r = btn.dataset.range;
+            _rangeDecided = true;
             if (r === 'custom') { UIManager.openCustomRange(); return; }
-            document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
+            UIManager.highlightTimeButton(r);
             ChartManager.setTimeRange(r === 'all' ? 'all' : parseInt(r));
             _updateGlobalRtButton();
         });
@@ -436,6 +451,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (timeRangeMobile) {
         timeRangeMobile.addEventListener('change', () => {
             const r = timeRangeMobile.value;
+            _rangeDecided = true;
             if (r === 'custom') { UIManager.openCustomRange(); return; }
             document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
             const matchBtn = document.querySelector(`.time-btn[data-range="${r}"]`);

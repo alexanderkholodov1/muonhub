@@ -58,6 +58,8 @@ const UIManager = (() => {
         document.querySelectorAll('.time-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.range === String(range));
         });
+        const mobile = document.getElementById('timeRangeMobile');
+        if (mobile) mobile.value = String(range);
     }
 
     // ─── Settings Modal ─────────────────────────────────────────────────
