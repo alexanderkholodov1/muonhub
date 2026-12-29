@@ -120,7 +120,8 @@ const UIManager = (() => {
     }
 
     // ─── Custom Range Picker ────────────────────────────────────────────
-    function openCustomRange() {
+    async function openCustomRange() {
+        await DataManager.loadFullHistory(); // its first and last dates fill the form
         const modal = document.getElementById('customRangeModal');
         modal.classList.add('active');
 

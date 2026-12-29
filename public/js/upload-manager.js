@@ -273,7 +273,8 @@ const UploadManager = (() => {
     }
 
     // ─── Export ──────────────────────────────────────────────────────────
-    function exportAll() {
+    async function exportAll() {
+        await DataManager.loadFullHistory();
         const data = DataManager.getAllData();
         if (!data.length) { UIManager.showToast('No data', 'error'); return; }
 

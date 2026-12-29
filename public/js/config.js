@@ -34,6 +34,7 @@ const PERF = Object.freeze({
     CLEANUP_INTERVAL_MS: 5 * 60 * 1000,
     REALTIME_RETENTION_MS: 8 * 60 * 1000,
     REALTIME_LIMIT: 5000,
+    RECENT_MINUTES: 20,          // per session, loaded on opening: covers views up to 15m
     ADMIN_CACHE_TTL_MS: 30_000,
     CHART_EDGE_BUFFER_MS: 2 * 60 * 1000
 });

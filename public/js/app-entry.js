@@ -39,12 +39,11 @@ document.addEventListener('DOMContentLoaded', () => {
     ChartManager.init();
 
     ChartManager.setStackedMode(savedStacked);
-    let range = savedRange === 'all' || savedRange === 'custom'
+    const range = savedRange === 'all' || savedRange === 'custom'
         ? savedRange : parseInt(savedRange) || 15;
-    // 1m/5m need live data, which has not arrived yet: start at 15m (see _openInLiveView).
-    if (range === 1 || range === 5) range = 15;
-    ChartManager.setTimeRange(range);
-    UIManager.highlightTimeButton(range);
+    // Start at 15m until it is known whether the profile is live (see _chooseFirstView).
+    ChartManager.setTimeRange(15);
+    UIManager.highlightTimeButton(15);
 
     // ── 3. Data → Chart pipeline ───────────────────────────────────────
     DataManager.onChange(() => {
@@ -55,7 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const r = ChartManager.getTimeRange();
         if (r === 1 || r === 5) ChartManager.scheduleUpdate();
         _updateRealtimeButtonStates();
-        _openInLiveView();
+        _chooseFirstView();
     });
 
     function _showRange(r) {
@@ -64,12 +63,13 @@ document.addEventListener('DOMContentLoaded', () => {
         _updateGlobalRtButton();
     }
 
-    /** Once per page: if the first profile is live, show it in 5m, unless a range was already picked. */
+    /** Once per page, unless a range was already picked: 5m if the profile is live, else the saved range. */
     let _rangeDecided = false;
-    function _openInLiveView() {
+    function _chooseFirstView() {
         if (_rangeDecided || !DataManager.isRealtimeLoaded()) return;
         _rangeDecided = true;
         if (DataManager.hasRealtimeData() && !DataManager.isRealtimeExpired()) _showRange(5);
+        else if (range !== 1 && range !== 5 && range !== 15) _showRange(range);
     }
 
     /** Disable 1m/5m buttons when no realtime data or data is stale */
