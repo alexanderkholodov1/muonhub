@@ -26,7 +26,8 @@ const readEvents = (raw) => Object.values(raw)
   .map((v) => ({ ts: v.ts, mv: v.sipm ?? null, hpa: v.pressure > 0 ? v.pressure / 100 : null, temp: v.temp ?? null }))
   .sort((a, b) => a.ts - b.ts);
 
-let session = null, nextMinute = 0, busy = false;
+let session = null, nextMinute = 0, busy = false, failures = 0, nextTry = 0;
+const FAILURES = 3, WAIT = 60_000; // one slow answer changes nothing; a detector that is not recording is asked once a minute
 
 async function first() {
   // The newest session that holds minutes; one that was opened and never recorded is skipped.
@@ -39,10 +40,15 @@ async function first() {
 }
 
 async function poll() {
-  if (busy || document.hidden) return;
+  if (busy || document.hidden || Date.now() < nextTry) return;
   busy = true;
   try {
     const now = Date.now(), fresh = !feed.live;
+    // Before the full window, one event tells whether the detector is recording.
+    if (fresh) {
+      const newest = readEvents(await ask("realtime", `${BY_KEY}&limitToLast=1`))[0]?.ts ?? 0;
+      if (now - newest > QUIET) { nextTry = Date.now() + WAIT; await fallback("quiet"); busy = false; return tell(); }
+    }
     const last = fresh ? null : feed.events.at(-1)?.ts;
     const [events, minutes] = await Promise.all([
       ask("realtime", last ? `${BY_KEY}&startAt=${encodeURIComponent(`"${last + 1}"`)}&limitToFirst=1000` : `${BY_KEY}&limitToLast=${FIRST_EVENTS}`).then(readEvents),
@@ -59,9 +65,12 @@ async function poll() {
       if (!fresh) feed.added += add.length;
       feed.minutes = [...feed.minutes, ...add].slice(-60);
       feed.live = true;
+      failures = 0;
       feed.state = "live";
-    } else { session = null; await fallback("quiet"); }
-  } catch { session = null; await fallback("unavailable"); }
+    } else { session = null; nextTry = Date.now() + WAIT; await fallback("quiet"); }
+  } catch {
+    if (!feed.live || ++failures >= FAILURES) { session = null; failures = 0; nextTry = Date.now() + WAIT; await fallback("unavailable"); }
+  }
   busy = false;
   tell();
 }

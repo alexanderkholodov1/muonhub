@@ -19,7 +19,13 @@ profiles = json.loads(Path(sys.argv[1]).read_text(encoding="utf8"))["profiles"]
 
 
 def minutes(profile: dict) -> dict[int, dict]:
-    return {int(k): v for s in profile.get("sessions", {}).values() for k, v in (s.get("minutes") or {}).items()}
+    out = {}
+    for key, s in profile.get("sessions", {}).items():
+        m = {int(k): v for k, v in (s.get("minutes") or {}).items()}
+        if m and not key.startswith("session_"):  # an uploaded file: its first and last minutes are incomplete
+            del m[min(m)], m[max(m)]
+        out |= m
+    return out
 
 
 # Every public recording: how much of each day of 2026 it covers.

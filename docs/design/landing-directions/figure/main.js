@@ -409,7 +409,7 @@ const foldRate = canvas(el("fold-rate"), (ctx, w, h) => {
 
 /* Everything recorded. */
 const year = canvas(el("chart-year"), (ctx, w, h) => {
-  const L = w < 700 ? 116 : 132, months = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365], n = page?.recordings.length ?? 6;
+  const L = w < 700 ? 116 : 148, months = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365], n = page?.recordings.length ?? 6;
   const f = frame(ctx, w, h, { pad: [2, w < 700 ? 2 : 118, 28, L], x: { min: 0, max: 365 }, y: { min: 0, max: n, major: 99 }, grid: false });
   ctx.lineWidth = 1; ctx.strokeStyle = C.grid; ctx.beginPath();
   for (const d of months) { const x = Math.round(f.sx(d)) + 0.5; ctx.moveTo(x, f.t); ctx.lineTo(x, f.t + f.H); }
@@ -419,8 +419,8 @@ const year = canvas(el("chart-year"), (ctx, w, h) => {
     const row = f.H / n, y = f.t + row * i, now = i === 0 && feed.live;
     ctx.fillStyle = i === 0 ? C.copper : C.blue;
     r.days.forEach((p, d) => { if (p) { const s = Math.max(1.5, (p / 100) * (row - 14)), x = f.sx(d); ctx.fillRect(x, y + row - 7 - s, Math.max(1.5, f.sx(d + 1) - x + 0.3), s); } });
-    note(ctx, i === 0 ? "USFQ, Quito" : r.name, L - 10, y + row / 2 - (i === 0 ? 8 : 0), { align: "right", colour: C.ink, weight: 620 });
-    if (i === 0) note(ctx, now ? "recording now" : r.name, L - 10, y + row / 2 + 9, { align: "right", colour: C.copper });
+    note(ctx, i === 0 && w >= 700 ? `USFQ, ${r.name}` : r.name, L - 10, y + row / 2 - (i === 0 ? 8 : 0), { align: "right", colour: C.ink, weight: 620 });
+    if (i === 0) note(ctx, now ? "recording now" : "Quito", L - 10, y + row / 2 + 9, { align: "right", colour: C.copper });
     if (w >= 700) note(ctx, `${(r.counts / 1e6).toFixed(r.counts < 1e6 ? 2 : 1)} million`, f.l + f.W + 12, y + row / 2, { colour: C.ink });
   });
   f.edge();
