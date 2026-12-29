@@ -68,7 +68,7 @@ onFeed(() => {
   set("p-hpa", last.hpa === null ? "not sent" : `${last.hpa.toFixed(1)} hPa`);
   set("bar-value", `${last.c} ± ${Math.round(root(last.c))}`);
   set("bar-unit", feed.live ? `counts in the minute from ${when}` : `counts in one minute, ${date}`);
-  set("strip-say", feed.live ? "Each line is one detection, as tall as its pulse in mV, shown some seconds later." : `The detector ${feed.state === "quiet" ? "is not sending now" : "cannot be reached now"}. These detections were recorded on ${date}.`);
+  set("strip-say", feed.live ? "Each line is one detection, as tall as its pulse in mV, shown some seconds later." : `The detector ${feed.state === "quiet" ? "is not sending now" : "cannot be reached now"}. Recorded on ${date}, height in mV.`);
   set("hour-tag", feed.live ? "Recording now" : `Recorded on ${date}`);
   hour.draw(); hpa.draw(); temp.draw(); sizes.draw();
   read(null);
@@ -261,7 +261,7 @@ const sky = canvas(el("chart-sky"), (ctx, w, h) => {
     note(ctx, "USFQ, 2,400 m", dx + (narrow ? 46 : 97), dy - 3, { colour: "#fff", weight: 640, ground: "#1f4f8c" });
     note(ctx, "A typical first collision", l + 16, y(20) + 15, { colour: "#dfeaf6" });
     ctx.setLineDash([5, 4]); ctx.strokeStyle = "#ffffff8c"; ctx.beginPath(); ctx.moveTo(l + 12, y(11)); ctx.lineTo(l + (narrow ? 60 : 130), y(11)); ctx.stroke(); ctx.setLineDash([]);
-    note(ctx, narrow ? "11 km" : "Airliners, 11 km", l + 16, y(11) - 13, { colour: "#dfeaf6" });
+    note(ctx, narrow ? "Airliners" : "Airliners, 11 km", l + 16, y(11) - 13, { colour: "#dfeaf6" });
   });
   f.edge();
   const keys = [["core", "protons, neutrons, pions"], ["light", "electrons and gamma rays"], ["muon", "muons"]];
@@ -409,7 +409,7 @@ const foldRate = canvas(el("fold-rate"), (ctx, w, h) => {
 
 /* Everything recorded. */
 const year = canvas(el("chart-year"), (ctx, w, h) => {
-  const L = w < 700 ? 116 : 148, months = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365], n = page?.recordings.length ?? 6;
+  const L = w < 700 ? 126 : 148, months = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365], n = page?.recordings.length ?? 6;
   const f = frame(ctx, w, h, { pad: [2, w < 700 ? 2 : 118, 28, L], x: { min: 0, max: 365 }, y: { min: 0, max: n, major: 99 }, grid: false });
   ctx.lineWidth = 1; ctx.strokeStyle = C.grid; ctx.beginPath();
   for (const d of months) { const x = Math.round(f.sx(d)) + 0.5; ctx.moveTo(x, f.t); ctx.lineTo(x, f.t + f.H); }
@@ -419,7 +419,7 @@ const year = canvas(el("chart-year"), (ctx, w, h) => {
     const row = f.H / n, y = f.t + row * i, now = i === 0 && feed.live;
     ctx.fillStyle = i === 0 ? C.copper : C.blue;
     r.days.forEach((p, d) => { if (p) { const s = Math.max(1.5, (p / 100) * (row - 14)), x = f.sx(d); ctx.fillRect(x, y + row - 7 - s, Math.max(1.5, f.sx(d + 1) - x + 0.3), s); } });
-    note(ctx, i === 0 && w >= 700 ? `USFQ, ${r.name}` : r.name, L - 10, y + row / 2 - (i === 0 ? 8 : 0), { align: "right", colour: C.ink, weight: 620 });
+    note(ctx, i === 0 ? `USFQ, ${r.name}` : r.name, L - 10, y + row / 2 - (i === 0 ? 8 : 0), { align: "right", colour: C.ink, weight: 620 });
     if (i === 0) note(ctx, now ? "recording now" : "Quito", L - 10, y + row / 2 + 9, { align: "right", colour: C.copper });
     if (w >= 700) note(ctx, `${(r.counts / 1e6).toFixed(r.counts < 1e6 ? 2 : 1)} million`, f.l + f.W + 12, y + row / 2, { colour: C.ink });
   });
@@ -500,7 +500,11 @@ const map = canvas(el("chart-map"), (ctx, w, h) => {
     }
     const qx = f.sx(QUITO.lon), qy = f.sy(QUITO.lat), x = f.sx(spot.lon), y = f.sy(spot.lat);
     ctx.strokeStyle = C.copper; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, f.t); ctx.lineTo(x, f.t + f.H); ctx.moveTo(f.l, y); ctx.lineTo(f.l + f.W, y); ctx.stroke();
-    for (const [lx, ly, level] of labels) if (lx > f.l + 20 && lx < f.l + f.W - 20 && ly > f.t + 14 && ly < f.t + f.H - 14 && Math.hypot(lx - x, ly - y) > 24) note(ctx, String(level), lx, ly, { colour: "#fff", ground: "#123f7c", align: "center", weight: 640 });
+    const put = [];
+    for (const [lx, ly, level] of labels) if (put.every(([a, b]) => Math.hypot(a - lx, b - ly) > 20) && lx > f.l + 20 && lx < f.l + f.W - 20 && ly > f.t + 14 && ly < f.t + f.H - 14 && Math.hypot(lx - x, ly - y) > 24) {
+      put.push([lx, ly]);
+      note(ctx, String(level), lx, ly, { colour: "#fff", ground: "#123f7c", align: "center", weight: 640 });
+    }
     ctx.fillStyle = C.copper; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(qx, qy, 6, 0, 7); ctx.fill(); ctx.stroke();
     if (spot.name !== "Quito") note(ctx, "USFQ", qx - 14, qy, { align: "right", colour: "#fff", ground: "#b05a26", weight: 640 });
     ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.stroke();

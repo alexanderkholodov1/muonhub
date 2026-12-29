@@ -125,6 +125,6 @@ footer .name{color:#fff}
   .cards{gap:1.6rem}.places{justify-content:flex-start}canvas.tall{height:300px}
   #sky .over{padding:2.6rem 1.2rem 2.5rem 1.2rem}#sky h2{padding-left:3rem}.steps{width:auto;margin:36.5rem 0 0}
   #chart-map{aspect-ratio:auto;height:330px}.plate.dark{position:static;width:auto;margin-top:.6rem}
-  .now{padding-left:0;border:0;margin-left:auto}.bar nav{margin-left:0}.bar{gap:.8rem}#bar-where,#bar-unit,.bar .button{display:none}
+  .now{padding-left:0;border:0;margin-left:auto}.bar nav{margin-left:0}.bar{gap:.8rem}#bar-unit,.bar .button{display:none}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
