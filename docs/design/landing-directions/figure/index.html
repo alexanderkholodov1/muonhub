@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuonHub, an open laboratory for cosmic rays</title>
+<meta name="description" content="MuonHub joins small cosmic-ray detectors into one open record that anyone can read, check and use.">
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="name" href="#top">MuonHub</a>
+  <p class="now" id="bar-now" aria-live="off"><i class="dot"></i><span id="bar-where">USFQ, Quito</span> <b id="bar-value">…</b> <span id="bar-unit"></span></p>
+  <nav aria-label="Sections">
+    <a href="#hour">Live</a><a href="#sky">How it works</a><a href="#precision">Precision</a><a href="#question">Research</a><a href="#data">Open data</a>
+    <a class="button small" href="#join">Connect a detector</a>
+  </nav>
+  <canvas id="ruler" aria-hidden="true"></canvas>
+</header>
+
+<main id="top">
+  <section class="hero" aria-labelledby="t-hero">
+    <div class="stage" id="stage"><canvas id="earth" aria-hidden="true"></canvas><canvas id="over" role="img" aria-label="The Earth, with the station at USFQ in Quito marked. Drag to turn it."></canvas></div>
+    <div class="say">
+      <h1 id="t-hero">An open laboratory for cosmic&nbsp;rays</h1>
+      <p class="lead">Every minute, thousands of particles born high in the atmosphere pass through us. MuonHub joins the small detectors that count them into one open record that anyone can read, check and use.</p>
+      <p class="acts"><a class="button" href="#hour">See the last hour</a><a class="button quiet" href="#join">Connect a detector</a></p>
+    </div>
+    <aside class="plate" id="plate" aria-live="off">
+      <p class="tag" id="tag"><i class="dot"></i><span>Connecting</span></p>
+      <h2>USFQ, Quito</h2>
+      <p class="value"><b id="p-value">…</b><span id="p-err"></span></p>
+      <p class="unit">counts in one minute</p>
+      <dl><div><dt>Time</dt><dd id="p-time">…</dd></div><div><dt>Air pressure</dt><dd id="p-hpa">…</dd></div><div><dt>Altitude</dt><dd>2,400 m</dd></div></dl>
+    </aside>
+    <figure class="strip">
+      <canvas id="strip" role="img" aria-label="The last minute of the detector: one line for each detection, as tall as its pulse."></canvas>
+      <figcaption><span id="strip-say">Each line is one detection, as tall as its pulse of light.</span> <span class="hint">Sunlight on the Earth is as it is now. The directions of arrival are illustrative.</span></figcaption>
+    </figure>
+  </section>
+
+  <section id="hour" class="sheet" aria-labelledby="t-hour">
+    <div class="head">
+      <h2 id="t-hour">The last hour, minute by minute</h2>
+      <p>This is the detector at Universidad San Francisco de Quito. It counts charged particles of every kind and some gamma rays, and it writes down the air around it.</p>
+    </div>
+    <div class="two">
+      <div>
+        <div class="tools"><div class="switch" role="group" aria-label="Values shown"><button aria-pressed="true" data-view="raw">As recorded</button><button aria-pressed="false" data-view="live">Corrected for dead time</button></div><span class="tag" id="hour-tag"></span></div>
+        <figure><canvas id="chart-hour" class="tall" tabindex="0" role="img" aria-label="Counts per minute in the last hour, with their uncertainty. Use the arrow keys to read each minute."></canvas><figcaption>Counts per minute against the time in Quito. The band is where chance alone leaves two of every three minutes.</figcaption></figure>
+      </div>
+      <aside class="reading" aria-live="polite">
+        <p class="value"><b id="r-value">…</b><span id="r-err"></span></p>
+        <dl>
+          <div><dt id="r-unit">counts in one minute</dt><dd id="r-what">Every pulse the detector registered.</dd></div>
+          <div><dt id="r-e">± 12</dt><dd>What chance alone moves a minute. It is the square root of the count.</dd></div>
+          <div><dt id="r-time">…</dt><dd>The minute, on the clock of Quito.</dd></div>
+          <div><dt id="r-state">As recorded</dt><dd id="r-state-say">The original. MuonHub never writes over it.</dd></div>
+        </dl>
+      </aside>
+    </div>
+    <div class="three">
+      <figure><canvas id="chart-hpa" role="img" aria-label="Air pressure in the last hour"></canvas><figcaption><b>Air pressure</b>, hPa. More air above stops more particles.</figcaption></figure>
+      <figure><canvas id="chart-temp" role="img" aria-label="Temperature inside the detector in the last hour"></canvas><figcaption><b>Temperature</b> of the detector, °C. It can change how the sensor responds.</figcaption></figure>
+      <figure><canvas id="chart-mv" role="img" aria-label="Sizes of the latest pulses"></canvas><figcaption><b>Size of the latest pulses</b>, mV, and how many there were of each.</figcaption></figure>
+    </div>
+    <p class="acts"><button class="button quiet" id="save-hour">Download this hour (CSV)</button></p>
+  </section>
+
+  <section id="sky" class="deep" aria-labelledby="t-sky">
+    <canvas id="chart-sky" role="img" aria-label="A shower of particles, drawn against its altitude: a cosmic ray meets the air between 15 and 20 km up, and part of its shower reaches the detector at 2,400 m."></canvas>
+    <div class="over">
+      <h2 id="t-sky">From the sky to a number</h2>
+      <ol class="steps">
+        <li><h3>A cosmic ray meets the air</h3><p>Most are protons that have crossed the galaxy. Some 15 to 20 km up, one strikes the air and starts a shower of new particles.</p></li>
+        <li><h3>Part of the shower reaches the ground</h3><p>The air absorbs much of it. At sea level, most of the charged particles left are muons. Higher up, more of the others arrive too.</p></li>
+        <li><h3>A block of plastic flashes</h3><p>A particle that crosses it leaves a faint light. A sensor turns the light into an electrical pulse.</p>
+          <canvas id="chart-block" role="img" aria-label="A particle crossing a block of plastic one centimetre thick, and the pulse of the sensor."></canvas></li>
+        <li><h3>The pulse becomes a record</h3><p id="row-say">This is the latest one from Quito.</p>
+          <table id="row"><thead><tr><th>Time</th><th>Pulse</th><th>Pressure</th><th>Temp.</th></tr></thead><tbody><tr><td>…</td><td>…</td><td>…</td><td>…</td></tr></tbody></table></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="precision" class="sheet" aria-labelledby="t-precision">
+    <div class="head">
+      <h2 id="t-precision">Count longer, see finer</h2>
+      <p>Particles arrive at random, so one minute says little. Join the minutes, and chance fades. These are 46 real days of the detector in Quito.</p>
+    </div>
+    <div class="tools"><div class="switch" role="group" aria-label="Join the counts by"><button aria-pressed="true" data-join="1">Minute</button><button aria-pressed="false" data-join="60">Hour</button><button aria-pressed="false" data-join="1440">Day</button></div>
+      <p class="big"><b id="j-err">± 8.3 %</b> <span id="j-say">by chance in each minute</span></p></div>
+    <figure><canvas id="chart-long" class="tall" tabindex="0" role="img" aria-label="Counts per minute from 13 November to 29 December 2026, joined by minute, hour or day."></canvas>
+      <figcaption>Counts per minute at USFQ, as recorded, from 13 November to 29 December 2026. The dashed line is illustrative: a fall of 3 %, for scale.</figcaption></figure>
+    <div class="two even">
+      <p class="say-large">A storm on the Sun can lower the flow of cosmic rays by a few percent for days. In a minute nobody could tell. In a day it stands out.</p>
+      <p class="say-large">Many detectors get there sooner. Ten like this one, read together, would reach in 2.4 hours the precision that one reaches in a day. <span class="tag open">Calculated</span></p>
+    </div>
+  </section>
+
+  <section id="question" class="sheet tint" aria-labelledby="t-question">
+    <div class="two flip">
+      <div class="head">
+        <h2 id="t-question">A question open to you</h2>
+        <p>Twice a day the air above Quito grows heavier and lighter, like a tide. The detector's own barometer follows it.</p>
+        <p>Heavier air should let fewer particles through, and other stations measure it: about 0.1 to 0.2 % fewer for each hPa. After 46 days, this detector does not show it.</p>
+        <p>Is it the natural radioactivity of the building, the threshold of the sensor, or something else? The data are here for whoever wants to find out.</p>
+        <p class="acts"><a class="button" href="data/usfq-hourly.csv" download="muonhub-usfq-hourly.csv">Download the 46 days (CSV)</a><a class="button quiet" href="mailto:kholodov.alexander1@gmail.com?subject=MuonHub%20pressure%20question">Write to us</a></p>
+      </div>
+      <div class="stack">
+        <figure><canvas id="fold-hpa" role="img" aria-label="Mean air pressure by hour of the day: two highs and two lows."></canvas></figure>
+        <figure><canvas id="fold-rate" role="img" aria-label="Mean counts by hour of the day, nearly flat, against the change expected from the pressure."></canvas>
+          <figcaption>The mean day of 46, by the hour in Quito. Dots are recorded, with ± from the count. The dashed band is calculated from published values, −0.085 to −0.24 % per hPa.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="data" class="sheet" aria-labelledby="t-data">
+    <div class="head">
+      <h2 id="t-data">Everything recorded stays, and stays open</h2>
+      <p>MuonHub 6 grows from the platform that has been recording since January. These are its public recordings of 2026.</p>
+    </div>
+    <div class="totals"><p><b id="n-counts">32,579,059</b><span>detections</span></p><p><b id="n-min">228,722</b><span>minutes recorded</span></p><p><b id="n-rec">6</b><span>public recordings</span></p></div>
+    <figure><canvas id="chart-year" role="img" aria-label="Days of 2026 on which each detector recorded."></canvas><figcaption>One column per day, as tall as the part of the day recorded. Read on 29 December 2026.</figcaption></figure>
+    <div class="cards">
+      <div><h3>Use the data</h3><p>Public data under CC BY 4.0, for any purpose, with credit.</p><a class="button quiet" href="data/usfq-hourly.csv" download="muonhub-usfq-hourly.csv">Hourly counts from Quito</a></div>
+      <div><h3>Read the code</h3><p>Free software under the MIT licence, with its physics and its tests.</p><a class="button quiet" href="https://github.com/alexanderkholodov1/MuonHub">Open the repository</a></div>
+      <div><h3>Cite it</h3><p id="cite">Station USFQ, MuonHub, data from 13 November to 29 December 2026, CC BY 4.0.</p><button class="button quiet" id="copy">Copy the citation</button></div>
+    </div>
+  </section>
+
+  <section id="join" class="deep map" aria-labelledby="t-join">
+    <div class="over">
+      <div class="head">
+        <h2 id="t-join">What would your detector add?</h2>
+        <p>The Earth's magnetic field turns away the weaker cosmic rays, and most of all near the equator. Each place sees its own part of them. Choose yours.</p>
+      </div>
+      <div class="places" role="group" aria-label="Places"></div>
+    </div>
+    <figure><canvas id="chart-map" tabindex="0" role="img" aria-label="World map of the rigidity a cosmic ray needs to arrive. Click a place, or move with the arrow keys."></canvas>
+      <aside class="plate dark" id="spot" aria-live="polite"></aside>
+      <figcaption>Vertical cutoff rigidity in GV, calculated for 2026 with the IGRF-14 field on a quiet day.</figcaption></figure>
+    <div class="cards">
+      <div><h3>Bring a detector</h3><p>CosmicWatch v2, CosmicWatch v3X or MuNRa, connected by USB to a Linux computer.</p></div>
+      <div><h3>Register your station</h3><p>An account is free. The exact place stays private, and you choose what others see.</p></div>
+      <div><h3>Share what it records</h3><p>Every minute is saved on your computer first. You decide whether it is public.</p></div>
+    </div>
+    <p class="acts center"><button class="button light" data-page="the page to create an account">Create an account</button><a class="button line" href="mailto:kholodov.alexander1@gmail.com?subject=A%20detector%20for%20MuonHub">Bring your university or school</a></p>
+  </section>
+</main>
+
+<footer>
+  <p class="name">MuonHub</p>
+  <p>Started at LEOPARD Lab, Universidad San Francisco de Quito. Created by Alexander Kholodov.</p>
+  <p>The live data are read from munhub-lab, version 5 of the platform, until MuonHub 6 runs in the laboratory.</p>
+  <p>Relief: Terrain Tiles, from ETOPO1 (NOAA), SRTM and GMTED2010 (USGS) and others. Magnetic field: IGRF-14 (IAGA).</p>
+</footer>
+<div id="toast" role="status"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

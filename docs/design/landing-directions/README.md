@@ -3,7 +3,16 @@
 Working prototypes of the public landing page. They replace nothing yet: the maintainer picks or corrects one before
 anything reaches `apps/web`.
 
+## Round 3
+
+One proposal, whole, with real content: [`figure/`](figure/README.md), The Live Figure. The first screen is what the detector
+in Quito is recording now, beside the Earth. Its README says what is real, calculated and illustrative.
+
+It reads the detector over the network. Without network it shows recorded data and says so.
+
 ## Round 2
+
+None was chosen.
 
 Each one starts from an idea of what MuonHub is, and everything on the page serves it.
 
@@ -21,7 +30,7 @@ Each one starts from an idea of what MuonHub is, and everything on the page serv
 Kept to compare; none was chosen: [`knots/`](knots/README.md), [`fall/`](fall/README.md),
 [`plastic/`](plastic/README.md).
 
-See them: `node docs/design/landing-directions/serve.mjs`, then http://127.0.0.1:8765/. No build and no network needed.
+See them: `node docs/design/landing-directions/serve.mjs`, then http://127.0.0.1:8765/. No build is needed.
 
-All live numbers are simulated and labelled so. Links to pages of the full site only say where they would go. Left for
+In rounds 1 and 2 all live numbers are simulated and labelled so. Links to pages of the full site only say where they would go. Left for
 after the choice: the second theme, translations, and every device beyond a laptop and a phone.

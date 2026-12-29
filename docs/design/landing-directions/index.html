@@ -13,11 +13,16 @@ a{color:inherit;text-decoration:none;display:grid;gap:.3rem;align-content:start}
 img{width:100%;aspect-ratio:1463/746;object-fit:cover;border-radius:14px;box-shadow:0 10px 30px -12px #10262c66;transition:transform .25s}
 a:hover img{transform:translateY(-4px)}a:focus-visible{outline:3px solid #10262c;outline-offset:6px;border-radius:14px}
 b{font-size:1.7rem;letter-spacing:-.02em;margin-top:.6rem}
+main.new{grid-template-columns:minmax(0,68rem)}
 h2{font-size:1.1rem;margin:2.6rem 0 1rem}.old{grid-template-columns:repeat(3,minmax(0,15rem))}.old b{font-size:1.1rem}
-@media(max-width:760px){main{grid-template-columns:1fr}.old{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px){main,main.new{grid-template-columns:1fr}.old{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
 <body>
+<main class="new">
+<a href="figure/"><img src="covers/figure.webp" alt=""><b>The Live Figure</b><span>An open laboratory: the page is a figure that is measuring right now, in Quito.</span></a>
+</main>
+<h2>Round 2</h2>
 <main>
 <a href="instrument/"><img src="covers/instrument.webp" alt=""><b>One Instrument</b><span>Many small detectors, one instrument the size of the Earth.</span></a>
 <a href="trace/"><img src="covers/trace.webp" alt=""><b>The Trace</b><span>One unbroken line from the particle to the result.</span></a>
