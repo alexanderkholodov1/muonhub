@@ -117,7 +117,7 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     return out;
   };
   // Bars closer than their own width cover each other: only the highest of each column can be seen.
-  const columns = (list, a, b, w) => { const cell = ((b - a) * look.bar) / Math.max(200, w), top = new Map(); for (const v of list) { const k = Math.floor(v.x / cell); if (v.y != null && !(top.get(k)?.y >= v.y)) top.set(k, v); } return [...top.values()]; };
+  const columns = (list, a, b, w) => { const cell = ((b - a) * look.bar) / Math.max(200, w), top = new Map(); for (const v of list) { const k = Math.floor(v.x / cell); if (v.y != null && !(top.get(k)?.y >= v.y)) top.set(k, { x: (k + 0.5) * cell, y: v.y, real: v.x }); } return [...top.values()]; };
   let queue = [], all = true, passing = 0;
   addEventListener("scroll", () => { passing = performance.now() + 250; }, { passive: true });
   function draw() {

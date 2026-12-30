@@ -23,8 +23,10 @@ Each screen answers the question the one before leaves open.
 | The next can be yours | The three steps | |
 
 ## How it is made
-- **Light** (`sheet.js`): one folded field read through one ramp of colours; never a colour laid over another. The pointer bends it. Each section keeps its
-  own finished picture, so scrolling waits for no script.
+- **Light** (`sheet.js`): one field for the whole page, read through one ramp of colours, clear where the words are and deep on the right. It is a function
+  of the height in the page, so it has no seams; the two dark sections at the end have their own fold. No colour is ever laid over another, and the pointer bends
+  the field without adding any. Each section keeps its own finished picture, so scrolling waits for no script.
+- **Paper:** everything that is read closely stands on white, over the light.
 - **Room:** every section is as tall as the window under the bar, and its figure takes the room left.
 - **Speed** (`seen.js`): nothing is drawn while the page goes by fast; the globe only when it turns; the detector's charts one at a time.
 - **Calculated or invented, and said so:** the count inside the volcano and its opening. Its shape is Cotopaxi's.

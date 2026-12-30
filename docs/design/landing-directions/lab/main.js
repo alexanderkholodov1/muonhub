@@ -533,15 +533,13 @@ function toast(text) { set("toast", text); el("toast").classList.add("on"); clea
 document.querySelectorAll("[data-page]").forEach((b) => b.addEventListener("click", () => toast(`In the finished site this opens ${b.dataset.page}.`)));
 
 
-/* The ground of the page: calm blues, one fold of light in each section, always away from the words. */
-const day_ = [[0, "#fcfdff"], [0.2, "#eef4fc"], [0.42, "#cfe1f6"], [0.62, "#94bdec"], [0.8, "#4f8fdb"], [0.92, "#2566b8"], [1, "#e9f3ff"]];
+/* The ground of the page: calm blues, one river of light down the right side; the words stand on its clear side. */
+const day_ = [[0, "#fdfeff"], [0.2, "#f0f5fc"], [0.42, "#cbdff6"], [0.62, "#8db9ec"], [0.82, "#4488d8"], [1, "#1f5fb0"]];
 const night = [[0, "#061a38"], [0.35, "#0b2a55"], [0.65, "#154a8c"], [0.85, "#2f78c8"], [1, "#7db4ee"]];
 const all = [...document.querySelectorAll("main>section")];
-const fold = (angle, y, bend, wide, gain = 1, ramp = day_, shade = 0.5) => ({ angle, y, bend, wide, gain, ramp, shade });
-sheets(all, [
-  fold(0.95, 0.02, 0.5, 0.42, 0.74, day_, 0.8), fold(0.2, 0, 0.5, 0.4, 0.5), fold(-0.5, -0.05, 0.6, 0.6, 0.62, day_, 0.2), fold(0.8, -0.1, 0.55, 0.42, 0.55, day_, 0.3), fold(-0.7, 0.05, 0.6, 0.42, 0.55, day_, 0.3),
-  fold(-0.55, 0.02, 0.45, 0.42, 0.72, day_, 0.8), fold(0.8, 0.05, 0.6, 0.42, 0.6, day_, 0.35), fold(-0.8, 0.05, 0.6, 0.42, 0.55, day_, 0.3), fold(0.5, 0.12, 0.6, 0.5, 0.7, night), fold(-0.4, -0.02, 0.7, 0.5, 0.74, night, 0.6),
-]);
+const fold = (angle, y, bend, wide, gain, shade) => ({ angle, y, bend, wide, gain, shade, ramp: night });
+const river = { angle: 0, y: 0, bend: 0, wide: 0.4, flow: true, ramp: day_ };
+sheets(all, [river, river, river, river, river, river, river, river, fold(0.5, 0.12, 0.6, 0.5, 0.7, 0.5), fold(-0.4, -0.02, 0.7, 0.5, 0.74, 0.6)]);
 
 volcano(el("use"), el("volcano"), el("weeks"), (w) => set("weeks-say", w < 1 ? "The first days" : w < 1.95 ? "1 week" : `${Math.floor(w + 0.05)} weeks`), () => innerWidth * (innerWidth > 900 ? 0.68 : 0.5));
 

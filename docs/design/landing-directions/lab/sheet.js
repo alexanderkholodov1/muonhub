@@ -14,7 +14,7 @@ function ramp(stops) {
 }
 const SHADER = (n) => `#version 300 es
 precision highp float;
-uniform vec2 size; uniform float t, k0, aspect; uniform vec4 fold[${n}]; uniform float gain[${n}], turn[${n}], shade[${n}]; uniform vec3 pointer; uniform sampler2D ramp; out vec4 colour;
+uniform vec2 size; uniform float t, k0, aspect; uniform vec4 fold[${n}]; uniform float gain[${n}], turn[${n}], shade[${n}], flow[${n}]; uniform vec3 pointer; uniform sampler2D ramp; out vec4 colour;
 float sheet(int k, vec2 p) {
   if (k < 0 || k >= ${n}) return 0.;
   vec4 f = fold[k]; float s = sin(f.x), c = cos(f.x), w = f.z, u = t; float a1 = .6 + .45 * sin(u * .13), a2 = .7 * sin(u * .10 + 1.), a3 = 1.9 + .5 * sin(u * .09 + 2.), a4 = .8 + .6 * sin(u * .12 + 4.);
@@ -27,11 +27,23 @@ float sheet(int k, vec2 p) {
   return v * (.82 + .18 * sin(q.x * 2.1 + .5 + a2 * .5)) * (.94 + .06 * sin(q.y * 5. + q.x * 3.)) * keep * gain[k]
     * (1. - shade[k] * (aspect > 1. ? 1. - smoothstep(-.15 * aspect, .18 * aspect, p.x) : smoothstep(-.02, .22, p.y)));
 }
+// The light sections share one field, from the left edge to the right one and without a seam from section to section: it is
+// a function of the height in the page. Two folds run down it, each with a soft side and a sharp one.
+float crease(float d, float soft, float hard) { return d < 0. ? exp(-pow(-d / soft, 1.4)) : exp(-pow(d / hard, 1.4)); }
+float river(vec2 p, float Y) {
+  float a = .5 * sin(t * .11), b = .5 * sin(t * .08 + 2.), x = p.x / aspect + .5;
+  float bend = .13 * sin(Y * 1.9 + .4 + a) + .06 * sin(Y * 4.3 + x * 2.2 + 1.2 + b);
+  float s = x + bend + .05 * sin(x * 5. + Y * 1.3 + b);
+  float v = smoothstep(.16, 1.22, s);
+  v -= .30 * crease(s - .80 - .05 * sin(Y * 2.7 + b), .20, .035) * smoothstep(.3, .75, s);
+  v += .10 * crease(s - .55 - .06 * sin(Y * 2.1 + 2. + a), .22, .05);
+  return clamp(v, 0., 1.) * (aspect < 1. ? .56 : 1.); // on a phone the words cross the whole width
+}
 void main() {
   vec2 p = gl_FragCoord.xy / size - .5; p.x *= aspect;
   vec2 e = p - pointer.xy; p -= e * exp(-dot(e, e) * 7.) * .42 * pointer.z;
   int k = int(k0);
-  float v = 1. - (1. - sheet(k, p)) * (1. - sheet(k - 1, p - vec2(0, 1))) * (1. - sheet(k + 1, p + vec2(0, 1)));
+  float v = flow[k] > .5 ? river(p, k0 - p.y) : 1. - (1. - sheet(k, p)) * (1. - sheet(k - 1, p - vec2(0, 1))) * (1. - sheet(k + 1, p + vec2(0, 1)));
   colour = vec4(texture(ramp, vec2(v * .998 + .001, (k0 + .5) / ${n}.)).rgb, 1.);
 }`;
 
@@ -47,7 +59,7 @@ export function sheets(sections, looks) {
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, N, n, 0, gl.RGBA, gl.FLOAT, new Float32Array(looks.flatMap((l) => ramp(l.ramp))));
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  gl.uniform4fv(u("fold"), looks.flatMap((l) => [l.angle, l.y, l.bend, l.wide])); gl.uniform1fv(u("gain"), looks.map((l) => l.gain ?? 1)); gl.uniform1fv(u("turn"), looks.map((l) => l.turn ?? 0)); gl.uniform1fv(u("shade"), looks.map((l) => l.shade ?? 0.5)); // less light where the words are
+  gl.uniform4fv(u("fold"), looks.flatMap((l) => [l.angle, l.y, l.bend, l.wide])); gl.uniform1fv(u("gain"), looks.map((l) => l.gain ?? 1)); gl.uniform1fv(u("turn"), looks.map((l) => l.turn ?? 0)); gl.uniform1fv(u("flow"), looks.map((l) => (l.flow ? 1 : 0))); gl.uniform1fv(u("shade"), looks.map((l) => l.shade ?? 0.5)); // less light where the words are
   const at = { x: 0, y: 0, sx: 0, sy: 0, on: 0, here: false };
   addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; at.x = e.clientX; at.y = e.clientY; if (!at.here && at.on < 0.02) { at.sx = at.x; at.sy = at.y; } at.here = true; }, { passive: true });
   document.documentElement.addEventListener("pointerleave", () => { at.here = false; });
@@ -65,6 +77,8 @@ export function sheets(sections, looks) {
     };
     paint(performance.now());
     new ResizeObserver(() => paint(performance.now())).observe(sec);
+    // Painted again while still a screen away, so nobody sees it change on arrival.
+    new IntersectionObserver((e) => { if (e.at(-1).isIntersecting) paint(performance.now()); }, { rootMargin: "100% 0px" }).observe(sec);
     whileSeen(sec, (now) => { if (still.matches) return; if (now - last < 45) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; at.on += ((at.here ? 1 : 0) - at.on) * dt * 2.5; at.sx += (at.x - at.sx) * dt * 4; at.sy += (at.y - at.sy) * dt * 4; paint(now); });
   });
 }
