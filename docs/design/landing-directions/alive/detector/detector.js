@@ -83,7 +83,7 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
       type: "line",
       data: { datasets: [...names.map((n, k) => set(state.range === 1 && p.what === "events" ? n.replace("/min", "/s") : n, p.colours[p.what][k], k, false)), ...(state.range === 5 ? rtNames.map((n, k) => set(n, COLOURS.rt[p.what][k], k, true)) : [])] },
       options: {
-        responsive: true, maintainAspectRatio: false, animation: false, interaction: { intersect: false, mode: "index" },
+        responsive: true, maintainAspectRatio: false, devicePixelRatio: Math.min(devicePixelRatio || 1, 1.5), animation: false, interaction: { intersect: false, mode: "index" },
         plugins: { legend: { position: "top", labels: { boxWidth: 12, padding: 8, font: { size: 11 }, color: tick } }, tooltip: { callbacks: { title: (c) => (c[0] ? stamp(c[0].raw.real ?? c[0].parsed.x, true) : "") } } },
         scales: { x: { type: "time", time: {}, ticks: { color: tick, font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }, grid: { color: grid } }, y: two ? axis("°C", COLOURS.temp[0]) : axis({ sipm: "mV", deadtime: "s" }[p.what] ?? "", tick, state.range <= 5 && p.what === "events" ? { beginAtZero: true } : {}), ...(two && { y1: { ...axis("hPa", COLOURS.temp[1]), position: "right", grid: { display: false } } }) },
       },
@@ -116,8 +116,13 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     }
     return out;
   };
+  // Bars closer than their own width cover each other: only the highest of each column can be seen.
+  const columns = (list, a, b, w) => { const cell = ((b - a) * look.bar) / Math.max(200, w), top = new Map(); for (const v of list) { const k = Math.floor(v.x / cell); if (v.y != null && !(top.get(k)?.y >= v.y)) top.set(k, v); } return [...top.values()]; };
+  let queue = [], all = true, passing = 0;
+  addEventListener("scroll", () => { passing = performance.now() + 250; }, { passive: true });
   function draw() {
     drawing = false;
+    if (performance.now() < passing) { setTimeout(later, 260); return; } // while the page goes by, the charts keep their picture
     const [a, b] = window_(), { list, step } = rows(a, b), events = live() ? source.events.filter((e) => e.ts >= a - 2000 && e.ts <= b) : [];
     const use = thin(list), at = [];
     use.forEach((m, i) => {
@@ -131,8 +136,8 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     const second = (k) => [...seconds].map(([x, v]) => ({ x, y: v[k] }));
     const M = { events: () => [col("ec"), col("cc")], sipm: () => [col("sm"), col("sx"), col("sn")], temp: () => [col("tp"), col("pr", hpa)], deadtime: () => [col("dt")] };
     const R = { events: () => [second(0), second(1)], sipm: () => [each("sipm")], temp: () => [each("temp"), each("pressure", hpa)], deadtime: () => [each("deadtime")] };
-    for (const p of panel) {
-      if (!p.chart) continue;
+    const each_ = (p) => {
+      if (!p.chart) return;
       let sets = state.range === 1 ? R[p.what]() : M[p.what]();
       if (state.range === 5) sets = [...sets, ...R[p.what]()];
       p.chart.data.datasets.forEach((d, i) => {
@@ -147,8 +152,11 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
       x.min = flat ? 0 : a; x.max = flat ? (use.length - 1) * 1000 : b;
       x.time = { unit: b - a <= 300_000 ? "second" : b - a <= 3_600_000 ? "minute" : b - a <= 86_400_000 ? "hour" : "day" };
       x.ticks.callback = flat ? (v) => (use[Math.round(v / 1000)] ? stamp(use[Math.round(v / 1000)].t * 1000) : "") : (v) => (x.time.unit === "day" ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: zone }).format(v) : stamp(v));
+      if (state.range === 5) p.chart.data.datasets.forEach((d) => { if (d.rt && d.type === "bar") d.data = columns(d.data, a, b, p.chart.width); });
       p.chart.update("none");
-    }
+    };
+    if (all) { all = false; queue = [...panel]; } else if (!queue.length) queue = [...panel];
+    const one = () => { const p = queue.shift(); if (p) each_(p); if (queue.length) setTimeout(() => requestAnimationFrame(one), 480); }; one();
     const m = source.minutes.filter((v) => (v.t + 60) * 1000 <= source.now() + 1000).at(-1);
     const say = { ec: m?.ec, cc: m?.cc, sm: m && `${m.sm.toFixed(1)} mV`, tp: m && `${m.tp.toFixed(1)} °C`, pr: m && `${(m.pr / 100).toFixed(1)} hPa`, t: stamp(source.now(), false) };
     if (!live()) say.t = new Intl.DateTimeFormat("en-GB", { timeStyle: "medium", timeZone: zone }).format(source.now());
@@ -221,7 +229,7 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
   let seen = false, was = source.state;
   new IntersectionObserver((x) => { seen = x.at(-1).isIntersecting; later(); }).observe(root);
   source.on(() => { controls(); if (was !== source.state) { was = source.state; go(state.range); } else later(); });
-  setInterval(() => { if (live()) later(); }, 1000);
+  setInterval(() => { if (live()) later(); }, 2000); // four charts, one at a time
   await go(range);
   return { range: go, /** "second", "minute" or null: lights one kind of mark and quiets the other. */ emphasise(kind) { state.emphasis = kind; later(); } };
 }
