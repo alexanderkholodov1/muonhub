@@ -3,6 +3,15 @@
 Working prototypes of the public landing page. They replace nothing yet: the maintainer picks or corrects one before
 anything reaches `apps/web`.
 
+## Round 5
+
+One proposal, whole: [`ecosystem/`](ecosystem/README.md), One Ecosystem. It keeps the skeleton of The Live Figure and adds depth, analyses that run on the
+real record, and the ecosystem: particles, air, magnetic field and earthquakes over the same 46 days.
+
+## Round 4
+
+[`alive/`](alive/README.md) and [`lab/`](lab/README.md), two steps on the way. The detector's screen in `alive/detector/` is used by round 5.
+
 ## Round 3
 
 One proposal, whole, with real content: [`figure/`](figure/README.md), The Live Figure. The first screen is what the detector
