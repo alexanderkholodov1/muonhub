@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Detector module</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="detector.css"><style>body{margin:0;background:#0c1220}.detector{--detector-height:100vh;border:0;border-radius:0}</style></head>
+<body><div id="d"></div>
+<script type="module">
+// The module alone. ?source=live (default), recorded or synthetic
+import { mount } from "./detector.js";
+import { live, recorded, synthetic } from "./sources.js";
+const place = "USFQ, Quito", kept = () => recorded({ recent: "../data/recent.json", history: "../data/history.json", place, zone: "America/Guayaquil" });
+const make = { synthetic, recorded: kept, live: () => live({ url: "https://munhub-1-default-rtdb.firebaseio.com/profiles/hs_500a_2", before: kept(), place }) };
+mount(document.getElementById("d"), (make[new URLSearchParams(location.search).get("source")] ?? make.live)());
+</script></body></html>

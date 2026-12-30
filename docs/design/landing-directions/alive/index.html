@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuonHub, the sky is passing through you</title>
+<meta name="description" content="Particles born high in the atmosphere pass through you every minute. MuonHub joins the small detectors that count them into one open record.">
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="detector/detector.css">
+</head>
+<body>
+<canvas id="light" aria-hidden="true"></canvas>
+<header class="bar" id="bar">
+  <a class="name" href="#sky">MuonHub</a>
+  <nav aria-label="Sections"><a href="#instrument">Live</a><a href="#mountain">What it is for</a><a class="button small" href="../figure/#join">Connect a detector</a></nav>
+</header>
+<main>
+  <section id="sky" aria-labelledby="t-sky">
+    <div class="stage" id="stage"><canvas id="earth" aria-hidden="true"></canvas><canvas id="over" role="img" aria-label="The Earth as the Sun lights it now, with the detector in Quito marked. Drag to turn it."></canvas></div>
+    <div class="say">
+      <h1 id="t-sky"><span class="aside">Right now,</span> <span class="line">the sky is passing</span> <span class="line shout" id="lit">through you</span></h1>
+      <p class="tell">Thousands of particles born high in the atmosphere cross your body every minute. <strong>You feel nothing.</strong></p>
+      <div class="tally"><b id="count">0</b><p><span id="count-say">detections in Quito</span><small>Some come from the natural radioactivity around it. This detector cannot tell which.</small></p></div>
+      <p class="acts"><a class="button" href="#instrument">See what it records</a></p>
+    </div>
+    <p class="plate" id="plate"><i></i><b>Quito, Ecuador</b><span id="station">Connecting</span></p>
+  </section>
+
+  <section id="instrument" aria-labelledby="t-instrument">
+    <div class="wide head" data-in="part">
+      <h2 id="t-instrument"><span class="aside">What you cannot feel,</span> <span class="line">it writes down</span></h2>
+      <p class="tell">A block of plastic and a light sensor, in a laboratory at Universidad San Francisco de Quito. This is its own screen.</p>
+    </div>
+    <div class="wide deep" data-in="rise"><div id="screen"></div></div>
+    <p class="wide reading" id="reading" data-in="part"><span>The bars show it <button data-mark="second">as it happens</button> The dots sum up <button data-mark="minute">each minute</button></span></p>
+  </section>
+
+  <section id="mountain" aria-labelledby="t-mountain">
+    <div class="wide head" data-in="open">
+      <h2 id="t-mountain"><span class="aside">Count enough of them</span> <span class="line">and you see inside</span> <span class="line shout">a mountain</span></h2>
+      <p class="tell">Rock stops some particles and lets others through. Where more arrive, there is less rock. This is how physicists found <strong>a hidden space in the Great Pyramid</strong>, and how they look inside volcanoes.</p>
+    </div>
+    <figure class="view" id="view" data-in="clear">
+      <canvas id="volcano" tabindex="0" role="img" aria-label="Cotopaxi volcano. A round lens shows what counting muons would reveal inside it: an open channel under the crater. Move it with the pointer or the arrow keys."></canvas>
+      <div class="weeks"><output id="weeks-say" for="weeks">The first days</output><label for="weeks">of counting</label><input id="weeks" type="range" min="0" max="12" step="0.05" value="0"></div>
+      <figcaption>Cotopaxi, 5,897 m, in its real shape. The count is calculated and the opening is invented, to show what one would look like. Such images take large detectors. MuonHub does not make them yet.</figcaption>
+    </figure>
+    <div class="sun">
+      <div data-in="left"><h3>Feel a storm <b>on the Sun</b></h3><p>When the Sun throws one at us, fewer cosmic rays reach the Earth for days. Detectors far apart notice it together.</p><small>Illustrative and not to scale. Move over the lines to bring the storm.</small></div>
+      <canvas id="storm" role="img" aria-label="Three lines, for Quito, Madrid and Bangkok, that fall together when a storm from the Sun arrives and recover over days."></canvas>
+    </div>
+    <div class="wide first" data-in="right">
+      <p class="figure"><b>9,593,816</b><span>detections by this one detector, from 13 November to 29 December</span></p>
+      <div><h3>Physics you do <b>with your own hands</b></h3><p>A student can build a detector like it. What it counts on its first day is already data, open to anyone who wants to use it.</p></div>
+    </div>
+    <p class="wide end" data-in="part"><span>One detector is live today.</span> <strong>The next one could be yours.</strong> <a class="button" href="../figure/#join">Connect a detector</a></p>
+  </section>
+</main>
+<footer class="wide"><p>MuonHub, started at LEOPARD Lab, Universidad San Francisco de Quito. Relief from Terrain Tiles, with SRTM (NASA, USGS), ETOPO1 (NOAA) and others.</p></footer>
+<script type="module" src="main.js"></script>
+</body>
+</html>
