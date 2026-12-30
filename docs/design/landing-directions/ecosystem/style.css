@@ -41,7 +41,7 @@ canvas.ground{position:absolute;inset:0;height:100%;z-index:0}.grain{position:ab
 .hero{background:linear-gradient(180deg,#fcfdff 58%,#3f93e0 69%,#0d2358 75%,#050e26)}
 .record .state{white-space:nowrap}
 .hero .stage{position:absolute;inset:0;z-index:1}.stage canvas{position:absolute;inset:0;height:100%}
-#earth{opacity:0;transition:opacity .6s}#earth.ready{opacity:1}
+#earth{opacity:0}#earth.ready{opacity:1}
 .hero .say{margin-top:min(7svh,4.5rem);max-width:min(40rem,47%);pointer-events:none}.say a{pointer-events:auto}
 .lead{font-size:clamp(1.0625rem,1.36vw,1.35rem);line-height:1.42;margin-top:1.15rem;max-width:34rem;color:#1d3049;text-wrap:pretty}.say .acts{margin-top:1.5rem}
 .record{margin-top:auto;display:grid;grid-template-columns:13.5rem minmax(0,1fr);gap:1.6rem;align-items:end;color:#f3f8fd;pointer-events:none}
