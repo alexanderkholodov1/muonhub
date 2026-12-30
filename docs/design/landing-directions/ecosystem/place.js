@@ -88,7 +88,10 @@ function tellSpot() {
   document.querySelectorAll("#join .places button").forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === spot.name)));
   map.draw();
 }
-const go = (lat, lon, name) => { spot = { name, lat: Math.max(SOUTH, Math.min(NORTH, lat)), lon: ((lon + 540) % 360) - 180 }; tellSpot(); };
+let picked = false;
+/** The place the visitor chose, once they have. */
+export const chosen = () => (picked ? (spot.name ?? `${Math.abs(spot.lat).toFixed(0)}° ${spot.lat < 0 ? "S" : "N"}, ${Math.abs(spot.lon).toFixed(0)}° ${spot.lon < 0 ? "W" : "E"}`) : null);
+const go = (lat, lon, name) => { picked = true; spot = { name, lat: Math.max(SOUTH, Math.min(NORTH, lat)), lon: ((lon + 540) % 360) - 180 }; tellSpot(); };
 $("#join .places").append(...PLACES.map(([name, lat, lon]) => { const b = document.createElement("button"); b.textContent = name; b.onclick = () => go(lat, lon, name); return b; }));
 el("chart-map").addEventListener("click", (e) => {
   const b = el("chart-map").getBoundingClientRect(), f = mapFrame, lon = f.value(e.clientX - b.left), lat = SOUTH + ((f.t + f.H - (e.clientY - b.top)) / f.H) * (NORTH - SOUTH);

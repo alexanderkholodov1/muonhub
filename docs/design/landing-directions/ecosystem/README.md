@@ -25,7 +25,7 @@ the ecosystem itself. The earlier pages are kept as they were.
 - **Light** (`light.js`): one field for the whole page, read through one ramp from paper to night. It is height above the ground: the page starts in space,
   comes down to the laboratory and goes up again, and where light and dark meet there is a curved horizon. Each section keeps its finished picture, so
   scrolling waits for nothing. On the screens where people read and work it moves only with the pointer.
-- **Depth without tricks:** the sheets (`clock.js`) face the reader, so nothing is read at an angle; size and order make the distance.
+- **Depth without tricks:** the sheets (`clock.js`) face the reader and share one scale of time, so an hour is one straight line; edges, light and order make the distance.
 - **Never empty:** the page opens with the last recorded hour, labelled so, and changes to the live record when the detector answers (`feed.js`).
 - **Colours:** blue leads; copper marks what arrives now, what is chosen and what is calculated.
 

@@ -1,5 +1,5 @@
 // One ecosystem, one clock: every record on its own sheet, one behind another, all over the same hours. The sheets face
-// the reader, so nothing is read at an angle; depth comes from their size and their order. One line crosses them all.
+// the reader and share one scale of time, so an hour is one straight line; depth comes from their edges, light and order.
 import { FONT, canvas, note, still, whileSeen } from "./figure.js";
 
 const HOUR = 3600, DAY = 86400, WARM = "#ffb27f", PALE = "#cfe6ff", INK = "#f3f8fd", ZONE = "America/Guayaquil";
@@ -22,6 +22,9 @@ export function clock(el, buttons, say) {
 
   fetch("data/clock.json").then((r) => r.json()).then((d) => {
     data = { hours: d.hours.map(([t, rate, e, hpa, temp]) => ({ t: t + HOUR / 2, rate, e, hpa, temp })), kp: d.kp.map(([t, v]) => ({ t, v })), quakes: d.quakes.map(([t, m, km, place]) => ({ t, m, km, place })) };
+    // Seen whole, the counts are joined by six hours; closer, each hour is its own point.
+    const six = new Map(); for (const v of data.hours) { const k = Math.floor((v.t - 5 * HOUR) / (6 * HOUR)); six.set(k, [...(six.get(k) ?? []), v]); }
+    data.six = [...six].filter(([, l]) => l.length >= 3).map(([k, l]) => ({ t: (k * 6 + 8) * HOUR, rate: l.reduce((s, v) => s + v.rate, 0) / l.length, e: Math.hypot(...l.map((v) => v.e)) / l.length }));
     whole = [data.hours[0].t - 6 * HOUR, data.hours.at(-1).t + 6 * HOUR];
     [view.a, view.b] = [want.a, want.b] = whole;
     view.at = ease(...whole, 0.62);
@@ -32,11 +35,11 @@ export function clock(el, buttons, say) {
   const closest = (list, t) => list.reduce((m, v) => (Math.abs(v.t - t) < Math.abs(m.t - t) ? v : m));
 
   function layout(w, h) {
-    const small = w < 700, foot = 28, label = small ? 0 : 236, sum = view.big.reduce((s, b, i) => s + b / (1 + 0.055 * i), 0), room = h - foot - 10, out = [];
+    const small = w < 700, foot = 28, label = small ? 0 : 236, back = 0.022, sum = view.big.reduce((s, b, i) => s + b / (1 + back * i), 0), edge = (w - w / (1 + back * 5)) / 2, room = h - foot - 10, out = [];
     let y = h - foot;
     sheets.forEach((s, i) => {
-      const k = 1 / (1 + 0.055 * i), W = w * k, H = (view.big[i] * k * room) / sum, x = (w - W) * 0.5;
-      out.push({ x, y: y - H, W, H, k, l: x + (label + 44) * k + (small ? 0 : 6), r: x + W - 14 * k, small });
+      const k = 1 / (1 + back * i), W = w * k, H = (view.big[i] * k * room) / sum, x = (w - W) * 0.5;
+      out.push({ x, y: y - H, W, H, k, l: edge + (small ? 10 : label + 40), r: w - edge - 12, small });
       y -= H;
     });
     return out;
@@ -69,7 +72,7 @@ export function clock(el, buttons, say) {
       };
       if (empty) {
         const m = (y0 + y1) / 2;
-        title(g.x + 16 * g.k, m + (g.small || y1 - y0 <= 40 ? 5 : -2));
+        title(L[5].x + 14, m + (g.small || y1 - y0 <= 40 ? 5 : -2));
         continue;
       }
       if (data) {
@@ -77,11 +80,11 @@ export function clock(el, buttons, say) {
         ctx.save(); ctx.beginPath(); ctx.rect(g.l - 1, y0 + 1, g.r - g.l + 2, y1 - y0 - 2); ctx.clip();
         const shown = (v) => v.t > view.a - DAY / 2 && v.t < view.b + DAY / 2;
         if (s.key === "rate") {
-          const e1 = sy(0) - sy(1), close = spanDays < 12;
-          ctx.strokeStyle = close ? "rgba(255,178,127,.75)" : "rgba(255,178,127,.28)"; ctx.lineWidth = close ? 1.4 : 1; ctx.beginPath();
-          for (const v of data.hours) if (shown(v)) { const x = px(g, v.t), y = sy(v.rate); ctx.moveTo(x, y - v.e * e1); ctx.lineTo(x, y + v.e * e1); } ctx.stroke();
-          ctx.fillStyle = "#ffd9bf"; const r = close ? 3 : 1.35;
-          ctx.beginPath(); for (const v of data.hours) if (shown(v)) { const x = px(g, v.t), y = sy(v.rate); if (close) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); } else ctx.rect(x - r, y - r, 2 * r, 2 * r); } ctx.fill();
+          const e1 = sy(0) - sy(1), close = spanDays < 12, list = close ? data.hours : data.six;
+          ctx.strokeStyle = close ? "rgba(255,178,127,.75)" : "rgba(255,178,127,.62)"; ctx.lineWidth = close ? 1.4 : 1.2; ctx.beginPath();
+          for (const v of list) if (shown(v)) { const x = px(g, v.t), y = sy(v.rate); ctx.moveTo(x, y - v.e * e1); ctx.lineTo(x, y + v.e * e1); } ctx.stroke();
+          ctx.fillStyle = "#ffd9bf"; const r = close ? 3 : g.small ? 1.5 : 2.4;
+          ctx.beginPath(); for (const v of list) if (shown(v)) { const x = px(g, v.t), y = sy(v.rate); ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); } ctx.fill();
         } else if (s.key === "kp") {
           for (const v of data.kp) if (shown(v)) { const x = px(g, v.t), y = sy(v.v), wide = Math.max(1, px(g, v.t + 3 * HOUR) - x - (spanDays < 12 ? 2 : 0.4)); ctx.fillStyle = v.v >= 4.6 ? "#fff" : PALE; ctx.globalAlpha = v.v >= 4.6 ? 1 : 0.72; ctx.fillRect(x, y, wide, sy(0) - y + 2); }
         } else if (s.key === "quakes") {
@@ -95,7 +98,7 @@ export function clock(el, buttons, say) {
         }
         ctx.restore();
       }
-      if (!g.small) title(g.x + 16 * g.k, y0 + (y1 - y0 > 88 ? 30 : (y1 - y0) / 2));
+      if (!g.small) title(L[5].x + 14, y0 + (y1 - y0 > 88 ? 30 : (y1 - y0) / 2));
     }
   }
   const paint = canvas(el, (ctx, w, h) => {
@@ -105,12 +108,12 @@ export function clock(el, buttons, say) {
     ctx.drawImage(kept, 0, 0, w, h);
     if (!data) return;
     // The hour being read, through every sheet.
-    const t = Math.max(view.a, Math.min(view.b, view.at)), pts = L.map((g) => [px(g, t), g]);
+    const t = Math.max(view.a, Math.min(view.b, view.at)), pts = L.map((g) => [px(g, t), g]), top = L[4];
     ctx.strokeStyle = WARM; ctx.lineWidth = 2; ctx.beginPath();
-    pts.forEach(([x, g], i) => { ctx[i ? "lineTo" : "moveTo"](x, g.y + g.H); ctx.lineTo(x, g.y + 7 * g.k); }); ctx.stroke();
+    ctx.moveTo(pts[0][0], L[0].y + L[0].H); ctx.lineTo(pts[0][0], top.y + 7 * top.k); ctx.stroke(); // it ends below the sheet that is still empty
     if (!L[5].small) note(ctx, "A second detector, a seismometer, a weather station. It joins on the same hours.", L[5].l, L[5].y + L[5].H / 2 + 3, { colour: "#fff", ground: "#17346e" });
-    const read = {
-      rate: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 ? `${v.rate.toFixed(1)} ± ${v.e.toFixed(1)}` : "not recorded"; },
+    const g0 = L[0], read = {
+      rate: () => { if (spanDays >= 12) { const v = closest(data.six, t); return Math.abs(v.t - t) <= 3 * HOUR ? `${v.rate.toFixed(1)} ± ${v.e.toFixed(1)}${g0.small ? "" : ", mean of 6 h"}` : "not recorded"; } const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 ? `${v.rate.toFixed(1)} ± ${v.e.toFixed(1)}` : "not recorded"; },
       hpa: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 && v.hpa ? `${v.hpa.toFixed(1)} hPa` : "not recorded"; },
       temp: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 && v.temp ? `${v.temp.toFixed(1)} °C` : "not recorded"; },
       kp: () => { const v = data.kp.findLast((k) => k.t <= t) ?? data.kp[0]; return `Kp ${v.v.toFixed(1)}`; },
@@ -127,7 +130,7 @@ export function clock(el, buttons, say) {
     ctx.strokeStyle = "#ffffffc4"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(g.l, y + 0.5); ctx.lineTo(g.r, y + 0.5);
     const dates = []; for (let d = Math.ceil((view.a - zero) / DAY / step) * step; zero + d * DAY <= view.b; d += step) { const x = px(g, zero + d * DAY); ctx.moveTo(x, y); ctx.lineTo(x, y + 6); dates.push([x, zero + d * DAY]); } ctx.stroke();
     const x = pts[0][0], label = long(t); ctx.font = FONT.replace("500", 680); const half = ctx.measureText(label).width / 2 + 8, lx = Math.max(half, Math.min(w - half, x));
-    dates.forEach(([dx, d], i) => { if (Math.abs(dx - lx) > half + 32 && (w / dates.length > (step < 1 ? 120 : 62) || i % (w < 700 ? 3 : 2) === 0)) note(ctx, step < 1 ? when(d, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : when(d, { day: "numeric", month: "short" }), dx, y + 17, { colour: "#e3eefa", align: "center" }); });
+    dates.forEach(([dx, d], i) => { if (Math.abs(dx - lx) > half + (step < 1 ? 58 : 32) && dx > (step < 1 ? 50 : 20) && dx < w - (step < 1 ? 50 : 20) && (w / dates.length > (step < 1 ? 120 : 62) || i % (w < 700 ? 3 : 2) === 0)) note(ctx, step < 1 ? when(d, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : when(d, { day: "numeric", month: "short" }), dx, y + 17, { colour: "#e3eefa", align: "center" }); });
     note(ctx, label, lx, y + 17, { colour: "#0a1b33", ground: "#ffd3b3", align: "center", weight: 680 });
   });
 
@@ -154,14 +157,15 @@ export function clock(el, buttons, say) {
       return `On ${when(k.t, { day: "numeric", month: "long" })} wind from the Sun shook the Earth's magnetic field. In that hour the detector counted ${h.rate.toFixed(1)} ± ${h.e.toFixed(1)} per minute. The mean of the 46 days is ${mean.toFixed(1)}, so this hour shows no change beyond chance.`;
     },
     quake() {
-      const q = data.quakes.reduce((m, v) => (v.km < m.km ? v : m));
+      const q = data.quakes.reduce((m, v) => (v.km < m.km ? v : m)), h = closest(data.hours, q.t), mean = data.hours.reduce((s, v) => s + v.rate, 0) / data.hours.length;
       around(q.t, 4); want.at = q.t; want.focus = 4;
-      return `Magnitude ${q.m.toFixed(1)}, ${q.km} km from the detector. Two things at the same hour are not cause and effect, and this is not a forecast. MuonHub asks for the test to be written before looking.`;
+      return `Magnitude ${q.m.toFixed(1)}, ${q.km} km from the detector, which counted ${h.rate.toFixed(1)} ± ${h.e.toFixed(1)} per minute. The mean is ${mean.toFixed(1)}, so chance is enough to explain it. The same hour is not cause and effect, and this is not a forecast.`;
     },
     tide() {
       const t = Date.UTC(2026, 11, 9, 17) / 1000;
       around(t, 1.5); want.at = t; want.focus = 1;
-      return "The pressure of the air rises and falls twice a day, like a tide. The detector's own barometer follows it hour by hour.";
+      const p = data.hours.filter((v) => v.hpa && Math.abs(v.t - t) <= DAY / 2).map((v) => v.hpa);
+      return `The pressure of the air rises and falls twice a day, like a tide. On this day the detector's own barometer moved ${(Math.max(...p) - Math.min(...p)).toFixed(1)} hPa.`;
     },
   };
   say.textContent = START;

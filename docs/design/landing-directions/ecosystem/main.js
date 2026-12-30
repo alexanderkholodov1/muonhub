@@ -7,7 +7,7 @@ import { precision } from "./precision.js";
 import { bench } from "./bench.js";
 import { clock } from "./clock.js";
 import { volcano } from "./volcano.js";
-import "./place.js";
+import { chosen } from "./place.js";
 import { mount } from "../alive/detector/detector.js";
 import { live, recorded as replay } from "../alive/detector/sources.js";
 
@@ -85,6 +85,17 @@ bench(el("chart-bench"), $("#bench .tools"), el("recipe"), el("bench-say"), el("
 clock(el("clock"), $("#ecosystem .moments>div"), el("clock-say"));
 volcano(el("use"), el("volcano"), el("weeks"), (w) => set("weeks-say", w < 1 ? "The first days" : w < 1.95 ? "1 week" : `${Math.floor(w + 0.05)} weeks`), () => innerWidth * (innerWidth > 900 ? 0.68 : 0.5));
 
+/* The end: the station that records now, and the line that waits for the visitor's. */
+const next = canvas(el("next"), (ctx, w, h) => {
+  const now = shownNow(), small = w < 700, l = small ? 2 : 210, row = h / 2, span = small ? 30 : 60, name = chosen();
+  const line = (y, dash) => { ctx.setLineDash(dash); ctx.strokeStyle = dash.length ? "#9cc4ee" : "#ffffffb3"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(l, y); ctx.lineTo(w, y); ctx.stroke(); ctx.setLineDash([]); };
+  const base = row - 6, wait = h - 8; line(base, []); line(wait, [7, 6]);
+  if (now !== null) { ctx.lineCap = "round"; ctx.lineWidth = 2.6; for (const e of feed.events) { const age = now - e.ts; if (e.mv === null || age < 0 || age > span * 1000) continue; const x = w - (age / (span * 1000)) * (w - l), tall = Math.min(1, Math.log10(Math.max(0.25, e.mv) / 0.2) / 2.4) * (row - (small ? 34 : 14)); ctx.strokeStyle = age < 3000 ? "#ffb27f" : "#cfe6ff"; ctx.beginPath(); ctx.moveTo(x, base); ctx.lineTo(x, base - tall); ctx.stroke(); } }
+  const say = (y, a, b, c) => { note(ctx, a, 0, small ? y - row + 20 : y - 24, { colour: "#fff", weight: 680, ground: small ? "#0d2358" : undefined }); if (!small) note(ctx, b, 0, y - 4, { colour: c }); };
+  say(base, "USFQ, Quito", feed.live ? "recording now" : "recorded", "#ffb27f"); say(wait, name ? `Yours, ${name}` : "Yours", "waiting for its first count", "#cfe6ff");
+});
+let later = 0; whileSeen(el("next"), (t) => { if (t - later > (still.matches ? 1000 : 32)) { later = t; next.draw(); } });
+
 /* A question open to you. */
 let page = null;
 const hours = { min: 0, max: 24, major: 6, minor: 1 };
@@ -152,16 +163,24 @@ el("copy").addEventListener("click", async () => {
 document.querySelectorAll("[data-page]").forEach((b) => b.addEventListener("click", () => toast(`In the finished site this opens ${b.dataset.page}.`)));
 
 /* The instrument's own screen, prepared in a quiet moment and never on arrival. */
+// Until its numbers arrive the screen says what it is doing, instead of empty scales.
+const filled = new MutationObserver(() => { if ([...el("screen").querySelectorAll(".d-stats b")].some((b) => /\d/.test(b.textContent))) { filled.disconnect(); setTimeout(() => el("screen").classList.remove("reading"), 120); } });
+filled.observe(el("screen"), { childList: true, subtree: true, characterData: true });
 const quiet = window.requestIdleCallback ?? ((f) => setTimeout(f, 300));
 setTimeout(() => quiet(async () => {
   const place = "USFQ, Quito", before = replay({ recent: "../alive/data/recent.json", history: "../alive/data/history.json", place, zone: "America/Guayaquil" });
   await before.ready;
   await mount(el("screen"), live({ url: "https://munhub-1-default-rtdb.firebaseio.com/profiles/hs_500a_2", place, before }), { range: 5 });
-}), 1200);
+}, { timeout: 500 }), 350);
 
 /* Each section settles into place once. Nothing waits invisible, and nothing above starts again. */
 if (!still.matches) {
   document.documentElement.classList.add("motion");
-  const seen = new IntersectionObserver((e) => { for (const v of e) if (v.isIntersecting || v.boundingClientRect.top < 0) { v.target.classList.add("in"); seen.unobserve(v.target); } }, { threshold: 0.2 });
+  const seen = new IntersectionObserver((e) => { for (const v of e) if (v.isIntersecting || v.boundingClientRect.top < 0) { v.target.classList.add("in"); seen.unobserve(v.target); } }, { threshold: 0.06 });
   all.forEach((v) => seen.observe(v));
 }
+
+/* The menu of a narrow screen closes when a section is chosen. */
+$(".menu").addEventListener("click", (e) => { if (e.target.closest("a")) $(".menu").open = false; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".menu").open) { $(".menu").open = false; $(".menu summary").focus(); } });
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".menu")) $(".menu").open = false; });

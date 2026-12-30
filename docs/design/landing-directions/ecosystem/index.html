@@ -19,6 +19,7 @@
     <a href="#sky">How it works</a><a href="#live">Live</a><a href="#bench">Analysis</a><a href="#ecosystem">Ecosystem</a><a href="#question">Research</a><a href="#data">Open data</a>
     <a class="button small" href="#connect">Connect a detector</a>
   </nav>
+  <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="#sky">How it works</a><a href="#live">Live</a><a href="#bench">Analysis</a><a href="#ecosystem">Ecosystem</a><a href="#question">Research</a><a href="#data">Open data</a><a href="#connect">Connect a detector</a></nav></details>
   <canvas id="ruler" aria-hidden="true"></canvas>
 </header>
 
@@ -57,7 +58,7 @@
 
   <section id="live" aria-labelledby="t-live">
     <div class="head"><h2 id="t-live">The detector, right now</h2><p>The instrument's own screen, at Universidad San Francisco de Quito.</p></div>
-    <div id="screen"></div>
+    <div id="screen" class="reading"></div>
   </section>
 
   <section id="precision" aria-labelledby="t-precision">
@@ -119,7 +120,7 @@
   <section id="data" aria-labelledby="t-data">
     <div class="head"><h2 id="t-data">Everything recorded stays open</h2><p>Six public recordings of 2026, free for any purpose, with credit.</p></div>
     <div class="totals"><p class="giant"><b id="n-counts">32,578,813</b><span>detections</span></p><p><b id="n-min">228,718</b><span>minutes</span></p><p><b id="n-rec">6</b><span>recordings</span></p></div>
-    <figure class="grow"><canvas id="chart-year" role="img" aria-label="Days of 2026 on which each detector recorded."></canvas><figcaption>One column per day, as tall as the part of the day recorded. Read on 29 December 2026 from the platform's earlier version.</figcaption></figure>
+    <figure class="grow"><canvas id="chart-year" role="img" aria-label="Days of 2026 on which each detector recorded."></canvas><figcaption>One column per day, as tall as the part of the day recorded. The names are those in the file. Read on 29 December 2026 from the platform's earlier version.</figcaption></figure>
     <div class="cards">
       <div><h3>Use the data</h3><p>CC BY 4.0, by the hour.</p><a class="button quiet" href="../figure/data/all-hourly.csv" download="muonhub-2026-hourly.csv">Download all six (CSV)</a></div>
       <div><h3>Read the code</h3><p>MIT licence, with its physics and tests.</p><a class="button quiet" href="https://github.com/alexanderkholodov1/MuonHub">Open the repository</a></div>
@@ -136,17 +137,18 @@
   </section>
 
   <section id="connect" class="dark" aria-labelledby="t-connect">
-    <h2 id="t-connect">The first station is in Quito. <b>The next can be yours.</b></h2>
+    <div class="end"><h2 id="t-connect">The first station is in Quito. <b>The next can be yours.</b></h2>
+    <p class="acts"><button class="button light" data-page="the page to create an account">Create a free account</button><a class="button line" href="mailto:kholodov.alexander1@gmail.com?subject=A%20detector%20for%20MuonHub">Bring your university or school</a></p>
     <ol class="path">
       <li><h3>Bring a detector</h3><p>CosmicWatch v2, CosmicWatch v3X and MuNRa are ready to use. For any other, describe what it sends and share it with everyone who has one.</p></li>
       <li><h3>Connect it</h3><p>It plugs into a computer by USB. Every minute is saved there first, so a lost connection loses nothing.</p></li>
       <li><h3>Study and share</h3><p>You decide what is public, and how precisely its place is shown. Open data can be cited by anyone.</p></li>
-    </ol>
-    <p class="acts"><button class="button light" data-page="the page to create an account">Create a free account</button><a class="button line" href="mailto:kholodov.alexander1@gmail.com?subject=A%20detector%20for%20MuonHub">Bring your university or school</a></p>
+    </ol></div>
+    <canvas id="next" role="img" aria-label="The last minute of the station at USFQ, and below it an empty line for yours."></canvas>
     <footer>
       <p>Started at LEOPARD Lab, Universidad San Francisco de Quito. Created by Alexander Kholodov.</p>
       <p>Live data and recordings come from the platform's earlier version, until MuonHub 6 runs in the laboratory.</p>
-      <p>Relief: Terrain Tiles (ETOPO1, SRTM, GMTED2010 and others). Kp: GFZ Potsdam, CC BY 4.0. Earthquakes: USGS. Magnetic field: IGRF-14.</p>
+      <p>Relief: Terrain Tiles (ETOPO1, SRTM, GMTED2010 and others). Kp: GFZ Potsdam, CC BY 4.0. Earthquakes: USGS. Magnetic field: IGRF&#8209;14.</p>
     </footer>
   </section>
 </main>
