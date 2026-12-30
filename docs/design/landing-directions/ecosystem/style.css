@@ -79,7 +79,7 @@ th,td{text-align:left;padding:.28rem .8rem .28rem 0;white-space:nowrap}th{font-w
 
 #ecosystem{padding-bottom:clamp(.8rem,2.4svh,1.6rem)}
 #clock{flex:1;min-height:0;height:0;margin-top:min(.6rem,1svh);cursor:crosshair}
-.moments{display:flex;align-items:center;justify-content:space-between;gap:.6rem 2rem}.moments div,.places{display:flex;flex-wrap:wrap;gap:.5rem}
+.moments{display:flex;align-items:center;justify-content:space-between;gap:.6rem 2rem}.moments div{flex:none}.moments div,.places{display:flex;flex-wrap:wrap;gap:.5rem}
 .moments button,.places button{font:560 .9375rem Archivo,sans-serif;min-height:40px;padding:.2rem .95rem;background:#0d235880;border:1.5px solid #7fa6d2;border-radius:3px;color:#fff;cursor:pointer;transition:background .2s,color .2s}
 .moments button:hover,.places button:hover,.dark [aria-pressed=true]{background:#fff!important;color:var(--deep);border-color:#fff}
 #clock-say{font-size:1rem;line-height:1.35;color:#e8f1fb;max-width:39rem;min-height:2.7em;display:flex;align-items:center}

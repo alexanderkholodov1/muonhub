@@ -73,6 +73,7 @@ export function sky(el, blockEl, row) {
       ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.moveTo(g.X + 14, g.y(FLOOR) - 3); ctx.lineTo(g.X + (g.narrow ? 40 : 110), g.y(FLOOR) - 3); ctx.stroke();
       note(ctx, "USFQ, 2,400 m", g.X + (g.narrow ? 46 : 117), g.y(FLOOR) - 3, { colour: "#0a1b33", weight: 660, ground: "#fff" });
       const keys = [["core", "protons, neutrons, pions"], ["light", "electrons and gamma rays"], ["muon", "muons"]];
+      if (g.narrow || innerHeight <= 700) note(ctx, "illustrative shower", g.l + 16, g.T + 83, { colour: "#e3eefa" }); // the note below is hidden there
       keys.forEach(([k, s], i) => {
         const kx = g.l + 16, ky = g.T + 20 + i * 21;
         ctx.strokeStyle = KIND[k][0]; ctx.lineWidth = k === "light" ? 1.3 : 2.6; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx + 22, ky); ctx.stroke();

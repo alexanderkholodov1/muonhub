@@ -10,11 +10,11 @@ const ease = (a, b, k) => a + (b - a) * k;
 export function clock(el, buttons, say) {
   let data = null, last = 0, near = null, stale = true;
   const sheets = [
-    { key: "rate", name: "Particles", from: "Detector at USFQ, Quito", unit: "per minute", lo: 141, hi: 151, ticks: [142, 146, 150], big: 2.5 },
+    { key: "rate", name: "Detections", from: "Detector at USFQ, Quito", unit: "per minute", lo: 141, hi: 151, ticks: [142, 146, 150], big: 2.5 },
     { key: "hpa", name: "Air pressure", from: "Same detector", unit: "hPa", lo: 760.5, hi: 770.5, ticks: [762, 765, 768], big: 1 },
-    { key: "temp", name: "Temperature", from: "Same detector", unit: "°C", lo: 26, hi: 36, ticks: [28, 31, 34], big: 1 },
-    { key: "kp", name: "Magnetic field", from: "GFZ Potsdam", unit: "Kp index", lo: 0, hi: 6.4, ticks: [0, 3, 6], big: 1 },
-    { key: "quakes", name: "Earthquakes", from: "USGS, up to 1,000 km", unit: "magnitude", lo: 3.8, hi: 5.3, ticks: [4, 5], big: 1 },
+    { key: "temp", name: "Temperature", from: "Of the detector, not the air", unit: "°C", lo: 26, hi: 36, ticks: [28, 31, 34], big: 1 },
+    { key: "kp", name: "Magnetic activity", from: "Whole planet, GFZ Potsdam", unit: "Kp index", lo: 0, hi: 6.4, ticks: [0, 3, 6], big: 1 },
+    { key: "quakes", name: "Earthquakes", from: "USGS, M 4 or more, to 1,000 km", unit: "magnitude", lo: 3.8, hi: 5.3, ticks: [4, 5], big: 1 },
     { key: "yours", name: "Yours", from: "Any instrument with a clock", big: 0.72 },
   ];
   const view = { a: 0, b: 1, at: 0.62, big: sheets.map((s) => s.big) }, want = { a: 0, b: 1, at: null, focus: 0 };
@@ -32,7 +32,7 @@ export function clock(el, buttons, say) {
   const closest = (list, t) => list.reduce((m, v) => (Math.abs(v.t - t) < Math.abs(m.t - t) ? v : m));
 
   function layout(w, h) {
-    const small = w < 700, foot = 28, label = small ? 0 : 208, sum = view.big.reduce((s, b, i) => s + b / (1 + 0.055 * i), 0), room = h - foot - 10, out = [];
+    const small = w < 700, foot = 28, label = small ? 0 : 236, sum = view.big.reduce((s, b, i) => s + b / (1 + 0.055 * i), 0), room = h - foot - 10, out = [];
     let y = h - foot;
     sheets.forEach((s, i) => {
       const k = 1 / (1 + 0.055 * i), W = w * k, H = (view.big[i] * k * room) / sum, x = (w - W) * 0.5;
@@ -110,11 +110,11 @@ export function clock(el, buttons, say) {
     pts.forEach(([x, g], i) => { ctx[i ? "lineTo" : "moveTo"](x, g.y + g.H); ctx.lineTo(x, g.y + 7 * g.k); }); ctx.stroke();
     if (!L[5].small) note(ctx, "A second detector, a seismometer, a weather station. It joins on the same hours.", L[5].l, L[5].y + L[5].H / 2 + 3, { colour: "#fff", ground: "#17346e" });
     const read = {
-      rate: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) < 2 * HOUR ? `${v.rate.toFixed(1)} ± ${v.e.toFixed(1)}` : "not recorded"; },
-      hpa: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) < 2 * HOUR && v.hpa ? `${v.hpa.toFixed(1)} hPa` : "not recorded"; },
-      temp: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) < 2 * HOUR && v.temp ? `${v.temp.toFixed(1)} °C` : "not recorded"; },
+      rate: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 ? `${v.rate.toFixed(1)} ± ${v.e.toFixed(1)}` : "not recorded"; },
+      hpa: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 && v.hpa ? `${v.hpa.toFixed(1)} hPa` : "not recorded"; },
+      temp: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 && v.temp ? `${v.temp.toFixed(1)} °C` : "not recorded"; },
       kp: () => { const v = data.kp.findLast((k) => k.t <= t) ?? data.kp[0]; return `Kp ${v.v.toFixed(1)}`; },
-      quakes: () => { const v = closest(data.quakes, t); return Math.abs(v.t - t) < Math.max(3 * HOUR, (view.b - view.a) / 120) ? `M ${v.m.toFixed(1)}, ${v.km} km away` : "none this hour"; },
+      quakes: () => { const v = closest(data.quakes, t); return Math.abs(v.t - t) < Math.max(3 * HOUR, (view.b - view.a) / 120) ? `M ${v.m.toFixed(1)}, ${v.km} km, ${when(v.t, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "none of M 4 or more"; },
     };
     pts.forEach(([x, g], i) => {
       const s = sheets[i]; if (!read[s.key]) return;
@@ -149,14 +149,14 @@ export function clock(el, buttons, say) {
   const around = (t, days) => { [want.a, want.b] = [t - days * DAY, t + days * DAY]; };
   const MOMENTS = {
     storm() {
-      const k = data.kp.reduce((m, v) => (v.v > m.v ? v : m)), h = closest(data.hours, k.t + 1.5 * HOUR);
+      const k = data.kp.reduce((m, v) => (v.v > m.v ? v : m)), h = closest(data.hours, k.t + 1.5 * HOUR), mean = data.hours.reduce((s, v) => s + v.rate, 0) / data.hours.length;
       around(k.t, 4); want.at = k.t + 1.5 * HOUR; want.focus = 3;
-      return `On ${when(k.t, { day: "numeric", month: "long" })} wind from the Sun shook the Earth's magnetic field. In that hour the detector counted ${h.rate.toFixed(1)} ± ${h.e.toFixed(1)} per minute. Did it notice? That is what the analysis is for.`;
+      return `On ${when(k.t, { day: "numeric", month: "long" })} wind from the Sun shook the Earth's magnetic field. In that hour the detector counted ${h.rate.toFixed(1)} ± ${h.e.toFixed(1)} per minute. The mean of the 46 days is ${mean.toFixed(1)}, so this hour shows no change beyond chance.`;
     },
     quake() {
       const q = data.quakes.reduce((m, v) => (v.km < m.km ? v : m));
       around(q.t, 4); want.at = q.t; want.focus = 4;
-      return `Magnitude ${q.m.toFixed(1)}, ${q.km} km from the detector. Two things at the same hour are not yet cause and effect: MuonHub asks for the test to be written before looking.`;
+      return `Magnitude ${q.m.toFixed(1)}, ${q.km} km from the detector. Two things at the same hour are not cause and effect, and this is not a forecast. MuonHub asks for the test to be written before looking.`;
     },
     tide() {
       const t = Date.UTC(2026, 11, 9, 17) / 1000;

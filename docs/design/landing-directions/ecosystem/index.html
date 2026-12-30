@@ -37,7 +37,7 @@
         <p class="unit">counts in one minute<br><span id="p-time"></span></p>
       </div>
       <figure><canvas id="strip" role="img" aria-label="The last minute of the detector: one line for each detection, as tall as its pulse."></canvas>
-        <figcaption><span id="strip-say">Each line is one detection, as tall as its pulse.</span></figcaption></figure>
+        <figcaption><span id="strip-say">Each line is one detection, as tall as its pulse.</span> <span>Lines on the Earth: one per detection, directions illustrative. Not all come from the sky.</span></figcaption></figure>
     </div>
   </section>
 
@@ -46,7 +46,7 @@
     <h2 id="t-sky">From the sky to a number</h2>
     <ol class="steps">
       <li><h3>A cosmic ray meets the air</h3><p>Most are protons that have crossed the galaxy. One strikes the air 15 to 20 km up and starts a shower of particles.</p></li>
-      <li><h3>Part of the shower reaches us</h3><p>The air absorbs much of it. The rest passes through roofs, through people and through the detector.</p></li>
+      <li><h3>Part of the shower reaches us</h3><p>The air absorbs much of it. Many of the rest are muons, which cross roofs, people and the detector.</p></li>
       <li><h3>A block of plastic flashes</h3><p>A sensor turns that faint light into an electrical pulse.</p>
         <canvas id="chart-block" role="img" aria-label="A particle crossing a block of plastic five centimetres wide and one thick, and the pulse after the electronics."></canvas></li>
       <li><h3>The pulse becomes a record</h3>
@@ -87,24 +87,24 @@
 
   <section id="ecosystem" class="dark" aria-labelledby="t-eco">
     <div class="head"><h2 id="t-eco">One ecosystem, one clock</h2><p>Each instrument tells a part. Side by side, hour by hour, they become something to investigate. All of this is real, from the same 46 days.</p></div>
-    <canvas id="clock" tabindex="0" role="img" aria-label="Sheets one behind another, all on the same 46 days: particles, air pressure and temperature at USFQ, the Earth's magnetic field and earthquakes. Move the pointer or use the left and right arrow keys to read one hour in all of them."></canvas>
-    <div class="moments"><div role="group" aria-label="Moments"><button data-moment="storm">The strongest magnetic storm</button><button data-moment="quake">The nearest earthquake</button><button data-moment="tide">One day of the air's tide</button></div>
+    <canvas id="clock" tabindex="0" role="img" aria-label="Sheets one behind another, all on the same 46 days: detections, air pressure and the detector's temperature at USFQ, magnetic activity of the whole planet, and earthquakes of magnitude 4 or more. Move the pointer or use the left and right arrow keys to read one hour in all of them."></canvas>
+    <div class="moments"><div role="group" aria-label="Moments"><button data-moment="storm">Strongest magnetic storm</button><button data-moment="quake">Nearest earthquake, M 4 or more</button><button data-moment="tide">A day of the air's tide</button></div>
       <p id="clock-say" aria-live="polite"></p></div>
   </section>
 
   <section id="use" aria-labelledby="t-use">
-    <canvas id="volcano" tabindex="0" role="img" aria-label="Cotopaxi volcano. A round lens shows what counting muons would reveal inside it: an open channel under the crater. Move it with the pointer or the arrow keys."></canvas>
+    <canvas id="volcano" tabindex="0" role="img" aria-label="Cotopaxi volcano. A round lens shows what counting muons would reveal inside it, with an invented open channel as an example. Move it with the pointer or the arrow keys."></canvas>
     <div class="head"><h2 id="t-use">A steady count sees through rock</h2>
       <p>Rock stops part of the muons, so where more arrive there is less rock. Physicists found a hidden space in the Great Pyramid this way, and use it to look inside volcanoes.</p></div>
     <div class="weeks"><p class="giant"><b><output id="weeks-say" for="weeks">The first days</output></b> <label for="weeks">of counting</label></p><input id="weeks" type="range" min="0" max="12" step="0.05" value="0"></div>
-    <p class="note">Cotopaxi in its real shape. The count is calculated for a large detector that tells directions, and the opening is invented, to show how one would look.</p>
+    <p class="note">Cotopaxi in its real shape. The count is calculated for a large detector that tells directions, unlike the one in Quito, and the opening is invented, to show how one would look.</p>
   </section>
 
   <section id="question" aria-labelledby="t-question">
     <div class="ask">
       <h2 id="t-question">A question open to you</h2>
       <p>Twice a day the air above Quito grows heavier and lighter, like a tide.</p>
-      <p>Heavier air should let fewer particles through. Other stations measure about 0.1 to 0.2 % fewer for each hPa. In 46 days, this one measures</p>
+      <p>Heavier air should let fewer particles through. Other stations measure about 0.1 to 0.2 % fewer for each hPa. In 46 days, this one shows no such drop.</p>
       <p class="giant"><b>+0.04 ± 0.02 %</b><span>for each hPa</span></p>
       <p>Natural radioactivity, very small pulses, the dead time? The data are here for whoever wants to find out.</p>
       <p class="acts"><a class="button" href="../figure/data/usfq-hourly.csv" download="muonhub-usfq-hourly.csv">Download the 46 days (CSV)</a><a class="button quiet" href="mailto:kholodov.alexander1@gmail.com?subject=MuonHub%20pressure%20question">Write to us</a></p>

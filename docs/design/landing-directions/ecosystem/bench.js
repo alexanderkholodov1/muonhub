@@ -70,16 +70,20 @@ export function bench(el, tools, recipe, say, button, toast) {
       name: "distribution",
     },
     pulses: {
-      steps: () => ["The latest detections at USFQ", "Group by height", "Spectrum"],
-      say: () => `The height of the latest ${fmt(pulses().length)} pulses, in millivolts, both scales logarithmic. Most are small; a few are a hundred times higher. Its shape helps to tell one kind of signal from another.`,
+      steps: () => ["The latest detections at USFQ", "Group by height", "Pulses per 0.1 mV"],
+      say: () => `The height of the latest ${fmt(pulses().length)} pulses, in millivolts, both scales logarithmic. Most are small; a rare one is a hundred times higher. No single pulse tells which particle made it.`,
       draw(ctx, w, h) {
-        const f = (box = frame(ctx, w, h, { pad: [6, 2, 26, 52], x: { min: -0.6, max: 3, major: 1, minor: 0.5, label: (v) => `${fmt(10 ** v)} mV` }, y: { min: 0.5, max: 1000, log: true, major: 1, ticks: [1, 10, 100, 1000], minorTicks: [2, 5, 20, 50, 200, 500], label: String }, ground: false }));
-        const step = 0.12, bins = {}; for (const e of pulses()) { const b = Math.floor(Math.log10(e.mv) / step); bins[b] = (bins[b] ?? 0) + 1; }
+        const f = (box = frame(ctx, w, h, { pad: [6, 2, 26, 52], x: { min: -0.6, max: 3, major: 1, minor: 0.5, label: (v) => `${fmt(10 ** v)} mV` }, y: { min: 0.001, max: 1000, log: true, major: 1, ticks: [0.001, 0.01, 0.1, 1, 10, 100, 1000], minorTicks: [], label: String }, ground: false }));
+        // The detector writes heights in steps of 0.1 mV: every group holds whole steps, and is divided by how many it holds.
+        const edges = [3]; while (edges.at(-1) < 10000) edges.push(Math.max(edges.at(-1) + 1, Math.round(edges.at(-1) * 1.32)));
+        const bins = edges.slice(1).map((b, i) => ({ a: edges[i], b, n: 0 })), group = (mv) => bins.find((v) => Math.round(mv * 10) < v.b && Math.round(mv * 10) >= v.a), at = (v) => f.sx(Math.log10((v - 0.5) / 10));
+        for (const e of pulses()) { const v = group(e.mv); if (v) v.n++; }
         f.clip(() => {
           const g = ctx.createLinearGradient(0, f.t, 0, f.t + f.H); g.addColorStop(0, "#1f63c0"); g.addColorStop(1, "#86c5ef");
-          const p = pick === null ? null : Math.floor(pick / step);
-          for (const [b, n] of Object.entries(bins)) { const x = f.sx(b * step), wide = f.sx((+b + 1) * step) - x; ctx.fillStyle = +b === p ? C.copper : g; ctx.fillRect(x + 1, f.sy(n), wide - 2, f.t + f.H - f.sy(n)); const e = root(n); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x + wide / 2, f.sy(n + e)); ctx.lineTo(x + wide / 2, f.sy(Math.max(0.5, n - e))); ctx.stroke(); }
-          if (p !== null && bins[p]) tip(ctx, f, f.sx((p + 0.5) * step), f.sy(bins[p] + root(bins[p])) - 14, `${(10 ** (p * step)).toPrecision(2)} to ${(10 ** ((p + 1) * step)).toPrecision(2)} mV   ${bins[p]} pulses`);
+          const p = pick === null ? null : bins.find((v) => pick >= Math.log10((v.a - 0.5) / 10) && pick < Math.log10((v.b - 0.5) / 10));
+          for (const v of bins) { if (!v.n) continue; const x = at(v.a), wide = at(v.b) - x, k = v.b - v.a, n = v.n / k, e = root(v.n) / k; ctx.fillStyle = v === p ? C.copper : g; ctx.fillRect(x + 1, f.sy(n), wide - 2, f.t + f.H - f.sy(n)); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x + wide / 2, f.sy(n + e)); ctx.lineTo(x + wide / 2, f.sy(Math.max(0.001, n - e))); ctx.stroke(); }
+          if (p?.n) tip(ctx, f, (at(p.a) + at(p.b)) / 2, f.sy((p.n + root(p.n)) / (p.b - p.a)) - 14, `${p.b - p.a > 1 ? `${(p.a / 10).toFixed(1)} to ` : ""}${((p.b - 1) / 10).toFixed(1)} mV   ${p.n} ${p.n === 1 ? "pulse" : "pulses"}`);
+          note(ctx, "pulses for each 0.1 mV", f.l + f.W - 14, f.t + 18, { align: "right", ground: "#fffffff0", colour: C.blue, weight: 680 });
         });
         f.edge(); count = 30;
       },

@@ -144,7 +144,7 @@ export function earth(glCanvas, overlay, stage) {
     const small = w < 901;
     geo.r = small ? Math.min(w * 0.4, h * 0.137) : Math.min(w * 0.235, h * 0.365);
     geo.x = small ? w / 2 : w - geo.r - parseFloat(getComputedStyle(stage.parentElement).paddingRight) - w * 0.012;
-    geo.y = small ? h * 0.565 : geo.r + h * 0.035;
+    geo.y = small ? h * 0.518 : geo.r + h * 0.035;
     aim();
     // The globe itself is drawn again only when it turns, its room changes or a minute passes; the detections, always.
     const key = [w, h, at.lat.toFixed(2), at.lon.toFixed(2), Math.floor(Date.now() / 60000), ready].join();
