@@ -143,7 +143,7 @@ figure.grow,.two figure.grow{flex:1;min-height:0;display:flex;flex-direction:col
 #join .over{margin-bottom:1rem;max-width:96rem;width:100%}#chart-map{aspect-ratio:auto}
 #connect{justify-content:center;height:auto;min-height:min(560px,calc(100svh - 64px))}#connect h2{font-size:min(4.4vw,8.4svh)}#connect h2 b{display:block}#connect .cards{margin-top:3rem}
 .map figcaption{color:#e3edf8}
-.bar nav a{white-space:nowrap}@media(max-width:1430px){#bar-unit{display:none}.bar nav{gap:1.15rem}}
+.bar nav a{white-space:nowrap}@media(min-width:901px) and (max-width:1430px){.hero{grid-template-columns:minmax(0,31rem) 12rem 1fr;column-gap:1.5rem}}@media(max-width:1430px){#bar-unit{display:none}.bar nav{gap:1.15rem}}
 .hero{min-height:540px}
 /* How a section comes in */
 .motion h2,.motion .grow,.motion #screen{transition:transform .9s cubic-bezier(.2,.75,.2,1)}.motion h2 b{display:inline-block;transition:transform 1.1s cubic-bezier(.2,.75,.2,1)}.motion #connect h2 b{display:block}
