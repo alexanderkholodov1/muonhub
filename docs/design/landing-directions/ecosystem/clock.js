@@ -5,6 +5,7 @@ import { FONT, canvas, note, still, whileSeen } from "./figure.js";
 const HOUR = 3600, DAY = 86400, WARM = "#ffb27f", PALE = "#cfe6ff", INK = "#f3f8fd", ZONE = "America/Guayaquil";
 const when = (t, o) => new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, ...o }).format(t * 1000);
 const long = (t) => when(t, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const sixth = (t) => { const h = +when(t - 3 * HOUR, { hour: "2-digit", hourCycle: "h23" }); return `${h} to ${h + 6} h`; };
 const ease = (a, b, k) => a + (b - a) * k;
 
 export function clock(el, buttons, say) {
@@ -12,7 +13,7 @@ export function clock(el, buttons, say) {
   const sheets = [
     { key: "rate", name: "Detections", from: "Detector at USFQ, Quito", unit: "per minute", lo: 141, hi: 151, ticks: [142, 146, 150], big: 2.5 },
     { key: "hpa", name: "Air pressure", from: "Same detector", unit: "hPa", lo: 760.5, hi: 770.5, ticks: [762, 765, 768], big: 1 },
-    { key: "temp", name: "Temperature", from: "Of the detector, not the air", unit: "°C", lo: 26, hi: 36, ticks: [28, 31, 34], big: 1 },
+    { key: "temp", name: "Temperature", from: "Of the detector itself", unit: "°C", lo: 26, hi: 36, ticks: [28, 31, 34], big: 1 },
     { key: "kp", name: "Magnetic activity", from: "Whole planet, GFZ Potsdam", unit: "Kp index", lo: 0, hi: 6.4, ticks: [0, 3, 6], big: 1 },
     { key: "quakes", name: "Earthquakes", from: "USGS, M 4 or more, to 1,000 km", unit: "magnitude", lo: 3.8, hi: 5.3, ticks: [4, 5], big: 1 },
     { key: "yours", name: "Yours", from: "Any instrument with a clock", big: 0.72 },
@@ -113,7 +114,7 @@ export function clock(el, buttons, say) {
     ctx.moveTo(pts[0][0], L[0].y + L[0].H); ctx.lineTo(pts[0][0], top.y + 7 * top.k); ctx.stroke(); // it ends below the sheet that is still empty
     if (!L[5].small) note(ctx, "A second detector, a seismometer, a weather station. It joins on the same hours.", L[5].l, L[5].y + L[5].H / 2 + 3, { colour: "#fff", ground: "#17346e" });
     const g0 = L[0], read = {
-      rate: () => { if (spanDays >= 12) { const v = closest(data.six, t); return Math.abs(v.t - t) <= 3 * HOUR ? `${v.rate.toFixed(1)} ± ${v.e.toFixed(1)}${g0.small ? "" : ", mean of 6 h"}` : "not recorded"; } const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 ? `${v.rate.toFixed(1)} ± ${v.e.toFixed(1)}` : "not recorded"; },
+      rate: () => { if (spanDays >= 12) { const v = closest(data.six, t); return Math.abs(v.t - t) <= 3 * HOUR ? `${v.rate.toFixed(1)} ± ${v.e.toFixed(1)}${g0.small ? "" : `, mean ${sixth(v.t)}`}` : "not recorded"; } const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 ? `${v.rate.toFixed(1)} ± ${v.e.toFixed(1)}` : "not recorded"; },
       hpa: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 && v.hpa ? `${v.hpa.toFixed(1)} hPa` : "not recorded"; },
       temp: () => { const v = closest(data.hours, t); return Math.abs(v.t - t) <= HOUR / 2 && v.temp ? `${v.temp.toFixed(1)} °C` : "not recorded"; },
       kp: () => { const v = data.kp.findLast((k) => k.t <= t) ?? data.kp[0]; return `Kp ${v.v.toFixed(1)}`; },
@@ -153,13 +154,14 @@ export function clock(el, buttons, say) {
   const MOMENTS = {
     storm() {
       const k = data.kp.reduce((m, v) => (v.v > m.v ? v : m)), h = closest(data.hours, k.t + 1.5 * HOUR), mean = data.hours.reduce((s, v) => s + v.rate, 0) / data.hours.length;
+      const s = closest(data.six, h.t), off = (v) => Math.abs(v.rate - mean) / v.e, alike = data.six.filter((v) => off(v) >= off(s)).length;
       around(k.t, 4); want.at = k.t + 1.5 * HOUR; want.focus = 3;
-      return `On ${when(k.t, { day: "numeric", month: "long" })} wind from the Sun shook the Earth's magnetic field. In that hour the detector counted ${h.rate.toFixed(1)} ± ${h.e.toFixed(1)} per minute. The mean of the 46 days is ${mean.toFixed(1)}, so this hour shows no change beyond chance.`;
+      return `Wind from the Sun shook the Earth's magnetic field. The detector counted ${h.rate.toFixed(1)} ± ${h.e.toFixed(1)} per minute in that hour and ${s.rate.toFixed(1)} ± ${s.e.toFixed(1)} over its six, against a mean of ${mean.toFixed(1)}. ${alike} of ${data.six.length} six-hour means lie at least as far, about what chance gives.`;
     },
     quake() {
       const q = data.quakes.reduce((m, v) => (v.km < m.km ? v : m)), h = closest(data.hours, q.t), mean = data.hours.reduce((s, v) => s + v.rate, 0) / data.hours.length;
       around(q.t, 4); want.at = q.t; want.focus = 4;
-      return `Magnitude ${q.m.toFixed(1)}, ${q.km} km from the detector, which counted ${h.rate.toFixed(1)} ± ${h.e.toFixed(1)} per minute. The mean is ${mean.toFixed(1)}, so chance is enough to explain it. The same hour is not cause and effect, and this is not a forecast.`;
+      return `Magnitude ${q.m.toFixed(1)}, ${q.km} km from the detector, which counted ${h.rate.toFixed(1)} ± ${h.e.toFixed(1)} per minute. The mean is ${mean.toFixed(1)}, so chance is enough to explain it. Sharing an hour can be coincidence. This is a record of the past, not a forecast.`;
     },
     tide() {
       const t = Date.UTC(2026, 11, 9, 17) / 1000;

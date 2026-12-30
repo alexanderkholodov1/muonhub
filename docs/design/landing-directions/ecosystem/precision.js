@@ -10,7 +10,7 @@ export const minutes = Promise.all([fetch("../figure/data/minutes.bin").then((r)
 
 export function precision(el, group, number, words) {
   let long = null, join = 1, before = 1, moved = 1, movedAt = 0, picked = null, box = null;
-  const bins = {}, back = {}, front = {};
+  const bins = {}, back = {}, front = {}, whole = {};
   minutes.then(({ c, t0 }) => {
     long = c;
     for (const n of [1, 60, 1440]) { // whole hours and days of Quito
@@ -29,13 +29,13 @@ export function precision(el, group, number, words) {
     f.clip(() => {
       const A = bins[before], B = bins[join], k = moved < 0.5 ? 4 * moved ** 3 : 1 - (2 - 2 * moved) ** 3 / 2, settle = join === 1 ? 0 : Math.max(0, moved * 4 - 3);
       // 65,651 points: their pixels are added up in memory and put down as one picture, kept while nothing changes.
-      const cloud = (layer, alpha, colour, key, place) => {
-        const d = moved < 1 && layer === front ? 1 : Math.min(devicePixelRatio || 1, 1.75), W = Math.round(f.W * d), H = Math.round(f.H * d), id = [W, H, key].join();
+      const cloud = (layer, alpha, colour, key, place, every = 1) => {
+        const d = every > 1 ? 1 : Math.min(devicePixelRatio || 1, 1.75), W = Math.round(f.W * d), H = Math.round(f.H * d), id = [W, H, key].join();
         if (layer.id !== id) {
           layer.id = id; const c = (layer.canvas ??= document.createElement("canvas")); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
           const g = c.getContext("2d"), im = g.createImageData(W, H), px = new Uint32Array(im.data.buffer), clear = new Float32Array(W * H).fill(1), keep = 1 - alpha, size = Math.max(2, Math.round(1.5 * d)), at = [0, 0];
           const kx = W / 47, ky = H / 110, [r, gr, b] = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16)), rgb = (b << 16) | (gr << 8) | r;
-          for (let i = 0; i < long.length; i++) if (long[i]) {
+          for (let i = 0; i < long.length; i += every) if (long[i]) {
             place(i, ((i * 0.618034) % 1) - 0.5, at);
             const x = Math.round(at[0] * kx), y = Math.round((200 - at[1]) * ky);
             if (x < 0 || y < 0 || x + size > W || y + size > H) continue;
@@ -48,12 +48,15 @@ export function precision(el, group, number, words) {
       };
       const M = bins[1];
       // The minutes stay behind, pale: joining them does not replace them.
-      if (join !== 1 || before !== 1) { ctx.globalAlpha = join === 1 ? 1 - moved : 1; cloud(back, small ? 0.12 : 0.3, C.pale, "", (i, j, o) => { o[0] = M.x(M.index(i)); o[1] = long[i] + j; }); }
+      { ctx.globalAlpha = join !== 1 ? 1 : before !== 1 ? 1 - moved : 0; cloud(back, small ? 0.12 : 0.3, C.pale, "", (i, j, o) => { o[0] = M.x(M.index(i)); o[1] = long[i] + j; }); }
+      // At rest, every minute. On the way, one of every nine travels while the whole cloud fades out or in.
+      const all = join === 1 ? (before === 1 ? 1 : moved) : before === 1 ? Math.max(0, 1 - moved * 2.5) : 0;
+      if (all > 0) { ctx.globalAlpha = all; cloud(whole, small ? 0.2 : 0.5, C.blue, "", (i, j, o) => { o[0] = M.x(M.index(i)); o[1] = long[i] + j; }); }
       ctx.globalAlpha = 1 - settle;
-      if (settle < 1) cloud(front, small ? 0.2 : 0.5, C.blue, [before, join, moved].join(), (i, j, o) => {
+      if (moved < 1 && settle < 1) cloud(front, 0.7, C.blue, [before, join, moved].join(), (i, j, o) => {
         const a = A.index(i), b = B.index(i), va = A.sum[a] / A.have[a] + (before === 1 ? j : 0), vb = B.sum[b] / B.have[b] + (join === 1 ? j : 0);
         o[0] = A.x(a) + (B.x(b) - A.x(a)) * k; o[1] = va + (vb - va) * k;
-      });
+      }, 9);
       if (settle > 0) {
         ctx.globalAlpha = settle;
         B.sum.forEach((s, b) => { if (B.have[b] >= join * 0.5) mark(ctx, f.sx(B.x(b)), f.sy(s / B.have[b]), (Math.sqrt(s) / B.have[b]) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: join === 60 ? 1.7 : small ? 3 : 5, width: join === 60 ? 0.8 : 1.5 }); });

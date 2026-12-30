@@ -32,7 +32,7 @@ the ecosystem itself. The earlier pages are kept as they were.
 ## Real, calculated, illustrative
 - **Real:** the detector at USFQ, live; its 46 days; its air pressure and temperature; the Kp index (GFZ Potsdam, CC BY 4.0) and the earthquakes
   (USGS, public domain) of the same days, by `source/clock.py`; the relief; the shape of Cotopaxi; the position of the Sun.
-- **Calculated, and said so:** the correction for dead time, the curve of pure chance, the band expected from the pressure, the cutoff rigidity, the count inside the volcano.
+- **Calculated, and said so:** the correction for dead time, the curve of pure chance, the band expected from the pressure, the cutoff rigidity, the count inside the volcano (10 m², cells of 8 mrad, 1.4 muons per m², second and steradian from open sky that low; approximate).
 - **Illustrative, and said so:** the shower, the shape of the pulse, the opening inside the volcano. The directions of the detections on the Earth are illustrative too.
 
 Pages that do not exist yet only say where they would go. Left for after the choice: the dark theme and the translations.

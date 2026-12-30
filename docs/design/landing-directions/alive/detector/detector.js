@@ -155,8 +155,9 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
       if (state.range === 5) p.chart.data.datasets.forEach((d) => { if (d.rt && d.type === "bar") d.data = columns(d.data, a, b, p.chart.width); });
       p.chart.update("none");
     };
+    const fresh = all; // new charts are filled at once; after that, one at a time
     if (all) { all = false; queue = [...panel]; } else if (!queue.length) queue = [...panel];
-    const one = () => { const p = queue.shift(); if (p) each_(p); if (queue.length) setTimeout(() => requestAnimationFrame(one), 480); }; one();
+    const one = () => { const p = queue.shift(); if (p) each_(p); if (queue.length) fresh ? requestAnimationFrame(one) : setTimeout(() => requestAnimationFrame(one), 480); }; one();
     const m = source.minutes.filter((v) => (v.t + 60) * 1000 <= source.now() + 1000).at(-1);
     const say = { ec: m?.ec, cc: m?.cc, sm: m && `${m.sm.toFixed(1)} mV`, tp: m && `${m.tp.toFixed(1)} °C`, pr: m && `${(m.pr / 100).toFixed(1)} hPa`, t: stamp(source.now(), false) };
     if (!live()) say.t = new Intl.DateTimeFormat("en-GB", { timeStyle: "medium", timeZone: zone }).format(source.now());

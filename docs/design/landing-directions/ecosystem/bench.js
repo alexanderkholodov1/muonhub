@@ -71,7 +71,7 @@ export function bench(el, tools, recipe, say, button, toast) {
     },
     pulses: {
       steps: () => ["The latest detections at USFQ", "Group by height", "Pulses per 0.1 mV"],
-      say: () => `The height of the latest ${fmt(pulses().length)} pulses, in millivolts, both scales logarithmic. Most are small; a rare one is a hundred times higher. No single pulse tells which particle made it.`,
+      say: () => `The height of the latest ${fmt(pulses().length)} pulses, in millivolts, both scales logarithmic. Most are small; a rare one is a hundred times higher. Telling which particle made a pulse takes more than one sensor.`,
       draw(ctx, w, h) {
         const f = (box = frame(ctx, w, h, { pad: [6, 2, 26, 52], x: { min: -0.6, max: 3, major: 1, minor: 0.5, label: (v) => `${fmt(10 ** v)} mV` }, y: { min: 0.001, max: 1000, log: true, major: 1, ticks: [0.001, 0.01, 0.1, 1, 10, 100, 1000], minorTicks: [], label: String }, ground: false }));
         // The detector writes heights in steps of 0.1 mV: every group holds whole steps, and is divided by how many it holds.

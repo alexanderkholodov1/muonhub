@@ -6,7 +6,9 @@ const CONDUIT = { x: 0.551, top: 0.40, end: 0.72, thin: 0.008, wide: 0.017, metr
 // The muons that keep going after `m` metres of rock, against open sky: energy lost on the way (standard rock) and how
 // fast their number falls with energy near the horizon. Approximate.
 const through = (m) => { const water = 2.65 * m, lose = 0.22, more = 3.5e-4; return ((lose / more) * (Math.exp(more * water) - 1) / 30 + 1) ** -1.9; };
-const PER_WEEK = 5_000;
+// The detector it is calculated for: 10 square metres. The picture spans 35 degrees, so one of its 75 columns sees 8.1 mrad.
+// 1.4 per square metre, second and steradian makes the muons left behind 300 to 1,000 m of rock agree with a sea-level spectrum at 5 to 9 degrees. Approximate.
+const COLUMNS = 75, CELL = (35 * Math.PI) / 180 / COLUMNS, PER_WEEK = 10 * 1.4 * CELL ** 2 * 604_800;
 
 export function volcano(stage, canvasEl, slider, say, xOf) {
   const pictures = Promise.all(["../alive/data/volcano.webp", "../alive/data/volcano-rock.png"].map((src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; })));
@@ -19,10 +21,10 @@ export function volcano(stage, canvasEl, slider, say, xOf) {
     const rg = relief.getContext("2d"); rg.drawImage(a, 0, 0); const im = rg.getImageData(0, 0, a.width, a.height), q = im.data;
     for (let i = 0; i < q.length; i += 4) { const t = Math.min(1, Math.max(0, (q[i] - q[i + 2] + 70) / 70)); if (!t || !q[i + 3]) continue; const v = 0.3 * q[i] + 0.59 * q[i + 1] + 0.11 * q[i + 2]; q[i] += (v * 0.72 - q[i]) * t; q[i + 1] += (v * 0.98 - q[i + 1]) * t; q[i + 2] += (Math.min(255, v * 1.38) - q[i + 2]) * t; }
     rg.putImageData(im, 0, 0);
-    W = rock.width / 2; H = Math.floor(rock.height / 2);
+    W = COLUMNS; H = Math.round((rock.height * W) / rock.width);
     inside.width = W; inside.height = H;
     const c = document.createElement("canvas"); c.width = W; c.height = H;
-    const g = c.getContext("2d"); g.drawImage(rock, 0, 0, W, H);
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(rock, 0, 0, W, H);
     const px = g.getImageData(0, 0, W, H).data;
     let s = 11; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
     expected = new Float32Array(W * H); real = new Float32Array(W * H); chance = new Float32Array(W * H);
@@ -43,7 +45,8 @@ export function volcano(stage, canvasEl, slider, say, xOf) {
     for (let i = 0; i < W * H; i++) {
       if (!expected[i]) continue;
       const should = expected[i] * weeks, n = Math.max(0, Math.round(real[i] * weeks + Math.sqrt(real[i] * weeks) * chance[i]));
-      const sure = Math.min(1, should / 3), v = should > 0 ? Math.max(-1, Math.min(1.5, (n - should) / Math.max(should, 1.2))) * sure : 0;
+      // How far each count is from what whole rock gives, in units of its chance: one is common, five is an opening.
+      const v = Math.max(-1, Math.min(1.5, (n - should) / Math.sqrt(Math.max(1, should)) / 5));
       const hot = Math.max(0, v), cold = Math.max(0, -v), base = 0.55 + 0.45 * Math.min(1, expected[i] / 300);
       // Blue where the rock is whole, copper where more arrive, amber where many more do.
       const p = Math.min(1, hot / 0.7), q = Math.min(1, Math.max(0, hot - 0.7) / 0.8), mix = (a, b, c) => (a + (b - a) * p) + (c - b) * q;
@@ -67,7 +70,7 @@ export function volcano(stage, canvasEl, slider, say, xOf) {
     ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.clip();
     const D = Math.ceil(R * 2), c = cut.getContext("2d"); // only where there is mountain
     if (cut.width !== D) cut.width = cut.height = D; else { c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, D, D); }
-    c.drawImage(inside, box.x - x + R, box.y - y + R, iw, ih); c.globalCompositeOperation = "destination-in"; c.drawImage(relief, box.x - x + R, box.y - y + R, iw, ih);
+    c.imageSmoothingQuality = "high"; c.drawImage(inside, box.x - x + R, box.y - y + R, iw, ih); c.globalCompositeOperation = "destination-in"; c.drawImage(relief, box.x - x + R, box.y - y + R, iw, ih);
     ctx.clearRect(x - R, y - R, D, D); ctx.drawImage(cut, x - R, y - R);
     const edge = ctx.createRadialGradient(x, y, R * 0.72, x, y, R);
     edge.addColorStop(0, "rgba(6,20,48,0)"); edge.addColorStop(1, "rgba(6,20,48,.55)");
