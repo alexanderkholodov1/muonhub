@@ -176,7 +176,9 @@ export function timeScreen(set, save) {
     from = { ...plot }; was = view;
     if (!still.matches && (v === "last" || view === "last")) {
       // Between the live hour and the end of the 46 days nothing is recorded here: one picture dissolves into the other.
-      old = document.createElement("canvas"); old.width = cloud.width; old.height = cloud.height; const o = old.getContext("2d"); o.drawImage(cloud, 0, 0); o.drawImage(el("chart-time"), 0, 0);
+      old = document.createElement("canvas"); old.width = cloud.width; old.height = cloud.height; const o = old.getContext("2d"), d = cloud.width / cloud.clientWidth;
+      o.beginPath(); o.rect(f.l * d, f.t * d, f.W * d, f.H * d); o.clip(); // only the picture: two sets of labels would be read together
+      o.drawImage(cloud, 0, 0); o.drawImage(el("chart-time"), 0, 0);
       const to = target(v); from = v === "last" ? { ...to } : { ...to, a: to.b - 14 }; was = null;
     }
     view = v; pick = null; k = 0; began = performance.now();
@@ -184,7 +186,7 @@ export function timeScreen(set, save) {
     move(began); chart.draw(); tell();
   }
   const sw = document.querySelector("#time .switch");
-  sw.addEventListener("click", (e) => { const b = e.target.closest("[data-scale]"); if (b) go(b.dataset.scale); });
+  sw.addEventListener("click", (e) => { const b = e.target.closest("[data-scale]"); if (b) { stop(); go(b.dataset.scale); } });
   // Reached for the first time, it shows its idea by itself: minutes, hours, days. Any touch of the reader takes over.
   let playing = true; const stop = () => { playing = false; };
   for (const n of ["pointerdown", "keydown"]) box.addEventListener(n, stop, { capture: true });

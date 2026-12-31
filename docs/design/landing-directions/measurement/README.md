@@ -20,7 +20,8 @@ Published results come late and say first that other teams made them: MuonHub is
 - **Grounds** (`ground.js`): one wide form and one ramp of colour for each screen. It flows, answers the pointer and moves with the scroll; it gives way to a calm tone where one reads.
 - **Glass** (`style.css`, `earth.js`): the pane over the Earth is refracted by the Earth's own shader. A CSS background filter there made the first screen several times slower on
   an Intel Iris Xe; only the bar uses one.
-- **Movement** (`motion.js`): a lens slides to what is chosen; each screen plays its idea once when reached, and stops as soon as the reader acts. Screens come forward
+- **Movement** (`motion.js`): a lens slides to what is chosen; a screen that changes scale or question plays it once when reached, and stops as soon as the reader acts;
+  the path from the sky to a number repeats while it is seen. Screens come forward
   with the scroll. Nothing starts from an empty picture, and all of it rests with "reduce motion".
 - **Figures** (`figure.js`): labels, a base line and faint levels. No ruler marks, boxes or ruled paper anywhere.
 

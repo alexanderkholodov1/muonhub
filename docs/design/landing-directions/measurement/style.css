@@ -85,8 +85,8 @@ main>section{view-timeline:--screen block}
 #chart-sky{position:absolute;inset:0;height:100%;z-index:-1}
 .sky{display:flex;justify-content:flex-end}
 .right{width:51.5%}
-.steps{position:relative;display:grid;gap:2px;margin-top:.9rem;padding:6px;border-radius:24px;background:linear-gradient(200deg,#7fb2ea2e,#0b2f6659 60%,#1a4f944d);box-shadow:inset 0 0 0 1px #ffffff2e,0 24px 50px -24px #01091cb3}
-.steps li{padding:.55rem 1rem .6rem;border-radius:18px;cursor:pointer}.steps .lens{border-radius:18px}
+.steps{position:relative;display:grid;gap:2px;margin-top:.9rem;padding:6px;border-radius:24px;background:linear-gradient(200deg,#5b92d42e,#072a5e8c 45%,#0b3470a6);box-shadow:inset 0 0 0 1px #ffffff2e,0 24px 50px -24px #01091cb3}
+.steps li{padding:.55rem 1rem .6rem;border-radius:18px;cursor:pointer}.dark .steps .lens{border-radius:18px;background:linear-gradient(200deg,#ffffff38,#ffffff12 55%,#ffffff1f)}
 .steps h3 button{all:unset;cursor:pointer;transition:color .35s}.steps h3 button:focus-visible{outline:2px solid #ffc4a0;outline-offset:3px;border-radius:4px}.steps .on h3 button{color:#ffc4a0}
 .steps p{margin-top:.12rem;font-size:.9688rem;line-height:1.4;color:#e6eff9}
 .inside{display:grid;grid-template-columns:150px minmax(0,1fr);gap:1.1rem;align-items:center;margin-top:.5rem}

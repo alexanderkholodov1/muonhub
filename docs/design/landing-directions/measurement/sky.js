@@ -87,7 +87,7 @@ export function skyScreen(set) {
     const track = (k) => [hitX + 14 - 26 * k, 2 + (h - 18) * k];
     ctx.lineWidth = 1.5; ctx.strokeStyle = "#ffffff73"; ctx.beginPath(); ctx.moveTo(...track(0)); ctx.lineTo(...track(1)); ctx.stroke();
     ctx.globalAlpha = end; ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.moveTo(...track(Math.max(0, crossed - 0.5))); ctx.lineTo(...track(crossed)); ctx.stroke(); ctx.globalAlpha = 1;
-    note(ctx, "5 cm", bx, by + cm + 15, { colour: "#dfeaf6" }); note(ctx, "sensor", bx + bw + 14, by + cm / 2, { colour: "#eda070" });
+    note(ctx, "5 cm", bx, by + cm + 15, { colour: "#dfeaf6" }); note(ctx, "sensor", bx + bw + 14, by + cm / 2, { colour: "#ffc4a0" });
     const f = frame(ctx, w, h, { pad: [4, 1, 24, bx + bw + 74], x: { min: 0, max: 300, major: 100, minor: 20, label: (v) => (v ? `${v} µs` : "0") }, y: { min: 0, max: 1.2, major: 2 }, colours: { ...DARK, line: "#ffffff66", soft: "#dfeaf6" }, grid: false });
     const v = (t) => (t < 30 ? 0 : (1 - Math.exp(-(t - 30) / 6)) * Math.exp(-(t - 30) / 100)), curve = (end) => { ctx.beginPath(); for (let t = 0; t <= end; t += 2) ctx.lineTo(f.sx(t), f.sy(v(t))); ctx.stroke(); };
     f.clip(() => { ctx.setLineDash([5, 3]); ctx.strokeStyle = "#eda070"; ctx.lineWidth = 1.5; curve(300); ctx.setLineDash([]); ctx.lineWidth = 2.75; ctx.globalAlpha = end; curve(300 * drawn); ctx.globalAlpha = 1; });
