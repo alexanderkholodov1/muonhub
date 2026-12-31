@@ -53,8 +53,10 @@ export function howScreen(set) {
       const bar = (v, colour) => { if (!v) return; ctx.fillStyle = colour; ctx.beginPath(); ctx.roundRect(i * W + 2, y(v), W - 4, base - y(v), [5, 5, 0, 0]); ctx.fill(); };
       bar(all[i], "#154a8c26"); bar(pass[i], i === BINS - 1 ? "#c8642a" : "#2a6fbd");
     }
-    ctx.textBaseline = "alphabetic"; ctx.textAlign = "left"; ctx.fillStyle = C.ink; ctx.font = '620 30px Archivo, sans-serif'; ctx.fillText(String(n), 2, 27); const wide = ctx.measureText(String(n)).width;
-    note(ctx, cut > 0 ? `of ${last.length} in one minute` : "in one minute", wide + 11, 19, { colour: C.soft });
+    // On the right, away from the path that comes in from the left.
+    const unit = cut > 0 ? `of ${last.length} in one minute` : "in one minute";
+    note(ctx, unit, w - 2, 19, { colour: C.soft, align: "right" }); const wide = ctx.measureText(unit).width;
+    ctx.textBaseline = "alphabetic"; ctx.fillStyle = C.ink; ctx.font = '620 30px Archivo, sans-serif'; ctx.fillText(String(n), w - wide - 11, 27);
   });
 
   /* The people: you, your team or everyone. */

@@ -129,7 +129,8 @@ export function earth(glCanvas, overlay, stage, plate) {
     ctx.fillStyle = "#ffffffd9";
     for (const [lat, lon, s] of [[0, -30, "30° W"], [0, 0, "0°"], [30, -60, "30° N"], [-30, -30, "30° S"], [60, -45, "60° N"], [0, -105, "105° W"], [30, 60, "30° N"], [0, 90, "90° E"], [0, 150, "150° E"], [-30, 75, "30° S"]]) {
       const [x, y, z] = screen(vector(lat, lon));
-      if (z > 0.3) ctx.fillText(s, x, y - 9);
+      const beside = x + own.left + 24 < pane.left || x + own.left - 24 > pane.right || y + own.top < pane.top || y + own.top - 18 > pane.bottom; // never half behind the pane
+      if (z > 0.3 && beside) ctx.fillText(s, x, y - 9);
     }
     const [x, y, z] = screen(up), now = performance.now();
     if (shown) {
@@ -147,7 +148,6 @@ export function earth(glCanvas, overlay, stage, plate) {
         ctx.fillStyle = "#fff"; ctx.strokeStyle = "#154a8c"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mx, my, 8, 0, 7); ctx.fill(); ctx.stroke();
         note(ctx, "Yours", mx, my - 26, { colour: "#0d2036", ground: "#ffffff", align: "center", weight: 640 });
       }
-      if (z > 0.02) note(ctx, "First station", x, y + 26, { colour: "#ffffff", ground: "#9d4d1e", align: "center", weight: 640 });
     }
     if (z > 0.02) {
       for (let i = rings.length - 1; i >= 0; i--) {
@@ -165,6 +165,8 @@ export function earth(glCanvas, overlay, stage, plate) {
       ctx.fillStyle = "#b05a26"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 7); ctx.fill(); ctx.stroke();
     }
+    const clear = x + own.left - 56 > pane.right || y + own.top + 12 > pane.bottom || y + own.top + 40 < pane.top;
+    if (shown && z > 0.02 && clear) note(ctx, "First station", x, y + 26, { colour: "#ffffff", ground: "#9d4d1e", align: "center", weight: 640 });
     ctx.restore();
   });
 

@@ -52,20 +52,23 @@ export function run(ms, draw, done) {
 /** One gesture of the wheel, one screen: it always comes to rest on a whole one. Keys, touch and the scroll bar rest there by the page's own snap. */
 export function pages(screens) {
   const wide = matchMedia("(min-width: 1100px) and (min-height: 640px)"), root = document.documentElement;
-  let moving = false, before = 0, when = 0, aim = 0;
+  let moving = false, before = 0, when = -1e9, held = null;
   const stops = () => [...screens.map((s) => s.offsetTop), root.scrollHeight - innerHeight];
+  // A list inside the page takes the wheel only after the reader has clicked in it: otherwise it would hold the page.
+  addEventListener("pointerdown", (e) => { held = null; for (let n = e.target; n instanceof Element && n !== document.body; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) { held = n; break; } }, { passive: true });
   addEventListener("wheel", (e) => {
     if (e.ctrlKey || !wide.matches || document.querySelector("dialog[open]")) return;
-    // What scrolls by itself under the pointer scrolls first.
-    for (let n = e.target; n && n !== document.body; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY) && (e.deltaY > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0)) return;
+    if (held?.contains(e.target) && (e.deltaY > 0 ? held.scrollTop + held.clientHeight < held.scrollHeight - 1 : held.scrollTop > 0)) return;
     e.preventDefault();
-    const size = Math.abs(e.deltaY), now = performance.now(), coasting = now - when < 160 && size < before; // the tail of a trackpad's push is not another gesture
+    // A trackpad goes on sending after the fingers leave it: a new gesture is one after a silence, or clearly stronger. A mouse sends whole notches, each a gesture.
+    const size = Math.abs(e.deltaY), now = performance.now(), turn = Math.abs(e.wheelDeltaY ?? 0), notch = turn >= 120 && turn % 120 === 0;
+    const fresh = notch || now - when > 150 || (size > 24 && size > before * 1.6);
     before = size; when = now;
-    if (moving || coasting || size < 4) return;
+    if (moving || !fresh || size < 1) return;
     const list = stops(), next = e.deltaY > 0 ? list.find((t) => t > scrollY + 8) : list.findLast((t) => t < scrollY - 8);
     if (next === undefined) return;
     if (still.matches) { scrollTo({ top: next, behavior: "instant" }); return; }
-    const from = scrollY; moving = true; aim = next; root.style.scrollSnapType = "none";
-    run(Math.abs(next - from) < 300 ? 380 : 820, (k) => scrollTo({ top: from + (aim - from) * k, behavior: "instant" }), () => { root.style.scrollSnapType = ""; moving = false; });
+    const from = scrollY; moving = true; root.style.scrollSnapType = "none";
+    run(Math.abs(next - from) < 300 ? 380 : 820, (k) => scrollTo({ top: from + (next - from) * k, behavior: "instant" }), () => { root.style.scrollSnapType = ""; moving = false; });
   }, { passive: false });
 }

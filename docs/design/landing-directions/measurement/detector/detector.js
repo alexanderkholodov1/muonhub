@@ -169,7 +169,7 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     $$("[data-stat]").forEach((e) => { const v = String(say[e.dataset.stat] ?? "—"); if (e.textContent !== v) e.textContent = v; });
     if (panel.some((p) => p.what === "terminal")) {
       const last = source.events.filter((e) => e.ts <= source.now()).slice(-60).map((e) => `${dates("en-GB", { timeStyle: "medium", timeZone: zone }).format(e.ts)}.${String(e.ts % 1000).padStart(3, "0")}  ${String(e.sipm).padStart(6)} mV  ${(e.pressure / 100).toFixed(1)} hPa  ${e.temp} °C  ${e.deadtime?.toFixed(6)} s`).join("\n");
-      $$(".d-lines:not([hidden])").forEach((d) => { if (d.textContent !== last) { d.textContent = last; d.scrollTop = d.scrollHeight; } });
+      $$(".d-lines:not([hidden])").forEach((d) => { if (d.textContent !== last) { const end = d.scrollHeight - d.scrollTop - d.clientHeight < 30; d.textContent = last; if (end) d.scrollTop = d.scrollHeight; } });
     }
   }
   const later = () => { if (!drawing && seen && !document.hidden) { drawing = true; requestAnimationFrame(draw); } };

@@ -37,7 +37,7 @@ export function benchScreen(set, save) {
       return {
         mx, my, beta, err, use, value: `${signed(beta, 2)} ± ${err.toFixed(2)} %`, unit: "change of the count for each hPa",
         say: seen ? `These days are too few to tell this detector from those published, or from no effect at all.` : `Heavier air should let fewer particles through, as other detectors have measured. This one does not show it. Natural radioactivity may hide it; no one has checked yet.`,
-        steps: [kept(use, hours.length), "Fitted a line to the logarithm of the weighted counts.", `± from chance alone (χ²/ν ${chi.toFixed(2)}). Temperature and dead time not corrected.`],
+        steps: [kept(use, hours.length), "Fitted a line to the logarithm of the weighted counts.", `± from chance alone (χ²/ν ${chi.toFixed(2)}). No other correction applied.`],
         rows: [["hour_start_utc", "pressure_hpa", "counts_per_minute", "uncertainty", "fitted"], ...use.map((h) => [h.start, h.hpa, (h.c / h.n).toFixed(3), (root(h.c) / h.n).toFixed(3), Math.exp(my + b * (h.hpa - mx)).toFixed(3)])],
       };
     },

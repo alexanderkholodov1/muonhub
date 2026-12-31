@@ -101,7 +101,7 @@ main>section{view-timeline:--screen block}
 .filter input::-moz-range-track{height:6px;border-radius:3px;background:#154a8c33}.filter input::-moz-range-progress{height:6px;border-radius:3px;background:var(--copper)}.filter input::-moz-range-thumb{width:20px;height:20px;border:3px solid #fff;background:var(--copper)}
 
 #sky{cursor:crosshair}#sky .wrap{pointer-events:none}
-.falls li{position:absolute;left:0;width:21rem;transition:opacity .5s,transform .5s cubic-bezier(.2,.8,.3,1);opacity:.62}.falls .on{opacity:1;transform:translateX(14px)}
+.falls li{position:absolute;left:0;width:21rem;transition:opacity .5s;opacity:.62}.falls .on{opacity:1}
 .falls h3{font-size:1.375rem;font-stretch:106%;letter-spacing:-.02em;transition:color .5s}.falls .on h3{color:#ffc4a0}.falls p{margin-top:.2rem;font-size:1.0313rem;line-height:1.38;color:#dfeaf6}
 .falls li:before{content:"";position:absolute;left:-18px;top:.3rem;width:4px;height:0;border-radius:2px;background:#f0a070;transition:height .5s}.falls .on:before{height:calc(100% - .5rem)}
 

@@ -18,7 +18,7 @@ Published results open on request, and say first that other teams made them: Muo
 
 - **Ground** (`ground.js`): one fixed canvas of layered sheets for the whole page. Its colours and forms pass from one screen to the next with the scroll, always through blue.
 - **Glass** (`style.css`, `earth.js`): the pane over the Earth is refracted by the Earth's own shader. The bar is nearly opaque and has no background filter: one there is computed again on every frame.
-- **Movement** (`motion.js`): on a wide window one gesture of the wheel moves one whole screen; keys, touch and the scroll bar rest on whole screens by CSS snap. The passage effects
+- **Movement** (`motion.js`): on a wide window one gesture of the wheel or trackpad moves one whole screen (a list inside the page takes the wheel only after a click in it); keys, touch and the scroll bar rest on whole screens by CSS snap. The passage effects
   are switched off while the page rests. The movement of a screen plays each time it is reached and stops when the reader acts. All of it rests with "reduce motion".
 - **Figures** (`figure.js`): labels, a base line and faint levels. No ruler marks, boxes or ruled paper anywhere.
 
