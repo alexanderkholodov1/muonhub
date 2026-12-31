@@ -23,7 +23,7 @@ vec4 scene(vec2 at, float soft) {
   vec2 p = (at - centre) / radius; float r = length(p), px = (1. + soft * 9.) / radius;
   float halo = exp(-max(r - 1., 0.) * 34.) * .34 * smoothstep(1.32, 1.05, r);
   // Its shadow on the ground behind, away from the light.
-  float shade = .17 * smoothstep(1.16, .84, length(p + vec2(.13 + light.x * .05, .11 - light.y * .05)));
+  float shade = .17 * smoothstep(1.16, .84, length(p + vec2(.13 + light.x * .05, .11 - light.y * .05))) * smoothstep(0., radius * .1, at.y); // it ends before the picture does
   vec4 air = vec4(vec3(.03, .17, .44) * shade * (1. - halo) + vec3(.50, .70, .90) * halo, shade * (1. - halo) + halo);
   if (r > 1. + px) return air;
   vec2 q = r > .9995 ? p * .9995 / r : p;

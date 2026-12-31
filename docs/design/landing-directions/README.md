@@ -5,8 +5,8 @@ anything reaches `apps/web`.
 
 ## Round 6
 
-One proposal, whole: [`measurement/`](measurement/README.md), The Life of a Measurement. Seven screens, each whole on a laptop, that follow a measurement from the
-sky to a result others can repeat. MuonHub is international: the detector in Quito is its first station, not its subject.
+One proposal, whole: [`measurement/`](measurement/README.md), An open laboratory for cosmic rays. Six screens on one continuous ground: what MuonHub is,
+how it works, what it detects, the first station live, working with the data, and connecting yours. MuonHub is international: the detector in Quito is its first station, not its subject.
 
 ## Round 5
 

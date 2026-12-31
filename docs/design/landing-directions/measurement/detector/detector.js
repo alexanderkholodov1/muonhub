@@ -123,7 +123,7 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
   };
   // Bars closer than their own width cover each other: only the highest of each column can be seen.
   const columns = (list, a, b, w) => { const cell = ((b - a) * look.bar) / Math.max(200, w), top = new Map(); for (const v of list) { const k = Math.floor(v.x / cell); if (v.y != null && !(top.get(k)?.y >= v.y)) top.set(k, { x: (k + 0.5) * cell, y: v.y, real: v.x }); } return [...top.values()]; };
-  let queue = [], all = true;
+  let queue = [], all = true, turn = 0;
   function draw() {
     drawing = false;
     const [a, b] = window_(), { list, step } = rows(a, b), events = live() ? source.events.filter((e) => e.ts >= a - 2000 && e.ts <= b) : [];
@@ -161,7 +161,8 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     const fresh = all; // new charts are filled at once; after that, one at a time
     if (all) { all = false; queue = [...panel]; } else if (!queue.length) queue = [...panel];
     if (fresh) { for (const p of queue) each_(p); queue = []; }
-    const one = () => { const p = queue.shift(); if (p) each_(p); if (queue.length) setTimeout(() => requestAnimationFrame(one), 480); }; one();
+    const mine = ++turn; // a newer drawing cancels what an older one had left to draw
+    const one = () => { if (mine !== turn) return; const p = queue.shift(); if (p) each_(p); if (queue.length) setTimeout(() => requestAnimationFrame(one), 480); }; one();
     const m = source.minutes.filter((v) => (v.t + 60) * 1000 <= source.now() + 1000).at(-1);
     const say = { ec: m?.ec, cc: m?.cc, sm: m && `${m.sm.toFixed(1)} mV`, tp: m && `${m.tp.toFixed(1)} °C`, pr: m && `${(m.pr / 100).toFixed(1)} hPa`, t: stamp(source.now(), false) };
     if (!live()) say.t = dates("en-GB", { timeStyle: "medium", timeZone: zone }).format(source.now());
@@ -172,6 +173,7 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     }
   }
   const later = () => { if (!drawing && seen && !document.hidden) { drawing = true; requestAnimationFrame(draw); } };
+  const whole = () => { all = true; later(); }; // what the reader asks for changes in every chart at once
 
   function controls() {
     $$("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === String(state.range))));
@@ -187,14 +189,14 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
       f.a.value = wall(end - 2 * 86_400_000); f.b.value = wall(end);
       state.custom = [end - 2 * 86_400_000, end];
     }
-    panel.forEach((_, i) => build(i)); controls(); later();
+    panel.forEach((_, i) => build(i)); controls(); whole();
     root.classList.add("d-busy");
     try {
       if (typeof r !== "number" || r > 1440) hours ??= await source.long();
       else await source.want(r);
     } catch { /* what is there stays on the charts */ }
     root.classList.remove("d-busy");
-    later();
+    whole();
   }
   const next = (t) => { const k = Object.keys(TYPES); return k[(k.indexOf(t) + 1) % k.length]; };
   const pop = $(".d-pop");
@@ -202,7 +204,7 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
   function settings(at, which) {
     const colour = which.length === 1 && which[0].chart ? WHAT[which[0].what][1].map((n, k) => `<label>${n}<input type="color" data-c="${k}" value="${which[0].colours[which[0].what][k]}"></label>`).join("") : "";
     open(at, `<h4>${colour ? "Colors" : "Style"}</h4>${colour}<label>Dot size<input type="range" data-l="dot" min="0" max="8" step="1" value="${look.dot}"></label><label>Bar width<input type="range" data-l="bar" min="1" max="12" step="1" value="${look.bar}"></label><label>Curve<input type="range" data-l="tension" min="0" max="1" step="0.1" value="${look.tension}"></label>`);
-    pop.oninput = (e) => { const { c, l } = e.target.dataset; if (l) look[l] = +e.target.value; else which[0].colours[which[0].what][c] = e.target.value; panel.forEach((_, i) => build(i)); later(); };
+    pop.oninput = (e) => { const { c, l } = e.target.dataset; if (l) look[l] = +e.target.value; else which[0].colours[which[0].what][c] = e.target.value; panel.forEach((_, i) => build(i)); whole(); };
   }
   function save(p) {
     const [a, b] = window_(), { list } = rows(a, b), raw = state.range === 1;
@@ -216,20 +218,20 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     if (!b) { if (!e.target.closest(".d-pop")) pop.hidden = true; return; }
     const { range: r, all, do: act } = b.dataset;
     if (r) return go(isNaN(r) ? r : +r);
-    if (b.classList.contains("d-mode")) { state.stacked = !state.stacked; b.setAttribute("aria-checked", String(state.stacked)); return later(); }
-    if (b.classList.contains("d-theme")) { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; panel.forEach((_, i) => build(i)); return later(); }
+    if (b.classList.contains("d-mode")) { state.stacked = !state.stacked; b.setAttribute("aria-checked", String(state.stacked)); return whole(); }
+    if (b.classList.contains("d-theme")) { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; panel.forEach((_, i) => build(i)); return whole(); }
     if (all === "look") return pop.hidden ? settings(b, panel) : (pop.hidden = true);
-    if (all) { const k = all === "rt" ? "rt" : "global"; state[k] = next(state[k]); panel.forEach((p, i) => { p[all === "rt" ? "rt" : "type"] = state[k]; build(i); }); controls(); return later(); }
+    if (all) { const k = all === "rt" ? "rt" : "global"; state[k] = next(state[k]); panel.forEach((p, i) => { p[all === "rt" ? "rt" : "type"] = state[k]; build(i); }); controls(); return whole(); }
     if (!act) return;
     const i = +b.closest("[data-slot]").dataset.slot, p = panel[i];
-    if (act === "type" || act === "rt") { p[act] = next(p[act]); build(i); return later(); }
+    if (act === "type" || act === "rt") { p[act] = next(p[act]); build(i); return whole(); }
     if (act === "look") return pop.hidden ? settings(b, [p]) : (pop.hidden = true);
     if (act === "save") return save(p);
     if (act === "info") return pop.hidden ? open(b, `<h4>${WHAT[p.what][0]}</h4><p>${WHAT[p.what][3]}</p>`) : (pop.hidden = true);
   });
-  root.addEventListener("change", (e) => { const box = e.target.closest("[data-slot]"); if (e.target.matches(".d-grid select")) { panel[+box.dataset.slot].what = e.target.value; build(+box.dataset.slot); later(); } });
+  root.addEventListener("change", (e) => { const box = e.target.closest("[data-slot]"); if (e.target.matches(".d-grid select")) { panel[+box.dataset.slot].what = e.target.value; build(+box.dataset.slot); whole(); } });
   root.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.hidden = true; });
-  $(".d-custom").addEventListener("submit", (e) => { e.preventDefault(); const f = e.target, a = instant(f.a.value), b = instant(f.b.value); if (a < b) { state.custom = [a, b]; later(); } });
+  $(".d-custom").addEventListener("submit", (e) => { e.preventDefault(); const f = e.target, a = instant(f.a.value), b = instant(f.b.value); if (a < b) { state.custom = [a, b]; whole(); } });
 
   let seen = false, was = source.state;
   new IntersectionObserver((x) => { seen = x.at(-1).isIntersecting; later(); }).observe(root);

@@ -23,7 +23,8 @@ dl,dd{margin:0}
 .lens.off{opacity:0}.lens~*{position:relative;z-index:1}
 .dark .lens,.bar.dark .lens{background:linear-gradient(200deg,#ffffff52,#ffffff1f);box-shadow:0 6px 18px -8px #01091c99,inset 0 0 0 1px #ffffff59}
 
-.bar{backdrop-filter:blur(12px) saturate(1.5);position:fixed;top:10px;left:calc(var(--m) - .9rem);right:calc(var(--m) - .9rem);z-index:9;height:56px;padding:0 .5rem 0 .9rem;display:flex;align-items:center;gap:1.2rem;border-radius:28px}
+.bar.glass{background:linear-gradient(200deg,#fffffffa,#f3f8fef2 60%,#fafcfff5)}.bar.dark{background:linear-gradient(200deg,#1f4f92f5,#0a2a5ff5 60%,#143f7cf5)}
+.bar{position:fixed;top:10px;left:calc(var(--m) - .9rem);right:calc(var(--m) - .9rem);z-index:9;height:56px;padding:0 .5rem 0 .9rem;display:flex;align-items:center;gap:1.2rem;border-radius:28px}
 .name{font-stretch:118%;font-weight:720;font-size:1.3rem;letter-spacing:-.03em;text-decoration:none}
 .bar nav{position:relative;margin-left:auto;display:flex;align-items:center;gap:.15rem;font-size:.9688rem;font-weight:540;white-space:nowrap}
 .bar nav a:not(.button){text-decoration:none;padding:.5rem .8rem;border-radius:20px;transition:background .25s}.bar nav a:not(.button):hover{background:#ffffff4d}.bar nav .button{margin-left:.5rem}.bar .lens{border-radius:20px}
