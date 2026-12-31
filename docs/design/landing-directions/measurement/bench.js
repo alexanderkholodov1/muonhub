@@ -1,4 +1,5 @@
 // Work with the data: a question, the days chosen on the original, and an answer worked out here, with its steps.
+import { dates } from "./detector/dates.js";
 import { C, canvas, frame, mark, note } from "./figure.js";
 import { recorded } from "./feed.js";
 import { DAY0, minutes } from "./time.js";
@@ -7,7 +8,7 @@ import { once, run, settle } from "./motion.js";
 const el = (id) => document.getElementById(id), root = Math.sqrt, MINUS = "−", fmt = (n) => n.toLocaleString("en-US");
 const signed = (v, d) => `${v < 0 ? MINUS : "+"}${Math.abs(v).toFixed(d)}`;
 const table = (path) => fetch(path).then((r) => r.text()).then((t) => { const [head, ...rows] = t.trim().split(/\r?\n/).map((l) => l.split(",")); return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]]))); });
-const dayName = (d) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format((DAY0 + Math.floor(d)) * 86_400_000 + 1000);
+const dayName = (d) => dates("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format((DAY0 + Math.floor(d)) * 86_400_000 + 1000);
 const YEAR = Date.UTC(2026, 0, 1) / 86_400_000, PUBLISHED = [-0.085, -0.24];
 
 export function benchScreen(set, save) {
@@ -148,7 +149,7 @@ export function benchScreen(set, save) {
         f.edge();
         note(ctx, s.name === "HS-500A_2" ? "First station" : s.name, L - 10, f.t + f.H / 2, { align: "right", colour: C.ink, weight: 620 }); note(ctx, `${s.mean.toFixed(1)}/min`, f.l + f.W + 8, f.t + f.H / 2);
       });
-      [sel.from, (sel.from + sel.to) / 2, sel.to].forEach((d, i) => note(ctx, new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format((YEAR + Math.min(364, Math.floor(d))) * 86_400_000), f.sx(d), h - 12, { align: ["left", "center", "right"][i] }));
+      [sel.from, (sel.from + sel.to) / 2, sel.to].forEach((d, i) => note(ctx, dates("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format((YEAR + Math.min(364, Math.floor(d))) * 86_400_000), f.sx(d), h - 12, { align: ["left", "center", "right"][i] }));
     },
   };
   once(el("chart-work"), () => { reached = true; play(); });

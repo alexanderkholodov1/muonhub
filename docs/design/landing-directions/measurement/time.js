@@ -1,5 +1,6 @@
 // From a minute to 46 days. Every minute recorded is one point on the graphics card, with its place as a minute, in its hour and in its
 // day, so all of them are drawn, sharp, in every frame of a change of scale. The frame, the bars and the reading are drawn on top.
+import { dates } from "./detector/dates.js";
 import { C, canvas, clock, frame, mark, note, still, whileSeen } from "./figure.js";
 import { feed, onFeed, recorded } from "./feed.js";
 import { once } from "./motion.js";
@@ -86,7 +87,7 @@ export function timeScreen(set, save) {
   const TICKS = [[10, 1], [30, 10], [60, 10], [180, 60], [360, 60], [1440, 360], [2880, 1440], [10080, 1440]];
   const chart = canvas(el("chart-time"), (ctx, w, h) => {
     const wide = (plot.b - plot.a) * 1440, room = w - 104, [major, minor] = TICKS.find(([m]) => (m / wide) * room > 88) ?? TICKS.at(-1);
-    const label = (v) => { const ms = (v + DAY0) * 86_400_000 + 500; return major < 1440 ? clock(ms) : new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "America/Guayaquil" }).format(ms); };
+    const label = (v) => { const ms = (v + DAY0) * 86_400_000 + 500; return major < 1440 ? clock(ms) : dates("en-GB", { day: "numeric", month: "short", timeZone: "America/Guayaquil" }).format(ms); };
     const tall = plot.y1 - plot.y0, step = tall > 70 ? 20 : tall > 24 ? 10 : tall > 16 ? 5 : 2;
     f = frame(ctx, w, h, { pad: [6, 60, 28, 44], x: { min: plot.a, max: plot.b, major: major / 1440, minor: minor / 1440, label }, y: { min: plot.y0, max: plot.y1, major: step, minor: step / 4, label: String }, colours: C });
     points(w, h);
@@ -140,7 +141,7 @@ export function timeScreen(set, save) {
   const arrive = () => { const g = Math.max(0, Math.min(1, (innerHeight * 0.62 - box.getBoundingClientRect().top + 64) / (innerHeight * 0.6))), v = still.matches ? 1 : g; if (v !== gather) { gather = v; if (view === "last") chart.draw(); } };
   addEventListener("scroll", arrive, { passive: true }); arrive();
 
-  const span = (b, B) => { const ms = (B.x(b) - B.n / 2880 + DAY0) * 86_400_000 + 500, d = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "America/Guayaquil" }).format(ms); return B.n === 1440 ? d : `${d}, ${clock(ms)} to ${clock(ms + B.n * 60_000)}`; };
+  const span = (b, B) => { const ms = (B.x(b) - B.n / 2880 + DAY0) * 86_400_000 + 500, d = dates("en-GB", { day: "numeric", month: "long", timeZone: "America/Guayaquil" }).format(ms); return B.n === 1440 ? d : `${d}, ${clock(ms)} to ${clock(ms + B.n * 60_000)}`; };
   function tell() {
     const said = { last: ["one minute", "The square root of the count: what chance alone changes from minute to minute."], 1: ["one minute", "The square root of the count: what chance alone changes from minute to minute."], 60: ["one hour", "Sixty times more particles, and chance is almost eight times smaller than in one minute."], 1440: ["one day", "Chance is now small enough to notice a change of 1 %."] }[view];
     set("time-note", view === "last" && feed.minutes.length && !feed.live ? `${NOTE.last} Recorded; the detector is not sending now.` : NOTE[view] + (view === "last" ? "" : " Clock of Quito."));

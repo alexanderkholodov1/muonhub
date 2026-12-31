@@ -1,4 +1,5 @@
 // Three published results. The pyramid and the volcano are drawn from their published measures and the storm from open data.
+import { dates } from "./detector/dates.js";
 import { C, canvas, frame, mark, note, still, whileSeen } from "./figure.js";
 import { flux } from "./physics.js";
 import { once, run } from "./motion.js";
@@ -190,7 +191,7 @@ export function cases(set) {
         ctx.strokeStyle = C.blue; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f.sx(30), f.sy(1.12)); ctx.lineTo(f.sx(30), f.sy(d.scatter)); ctx.stroke(); note(ctx, `Band: ±${d.scatter.toFixed(1)} %, where two of three quiet hours fall`, f.l + 14, f.sy(1.32), { colour: C.blue });
       });
       f.edge();
-      const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format((d.start + at * 3600) * 1000);
+      const when = dates("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format((d.start + at * 3600) * 1000);
       say(`${when} UTC: ${v < 0 ? MINUS : "+"}${Math.abs(v).toFixed(1)} %, where one hour usually varies by ±${d.scatter.toFixed(1)} %.`);
     },
   };

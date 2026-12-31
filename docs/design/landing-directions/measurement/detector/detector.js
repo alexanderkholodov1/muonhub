@@ -1,3 +1,4 @@
+import { dates } from "./dates.js";
 // The detector's screen as version 5 of the platform shows it, as a module for any page:
 //   import { mount } from "./detector.js";  mount(element, source, { range: 5 })
 // `source` is any of sources.js. Colours, sizes, ranges, chart types and the live bars over the minutes are those of v5
@@ -94,9 +95,9 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     });
   }
   const zone = source.zone; // the clock of the place; without one, the reader's
-  const wall = (ms) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "short", timeZone: zone }).format(ms).replace(" ", "T");
+  const wall = (ms) => dates("sv-SE", { dateStyle: "short", timeStyle: "short", timeZone: zone }).format(ms).replace(" ", "T");
   const instant = (v) => { const t = Date.parse(`${v}:00Z`); return t - (Date.parse(`${wall(t)}:00Z`) - t); };
-  const stamp = (ms, long) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", ...((long || live()) && { second: "2-digit" }), ...(long && { day: "numeric", month: "short" }), timeZone: zone, hour12: false }).format(ms);
+  const stamp = (ms, long) => dates("en-GB", { hour: "2-digit", minute: "2-digit", ...((long || live()) && { second: "2-digit" }), ...(long && { day: "numeric", month: "short" }), timeZone: zone, hour12: false }).format(ms);
 
   let hours = null, wanted = "", drawing = false;
   function window_() {
@@ -153,7 +154,7 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
       x.type = flat ? "linear" : "time";
       x.min = flat ? 0 : a; x.max = flat ? (use.length - 1) * 1000 : b;
       x.time = { unit: b - a <= 300_000 ? "second" : b - a <= 3_600_000 ? "minute" : b - a <= 86_400_000 ? "hour" : "day" };
-      x.ticks.callback = flat ? (v) => (use[Math.round(v / 1000)] ? stamp(use[Math.round(v / 1000)].t * 1000) : "") : (v) => (x.time.unit === "day" ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: zone }).format(v) : stamp(v));
+      x.ticks.callback = flat ? (v) => (use[Math.round(v / 1000)] ? stamp(use[Math.round(v / 1000)].t * 1000) : "") : (v) => (x.time.unit === "day" ? dates("en-GB", { day: "numeric", month: "short", timeZone: zone }).format(v) : stamp(v));
       if (state.range === 5) p.chart.data.datasets.forEach((d) => { if (d.rt && d.type === "bar") d.data = columns(d.data, a, b, p.chart.width); });
       p.chart.update("none");
     };
@@ -163,10 +164,10 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     const one = () => { const p = queue.shift(); if (p) each_(p); if (queue.length) setTimeout(() => requestAnimationFrame(one), 480); }; one();
     const m = source.minutes.filter((v) => (v.t + 60) * 1000 <= source.now() + 1000).at(-1);
     const say = { ec: m?.ec, cc: m?.cc, sm: m && `${m.sm.toFixed(1)} mV`, tp: m && `${m.tp.toFixed(1)} °C`, pr: m && `${(m.pr / 100).toFixed(1)} hPa`, t: stamp(source.now(), false) };
-    if (!live()) say.t = new Intl.DateTimeFormat("en-GB", { timeStyle: "medium", timeZone: zone }).format(source.now());
+    if (!live()) say.t = dates("en-GB", { timeStyle: "medium", timeZone: zone }).format(source.now());
     $$("[data-stat]").forEach((e) => { const v = String(say[e.dataset.stat] ?? "—"); if (e.textContent !== v) e.textContent = v; });
     if (panel.some((p) => p.what === "terminal")) {
-      const last = source.events.filter((e) => e.ts <= source.now()).slice(-60).map((e) => `${new Intl.DateTimeFormat("en-GB", { timeStyle: "medium", timeZone: zone }).format(e.ts)}.${String(e.ts % 1000).padStart(3, "0")}  ${String(e.sipm).padStart(6)} mV  ${(e.pressure / 100).toFixed(1)} hPa  ${e.temp} °C  ${e.deadtime?.toFixed(6)} s`).join("\n");
+      const last = source.events.filter((e) => e.ts <= source.now()).slice(-60).map((e) => `${dates("en-GB", { timeStyle: "medium", timeZone: zone }).format(e.ts)}.${String(e.ts % 1000).padStart(3, "0")}  ${String(e.sipm).padStart(6)} mV  ${(e.pressure / 100).toFixed(1)} hPa  ${e.temp} °C  ${e.deadtime?.toFixed(6)} s`).join("\n");
       $$(".d-lines:not([hidden])").forEach((d) => { if (d.textContent !== last) { d.textContent = last; d.scrollTop = d.scrollHeight; } });
     }
   }
