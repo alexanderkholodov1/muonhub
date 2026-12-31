@@ -53,7 +53,7 @@ export function benchScreen(set, save) {
       const top = Math.round(((((Math.atan2(s, a) * 12) / Math.PI) % 24) + 24) % 24) % 24, seen = size > 3 * err;
       return {
         bins, mean, wave, seen, value: seen ? `${size.toFixed(2)} ± ${err.toFixed(2)} %` : "Not seen yet", unit: seen ? `above the mean at its highest, near ${String(top).padStart(2, "0")}:00` : `any daily change is hidden by chance (± ${err.toFixed(2)} %)`,
-        say: seen ? "A small change that repeats every day. Temperature and pressure also follow the hour, so the next step is to separate them." : "These days are too few to tell. Take more of them and look again.",
+        say: seen ? "A small daily wave over these days. Temperature and pressure also follow the hour, so the next step is to separate them." : "These days are too few to tell. Take more of them and look again.",
         steps: [kept(use, hours.length), "Joined the hours of every day by their hour in Quito.", "Fitted one wave of 24 hours to them. ± from chance, widened by the scatter around the wave."],
         rows: [["hour_in_quito", "counts", "minutes", "change_from_mean_percent", "uncertainty_percent"], ...bins.map((v, i) => [i, v.c, v.n, ((v.c / v.n / mean - 1) * 100).toFixed(3), (100 / root(v.c)).toFixed(3)])],
       };
@@ -149,7 +149,7 @@ export function benchScreen(set, save) {
       return;
     }
     const f = frame(ctx, w, h, { pad: [30, 2, 30, 56], x: { min: 0, max: 1 }, y: { min: 0, max: 1, major: 9 } }); f.edge();
-    note(ctx, hours ? "Too few days for this question. Widen the choice above." : "Loading the original", f.l + f.W / 2, f.t + f.H / 2, { align: "center", colour: C.ink });
+    note(ctx, hours ? "Too few days for this question. Widen the choice below." : "Loading the original", f.l + f.W / 2, f.t + f.H / 2, { align: "center", colour: C.ink });
   });
   el("chart-work").addEventListener("pointermove", (e) => { const b = el("chart-work").getBoundingClientRect(); pointer = { x: e.clientX - b.left, y: e.clientY - b.top }; chart.draw(); });
   el("chart-work").addEventListener("pointerleave", () => { pointer = null; chart.draw(); });

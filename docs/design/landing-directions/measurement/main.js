@@ -55,7 +55,8 @@ function reading() {
   document.body.classList.toggle("is-live", feed.live);
   if (!last) return;
   const date = day(last.t * 1000);
-  document.querySelector("#tag span").textContent = feed.live ? "Recording now, in Quito" : `Recorded in Quito on ${date}`;
+  el("live-mark").hidden = !feed.live; set("see-live", feed.live ? "See it live" : "See its record");
+  document.querySelector("#tag span").textContent = feed.live ? "Recording now, in Quito" : `Recorded on ${date}`;
   if (el("p-value").textContent !== String(last.c)) { set("p-value", String(last.c)); settle(el("p-value").parentElement); }
   set("p-err", `± ${Math.round(Math.sqrt(last.c))}`); set("p-unit", feed.live ? "counts in the last minute" : `counts in the minute of ${clock(last.t * 1000)}`);
   set("how-say", feed.live ? "Follow the copper points: each is a detection the first station has just made." : `Follow the copper points: each is a detection the first station made on ${date}.`);
