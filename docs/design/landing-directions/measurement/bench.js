@@ -33,7 +33,7 @@ export function benchScreen(set, save) {
       return {
         mx, my, beta, err, use, value: `${signed(beta, 2)} ± ${err.toFixed(2)} %`, unit: "change of the count for each hPa",
         say: seen ? `Values published for detectors like this run from ${MINUS}0.085 to ${MINUS}0.24 %. These days are too few to tell this one from them, or from no effect at all.` : `Heavier air should let fewer particles through. Values published for detectors like this run from ${MINUS}0.085 to ${MINUS}0.24 %, but it shows none. Natural radioactivity may hide it; no one has checked yet.`,
-        steps: [kept(use, hours.length), "Fitted a line to the logarithm of the count, each hour weighed by its count.", `± from chance alone (χ²/ν ${chi.toFixed(2)}). Temperature and dead time not corrected.`],
+        steps: [kept(use, hours.length), "Fitted a line to the logarithm of the weighted counts.", `± from chance alone (χ²/ν ${chi.toFixed(2)}). Temperature and dead time not corrected.`],
         rows: [["hour_start_utc", "pressure_hpa", "counts_per_minute", "uncertainty", "fitted"], ...use.map((h) => [h.start, h.hpa, (h.c / h.n).toFixed(3), (root(h.c) / h.n).toFixed(3), Math.exp(my + b * (h.hpa - mx)).toFixed(3)])],
       };
     },
@@ -63,18 +63,18 @@ export function benchScreen(set, save) {
       };
     },
     compare() {
-      const sets = all.map((r) => {
+      const every = all.map((r) => {
         const days = new Map();
         for (const h of r.rows) if (h.x >= sel.from && h.x < sel.to) { const d = Math.floor(h.x), v = days.get(d) ?? { d, n: 0, c: 0 }; v.n += h.n; v.c += h.c; days.set(d, v); }
         const list = [...days.values()].filter((v) => v.n >= 180), n = list.reduce((s, v) => s + v.n, 0), c = list.reduce((s, v) => s + v.c, 0), mean = c / n;
         const chi = list.reduce((s, v) => s + ((v.c / v.n - mean) / (root(v.c) / v.n)) ** 2, 0) / Math.max(1, list.length - 1);
         return { name: r.name, list, mean, c, chi };
-      }).filter((s) => s.list.length > 5);
+      }).filter((s) => s.list.length), sets = every.filter((s) => s.list.length > 5), short = every.length - sets.length;
       if (!sets.length) return null;
       const calm = [...sets].sort((a, b) => a.chi - b.chi)[0];
       return {
         sets, value: calm.name === "HS-500A_2" ? "The first station" : calm.name, unit: sets.length > 1 ? `is the steadiest of ${sets.length}, each against its own mean` : "is the only one with enough days in this choice",
-        say: `Different detectors, settings and places give different counts, so each is compared only with itself. Two recordings of one day are left out. The days that stand apart are where to look; an arrow marks those off the scale.`,
+        say: `Different detectors, settings and places give different counts, so each is compared only with itself. ${short ? `Left out, with five days or fewer: ${short}. ` : ""}The days that stand apart are where to look; an arrow marks those off the scale.`,
         steps: ["Joined the hours into days. Kept days of three hours or more, in recordings of over five days.", "Divided each day by the mean of its recording.", "Corrected nothing."],
         rows: [["recording", "day", "counts", "minutes", "ratio_to_own_mean", "uncertainty"], ...sets.flatMap((s) => s.list.map((v) => [s.name, new Date((YEAR + v.d) * 86_400_000).toISOString().slice(0, 10), v.c, v.n, (v.c / v.n / s.mean).toFixed(5), (1 / root(v.c)).toFixed(5)]))],
       };

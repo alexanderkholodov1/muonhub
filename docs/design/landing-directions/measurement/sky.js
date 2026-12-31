@@ -69,7 +69,7 @@ export function skyScreen(set) {
     ctx.setLineDash([5, 4]); ctx.strokeStyle = "#ffffff8c"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(l + 12, y(11)); ctx.lineTo(l + 120, y(11)); ctx.stroke(); ctx.setLineDash([]);
     note(ctx, "Airliners, 11 km", l + 16, y(11) - 13, { colour: "#dfeaf6" });
     [["core", "protons, neutrons, pions"], ["light", "electrons and gamma rays"], ["muon", "muons"]].forEach(([k, s], i) => {
-      const ky = y(8.6) + i * 21; ctx.globalAlpha = k === "light" ? 0.75 : 1; ctx.strokeStyle = KIND[k][0]; ctx.lineWidth = k === "light" ? 1.2 : 2.4; ctx.beginPath(); ctx.moveTo(l + 16, ky); ctx.lineTo(l + 38, ky); ctx.stroke(); ctx.globalAlpha = 1; note(ctx, s, l + 46, ky, { colour: "#dfeaf6" });
+      const ky = y(24.2) + i * 21; ctx.globalAlpha = k === "light" ? 0.75 : 1; ctx.strokeStyle = KIND[k][0]; ctx.lineWidth = k === "light" ? 1.2 : 2.4; ctx.beginPath(); ctx.moveTo(l + 16, ky); ctx.lineTo(l + 38, ky); ctx.stroke(); ctx.globalAlpha = 1; note(ctx, s, l + 46, ky, { colour: "#dfeaf6" });
     });
     ctx.restore();
     f.edge();

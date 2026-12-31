@@ -102,7 +102,7 @@ td{font-size:1.125rem}th{font-weight:500;font-size:.8125rem;color:var(--soft);bo
 .result{height:334px}#chart-work{position:absolute;inset:0;height:100%}
 .result aside{display:flex;flex-direction:column;gap:.45rem}.result .answer b{font-size:2rem;white-space:nowrap}.result aside p{line-height:1.4}
 #w-steps{counter-reset:s;font-size:.8438rem;line-height:1.38;color:var(--soft);display:grid;gap:.2rem}#w-steps li{counter-increment:s;padding-left:1.4rem;position:relative}#w-steps li:before{content:counter(s);position:absolute;left:0;color:var(--copper);font-weight:680}
-.result .button{margin-top:auto}
+.result .button{margin-top:auto}.result .button:disabled{visibility:hidden}
 .open{display:flex;align-items:center;gap:1rem 2.2rem;margin-top:.8rem}
 .open>p b{display:block;font-size:1.55rem;font-weight:620;font-stretch:108%;letter-spacing:-.035em;line-height:1.05;color:var(--blue)}.open>p span{font-size:.8438rem;color:var(--ink);white-space:nowrap}
 .open div{margin-left:auto;font-size:.9063rem;max-width:21rem;line-height:1.35}.open nav{display:flex;gap:.5rem;white-space:nowrap}

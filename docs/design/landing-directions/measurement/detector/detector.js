@@ -50,7 +50,11 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     <div class="d-pop" hidden></div>`;
   const $ = (q) => root.querySelector(q), $$ = (q) => [...root.querySelectorAll(q)];
   $(".d-name b").textContent = source.place;
+  // The buttons are there before the charts are: a range chosen meanwhile is kept, not lost.
+  const early = (e) => { const r = e.target.closest("[data-range]")?.dataset.range; if (r) range = isNaN(r) ? r : +r; };
+  root.addEventListener("click", early);
   await charts();
+  root.removeEventListener("click", early);
   const { Chart } = window;
   const css = (n) => getComputedStyle(root).getPropertyValue(n).trim();
   const live = () => state.range === 1 || state.range === 5;
@@ -228,7 +232,7 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
 
   let seen = false, was = source.state;
   new IntersectionObserver((x) => { seen = x.at(-1).isIntersecting; later(); }).observe(root);
-  source.on(() => { controls(); if (was !== source.state) { was = source.state; all = true; } later(); /* from recorded to live the charts stay and change together */ });
+  source.on(() => { controls(); if (was !== source.state) { was = source.state; all = true; if (typeof state.range === "number" && state.range <= 1440) source.want(state.range).then(() => { all = true; later(); }, () => {}); } later(); /* from recorded to live the charts stay and change together */ });
   setInterval(() => { if (live()) later(); }, 2000); // four charts, one at a time
   await go(range);
   return { range: go, /** "second", "minute" or null: lights one kind of mark and quiets the other. */ emphasise(kind) { state.emphasis = kind; later(); } };

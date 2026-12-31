@@ -9,7 +9,7 @@ const TEXT = {
     big: "At least 30 m long", unit: "a space no one had seen, found without moving a stone",
     say: "Stone stops most muons. Where a hollow lies in their way, more get through. Detectors in the Queen’s Chamber counted more muons than expected from one direction, and two other kinds of detector confirmed it.",
     aria: "Section of Khufu's pyramid with the published space, and the muons that reach the detector from each direction.",
-    note: `Drawn from the measures in ${link("10.1038/nature24647", "Morishima et al., Nature, 2017")}. The place of the space is approximate. The counts are calculated here, with simulated chance, for the direction that crosses the space; the Grand Gallery lies to one side of it. They are not the original data.`,
+    note: `Drawn from the measures in ${link("10.1038/nature24647", "Morishima et al., Nature, 2017")}. The place of the space is approximate. The counts are calculated here, not the original data: the excess is set to the size published, with simulated chance. The Grand Gallery lies to one side.`,
   },
   volcano: {
     big: "30–40 % less dense", unit: "than the solid rock around it",
@@ -78,7 +78,8 @@ export function cases(set) {
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const m = at(i, j); if (m < -20) continue;
       const dx = at(i + 1, j) - m, dy = at(i, j + 1) - m, slope = Math.hypot(dx, dy) + 1e-3, near = Math.abs(((m / 200 + 0.5) % 1) - 0.5) * 200, line = m > 100 ? Math.max(0, 1 - near / slope / 1.1) * 0.5 : 0;
-      const lit = 1 + Math.max(-0.16, Math.min(0.16, -dx * 0.02 + dy * 0.004)), t = tint(Math.max(0, m)), o = (j * W + i) * 4;
+      const lit = 1 + Math.max(-0.16, Math.min(0.16, -dx * 0.02 + dy * 0.004)) * Math.max(0, Math.min(1, (m - 15) / 90)), // no shade on the very edge, where the ground is one pixel deep
+        t = tint(Math.max(0, m)), o = (j * W + i) * 4;
       for (let k = 0; k < 3; k++) d[o + k] = Math.min(255, t[k] * lit * (1 - line) + 255 * line);
       d[o + 3] = Math.max(0, Math.min(255, 128 + m * 12));
     }
@@ -128,8 +129,8 @@ export function cases(set) {
       note(ctx, "North", X(-HALF) + 2, gy + 17); note(ctx, "South", X(HALF) - 2, gy + 17, { align: "right" }); note(ctx, "230 m", X(0), gy + 17, { align: "center" });
       ctx.restore();
       // What the detector counts, against solid stone.
-      const l = L + 62, live = days / DAYS;
-      const f = (shape.f = frame(ctx, w, h, { pad: [46, 2, 34, l], x: { min: -45, max: 45, major: 15, minor: 5, label: (v) => (v ? `${Math.abs(v)}°` : "up") }, y: { min: 85, max: 120, major: 10, minor: 5, label: (v) => `${v} %` } }));
+      const l = L + 62, live = days / DAYS, reach = Math.min(60, Math.max(20, 6 / Math.sqrt(live))); // fewer days, more scatter, a wider scale
+      const f = (shape.f = frame(ctx, w, h, { pad: [46, 2, 34, l], x: { min: -45, max: 45, major: 15, minor: 5, label: (v) => (v ? `${Math.abs(v)}°` : "up") }, y: { min: 100 - reach * 0.75, max: 100 + reach, major: reach > 40 ? 20 : 10, minor: 5, label: (v) => `${v} %` } }));
       note(ctx, "Muons counted, against solid stone", l, 14, { colour: C.ink, weight: 640 }); note(ctx, "By direction, from north to south", l, 32);
       const deg = (t) => (Math.atan(t) * 180) / Math.PI;
       f.clip(() => {
