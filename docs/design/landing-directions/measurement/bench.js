@@ -2,6 +2,7 @@
 import { C, canvas, frame, mark, note } from "./figure.js";
 import { recorded } from "./feed.js";
 import { DAY0, minutes } from "./time.js";
+import { once, run, settle } from "./motion.js";
 
 const el = (id) => document.getElementById(id), root = Math.sqrt, MINUS = "−", fmt = (n) => n.toLocaleString("en-US");
 const signed = (v, d) => `${v < 0 ? MINUS : "+"}${Math.abs(v).toFixed(d)}`;
@@ -11,6 +12,9 @@ const YEAR = Date.UTC(2026, 0, 1) / 86_400_000, PUBLISHED = [-0.085, -0.24];
 
 export function benchScreen(set, save) {
   let ask = "pressure", hours = null, all = null, page = null, one = null, sel = { from: 0, to: 47 }, out = null, of = null;
+  let g = 0, halt = () => {}, reached = false; // g: 0, the points as they were recorded; 1, where the question puts them
+  const mix = (a, b) => a + (b - a) * g;
+  const play = () => { halt(); g = 0; chart.draw(); halt = run(1500, (k) => { g = k; chart.draw(); }); };
   const year = () => ask === "compare";
   const limit = () => (year() ? 365 : 47);
   Promise.all([table("../figure/data/usfq-hourly.csv"), table("../figure/data/all-hourly.csv"), recorded, minutes]).then(([a, b, r, m]) => {
@@ -104,10 +108,10 @@ export function benchScreen(set, save) {
         const at = (beta, p) => Math.exp(out.my + (beta / 100) * (p - out.mx)), curve = (beta) => { for (let p = 760; p <= 770; p += 0.5) ctx.lineTo(f.sx(p), f.sy(at(beta, p))); };
         ctx.fillStyle = "#b05a2624"; ctx.beginPath(); for (let p = 760; p <= 770; p += 0.5) ctx.lineTo(f.sx(p), f.sy(at(PUBLISHED[0], p))); for (let p = 770; p >= 760; p -= 0.5) ctx.lineTo(f.sx(p), f.sy(at(PUBLISHED[1], p))); ctx.fill();
         ctx.setLineDash([6, 4]); ctx.strokeStyle = C.copper; ctx.lineWidth = 1.5; for (const b of PUBLISHED) { ctx.beginPath(); curve(b); ctx.stroke(); } ctx.setLineDash([]);
-        ctx.globalAlpha = 0.5; for (const v of out.use) mark(ctx, f.sx(v.hpa), f.sy(v.c / v.n), 0, { colour: C.pale, size: 2 }); ctx.globalAlpha = 1;
+        ctx.globalAlpha = 0.5; const span = Math.max(1, sel.to - sel.from); for (const v of out.use) mark(ctx, mix(f.l + ((v.x - sel.from) / span) * f.W, f.sx(v.hpa)), f.sy(v.c / v.n), 0, { colour: C.pale, size: 2 }); ctx.globalAlpha = 1;
         const group = new Map(); for (const v of out.use) { const g = Math.round(v.hpa), q = group.get(g) ?? { c: 0, n: 0, p: 0 }; q.c += v.c; q.n += v.n; q.p += v.hpa * v.n; group.set(g, q); }
-        ctx.strokeStyle = C.blue; ctx.lineWidth = 2.25; ctx.beginPath(); curve(out.beta); ctx.stroke();
-        for (const q of group.values()) mark(ctx, f.sx(q.p / q.n), f.sy(q.c / q.n), (root(q.c) / q.n) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: 4.5, width: 1.75 });
+        ctx.strokeStyle = C.blue; ctx.lineWidth = 2.25; ctx.beginPath(); curve(out.beta * g); ctx.stroke(); ctx.globalAlpha = Math.max(0, g * 3 - 2);
+        for (const q of group.values()) mark(ctx, f.sx(q.p / q.n), f.sy(q.c / q.n), (root(q.c) / q.n) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: 4.5, width: 1.75 }); ctx.globalAlpha = 1;
       });
       note(ctx, "this detector", f.l + 14, f.t + 18, { colour: C.blue, weight: 640, ground: "#ffffffd9" }); note(ctx, "range of published values", f.l + f.W - 14, f.t + f.H - 18, { colour: C.copper, weight: 640, align: "right", ground: "#ffffffd9" });
       f.edge();
@@ -117,7 +121,7 @@ export function benchScreen(set, save) {
       const f = frame(ctx, w, h, { pad: [30, 2, 30, 56], x: { min: 90, max: 205, major: 20, minor: 5, label: String }, y: { min: 0, max: top, major: step, minor: step / 5, label: fmt } });
       note(ctx, "How many minutes had each count", f.l, 12, { colour: C.ink, weight: 640 });
       f.clip(() => {
-        ctx.fillStyle = "#7ba3cf"; for (let c = 90; c <= 205; c++) if (out.n[c]) ctx.fillRect(f.sx(c - 0.5) + 0.75, f.sy(out.n[c]), f.sx(1) - f.sx(0) - 1.5, f.sy(0) - f.sy(out.n[c]));
+        ctx.fillStyle = "#7ba3cf"; for (let c = 90; c <= 205; c++) if (out.n[c]) { const n = mix(out.k / 115, out.n[c]); ctx.fillRect(f.sx(c - 0.5) + 0.75, f.sy(n), f.sx(1) - f.sx(0) - 1.5, f.sy(0) - f.sy(n)); }
         ctx.strokeStyle = C.copper; ctx.lineWidth = 2.25; ctx.beginPath(); for (let c = 90; c <= 205; c++) ctx.lineTo(f.sx(c), f.sy(out.chance(c))); ctx.stroke();
       });
       note(ctx, "recorded minutes", f.l + 14, f.t + 18, { colour: C.blue, weight: 640 }); note(ctx, "what chance alone would give", f.l + 14, f.t + 38, { colour: C.copper, weight: 640 });
@@ -126,7 +130,7 @@ export function benchScreen(set, save) {
     dead(ctx, w, h) {
       const f = frame(ctx, w, h, { pad: [30, 2, 30, 56], x: { min: sel.from, max: sel.to, major: sel.to - sel.from > 16 ? 7 : sel.to - sel.from > 5 ? 2 : 1, minor: 1, label: dayName }, y: { min: 135, max: 175, major: 10, minor: 1, label: String } });
       note(ctx, "Counts per minute in each hour", f.l, 12, { colour: C.ink, weight: 640 });
-      f.clip(() => { for (const v of out.use) mark(ctx, f.sx(v.x), f.sy(v.c / v.n), 0, { colour: C.pale, size: 2 }); for (const v of out.use) mark(ctx, f.sx(v.x), f.sy(v.c / v.n / (1 - v.dead)), 0, { colour: C.blue, size: 2.2, open: true }); });
+      f.clip(() => { for (const v of out.use) mark(ctx, f.sx(v.x), f.sy(v.c / v.n), 0, { colour: C.pale, size: 2 }); for (const v of out.use) mark(ctx, f.sx(v.x), f.sy(v.c / v.n / (1 - v.dead * g)), 0, { colour: C.blue, size: 2.2, open: true }); });
       note(ctx, "corrected, still to be verified", f.l + 14, f.t + 18, { colour: C.blue, weight: 640, ground: "#ffffffe6" }); note(ctx, "as recorded", f.l + 14, f.t + f.H - 18, { colour: "#33638f", weight: 640, ground: "#ffffffe6" });
       f.edge();
     },
@@ -135,10 +139,10 @@ export function benchScreen(set, save) {
       note(ctx, "Counts each day, from 6 % below to 6 % above its own mean", L, 12, { colour: C.ink, weight: 640 });
       out.sets.forEach((s, i) => {
         const last = i === n - 1;
-        f = frame(ctx, w, h, { pad: [28 + row * i, 78, h - 28 - row * (i + 1) + (last ? 0 : 4), L], x: { min: sel.from, max: Math.max(sel.from + 1, sel.to) }, y: { min: 94, max: 106, major: 6, minor: 2 }, grid: true });
+        f = frame(ctx, w, h, { pad: [28 + row * i, 78, h - 28 - row * (i + 1) + (last ? 0 : 4), L], x: { min: sel.from, max: Math.max(sel.from + 1, sel.to) }, y: { min: 94, max: 106, major: 6 }, base: false });
         f.clip(() => { for (const v of s.list) {
           const x = f.sx(v.d + 0.5), at = (100 * v.c) / v.n / s.mean;
-          if (at > 94 && at < 106) mark(ctx, x, f.sy(at), (100 / root(v.c)) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: 2 });
+          if (at > 94 && at < 106) mark(ctx, x, f.sy(mix(100, at)), (100 / root(v.c)) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: 2 });
           else { const up = at > 100 ? 1 : -1, tip = up > 0 ? f.t + 3 : f.t + f.H - 3; ctx.fillStyle = C.copper; ctx.beginPath(); ctx.moveTo(x, tip); ctx.lineTo(x - 5, tip + 9 * up); ctx.lineTo(x + 5, tip + 9 * up); ctx.fill(); note(ctx, `${at > 100 ? "+" : MINUS}${Math.abs(at - 100).toFixed(0)} %`, x + 9, tip + 7 * up, { colour: C.copper, weight: 640 }); }
         } });
         f.edge();
@@ -147,6 +151,7 @@ export function benchScreen(set, save) {
       [sel.from, (sel.from + sel.to) / 2, sel.to].forEach((d, i) => note(ctx, new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format((YEAR + Math.min(364, Math.floor(d))) * 86_400_000), f.sx(d), h - 12, { align: ["left", "center", "right"][i] }));
     },
   };
+  once(el("chart-work"), () => { reached = true; play(); });
   const chart = canvas(el("chart-work"), (ctx, w, h) => {
     if (out) return DRAW[ask](ctx, w, h);
     const f = frame(ctx, w, h, { pad: [30, 2, 30, 56], x: { min: 0, max: 1 }, y: { min: 0, max: 1, major: 9 } }); f.edge();
@@ -165,7 +170,7 @@ export function benchScreen(set, save) {
   const tabs = [...document.querySelectorAll("[data-ask]")];
   const choose = (name) => {
     const was = year(); ask = name; if (was !== year()) sel = { from: 0, to: limit() };
-    tabs.forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.ask === name)); b.tabIndex = b.dataset.ask === name ? 0 : -1; }); work();
+    tabs.forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.ask === name)); b.tabIndex = b.dataset.ask === name ? 0 : -1; }); work(); if (reached) play(); settle(el("w-value"));
   };
   tabs.forEach((b, i) => {
     b.addEventListener("click", () => choose(b.dataset.ask));

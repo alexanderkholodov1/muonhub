@@ -2,6 +2,7 @@
 // day, so all of them are drawn, sharp, in every frame of a change of scale. The frame, the bars and the reading are drawn on top.
 import { C, canvas, clock, frame, mark, note, still, whileSeen } from "./figure.js";
 import { feed, onFeed, recorded } from "./feed.js";
+import { once } from "./motion.js";
 
 const el = (id) => document.getElementById(id), root = Math.sqrt, MINUS = "−";
 export const DAY0 = Date.UTC(2026, 10, 13, 5) / 86_400_000; // midnight at the first station
@@ -71,7 +72,7 @@ export function timeScreen(set, save) {
     if (!gl) return;
     const d = Math.min(devicePixelRatio || 1, 2), W = Math.round(w * d), H = Math.round(h * d);
     if (cloud.width !== W || cloud.height !== H) { cloud.width = W; cloud.height = H; }
-    gl.viewport(0, 0, W, H); gl.disable(gl.SCISSOR_TEST); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.viewport(0, 0, W, H); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     if (!count) return;
     gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(f.l * d), Math.round((h - f.t - f.H) * d), Math.round(f.W * d), Math.round(f.H * d));
     gl.uniform4f(u.range, plot.a, plot.b, plot.y0, plot.y1);
@@ -87,7 +88,7 @@ export function timeScreen(set, save) {
     const wide = (plot.b - plot.a) * 1440, room = w - 104, [major, minor] = TICKS.find(([m]) => (m / wide) * room > 88) ?? TICKS.at(-1);
     const label = (v) => { const ms = (v + DAY0) * 86_400_000 + 500; return major < 1440 ? clock(ms) : new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "America/Guayaquil" }).format(ms); };
     const tall = plot.y1 - plot.y0, step = tall > 70 ? 20 : tall > 24 ? 10 : tall > 16 ? 5 : 2;
-    f = frame(ctx, w, h, { pad: [6, 60, 28, 44], x: { min: plot.a, max: plot.b, major: major / 1440, minor: minor / 1440, label }, y: { min: plot.y0, max: plot.y1, major: step, minor: step / 4, label: String }, colours: { ...C, grid: "#154a8c1f" }, ground: false });
+    f = frame(ctx, w, h, { pad: [6, 60, 28, 44], x: { min: plot.a, max: plot.b, major: major / 1440, minor: minor / 1440, label }, y: { min: plot.y0, max: plot.y1, major: step, minor: step / 4, label: String }, colours: C });
     points(w, h);
     ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = C.soft;
     const pc = tall > 70 ? 10 : tall > 24 ? 5 : 2;
@@ -110,7 +111,7 @@ export function timeScreen(set, save) {
       const y3 = f.sy(MEAN * 0.97);
       if (near < 1) {
         ctx.globalAlpha = 1 - near; ctx.setLineDash([7, 5]); ctx.strokeStyle = C.copper; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.l, y3); ctx.lineTo(f.l + f.W, y3); ctx.stroke(); ctx.setLineDash([]);
-        note(ctx, "3 % lower, about what the 2015 solar storm did in Argentina", f.l + 14, y3 + 17, { ground: "#ffffffeb", colour: C.copper, weight: 640 }); ctx.globalAlpha = 1;
+        note(ctx, "3 % lower than the mean", f.l + 14, y3 + 17, { ground: "#ffffffeb", colour: C.copper, weight: 640 }); ctx.globalAlpha = 1;
       }
       // The live hour: sixty dots when near, and one mark, their mean, after the 46 days when far.
       if (view === "last") hour.forEach((m, i) => {
@@ -181,7 +182,13 @@ export function timeScreen(set, save) {
     document.querySelectorAll("[data-scale]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scale === v)));
     move(began); chart.draw(); tell();
   }
-  document.querySelector("#time .switch").addEventListener("click", (e) => { if (e.target.dataset.scale) go(e.target.dataset.scale); });
+  const sw = document.querySelector("#time .switch");
+  sw.addEventListener("click", (e) => { const b = e.target.closest("[data-scale]"); if (b) go(b.dataset.scale); });
+  // Reached for the first time, it shows its idea by itself: minutes, hours, days. Any touch of the reader takes over.
+  let playing = true; const stop = () => { playing = false; };
+  for (const n of ["pointerdown", "keydown"]) box.addEventListener(n, stop, { capture: true });
+  el("chart-time").addEventListener("pointermove", stop);
+  if (!still.matches) once(box, () => minutes.then(() => ["1", "60", "1440"].forEach((v, i) => setTimeout(() => { if (playing) go(v); }, 1300 + i * 2900))), 0.7);
   whileSeen(el("chart-time"), (t) => { if (k < 1) { move(t); chart.draw(); } });
   onFeed(() => {
     if (view === "last" && k >= 1) Object.assign(plot, target("last"));

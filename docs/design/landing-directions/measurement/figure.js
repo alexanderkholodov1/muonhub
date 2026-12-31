@@ -1,8 +1,8 @@
-// The page's drawing language. Every picture is a figure with a measured frame: ticks turn inwards on its four sides.
+// The page's drawing language. A figure has no box and no marks: its labels, a base line and a few faint levels are enough to read it.
 // A filled dot is a recorded value and its bar is ± the root of the count; an open square is a corrected value; a dashed
 // line is calculated or illustrative, never recorded. Copper is what is arriving now; blue is what has been recorded.
 export const C = {
-  ink: "#0d2036", soft: "#52647a", line: "#9db0c5", grid: "#e2eaf2", blue: "#154a8c", pale: "#8fb4da", mist: "#d9e6f3",
+  ink: "#0d2036", soft: "#52647a", line: "#9db0c5", grid: "#154a8c1c", blue: "#154a8c", pale: "#8fb4da", mist: "#d9e6f3",
   copper: "#b05a26", paper: "#ffffff",
 };
 export const DARK = {
@@ -54,41 +54,27 @@ export function whileSeen(el, step) {
 }
 
 /**
- * Draws the frame of a figure and returns its scales. `x` and `y`: { min, max, major, minor, label(v), title, log }.
+ * Prepares a figure and returns its scales. `x` and `y`: { min, max, major, label(v) }.
  */
-export function frame(ctx, w, h, { pad, x, y, colours = C, grid = true, ground = true }) {
+export function frame(ctx, w, h, { pad, x, y, colours = C, grid = true, base = true }) {
   const [t, r, b, l] = pad, W = w - l - r, H = h - t - b;
   const sx = (v) => l + ((v - x.min) / (x.max - x.min)) * W;
-  const q = y.log ? Math.log10 : (v) => v;
-  const sy = (v) => t + H - ((q(v) - q(y.min)) / (q(y.max) - q(y.min))) * H;
+  const sy = (v) => t + H - ((v - y.min) / (y.max - y.min)) * H;
   const at = (axis, step) => {
-    if (axis.log) return step === axis.major ? axis.ticks : axis.minorTicks ?? [];
     const out = [];
     for (let v = Math.ceil(axis.min / step - 1e-9) * step; v <= axis.max + step * 1e-6; v += step) out.push(+v.toFixed(6));
     return out;
   };
-  if (ground) { ctx.fillStyle = colours.paper; ctx.fillRect(l, t, W, H); }
   const X = x.major ? at(x, x.major) : [], Y = at(y, y.major);
   ctx.lineWidth = 1;
   if (grid) {
     ctx.strokeStyle = colours.grid;
     ctx.beginPath();
     for (const v of Y) { const p = Math.round(sy(v)) + 0.5; ctx.moveTo(l, p); ctx.lineTo(l + W, p); }
-    for (const v of X) { const p = Math.round(sx(v)) + 0.5; ctx.moveTo(p, t); ctx.lineTo(p, t + H); }
     ctx.stroke();
   }
   const edge = () => {
-    ctx.strokeStyle = colours.ink;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.rect(l + 0.5, t + 0.5, W - 1, H - 1);
-    const vertical = (v, n) => { const p = Math.min(l + W - 1, Math.round(sx(v))) + 0.5; ctx.moveTo(p, t); ctx.lineTo(p, t + n); ctx.moveTo(p, t + H); ctx.lineTo(p, t + H - n); };
-    const level = (v, n) => { const p = Math.min(t + H - 1, Math.round(sy(v))) + 0.5; ctx.moveTo(l, p); ctx.lineTo(l + n, p); ctx.moveTo(l + W, p); ctx.lineTo(l + W - n, p); };
-    if (x.minor) at(x, x.minor).forEach((v) => vertical(v, 4));
-    X.forEach((v) => vertical(v, 9));
-    if (y.minor || y.minorTicks) at(y, y.minor).forEach((v) => level(v, 4));
-    Y.forEach((v) => level(v, 9));
-    ctx.stroke();
+    if (base) { ctx.strokeStyle = colours.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(l, t + H - 0.5); ctx.lineTo(l + W, t + H - 0.5); ctx.stroke(); }
     ctx.fillStyle = colours.soft;
     ctx.font = FONT;
     ctx.textAlign = "right";
@@ -122,10 +108,10 @@ export function note(ctx, text, x, y, { colour = C.soft, ground = null, align = 
   ctx.font = FONT.replace("500", weight);
   ctx.textAlign = align;
   ctx.textBaseline = "middle";
-  if (ground) {
+  if (ground?.length === 9) { ctx.strokeStyle = ground; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeText(text, x, y); } // a halo, over other marks
+  else if (ground) {
     const w = ctx.measureText(text).width, l = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
-    ctx.fillStyle = ground;
-    ctx.fillRect(l - 5, y - 10, w + 10, 20);
+    ctx.fillStyle = ground; ctx.beginPath(); ctx.roundRect(l - 7, y - 11, w + 14, 22, 11); ctx.fill();
   }
   ctx.fillStyle = colour;
   ctx.fillText(text, x, y);

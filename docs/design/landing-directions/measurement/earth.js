@@ -1,5 +1,6 @@
 // The Earth: relief and sea floor on one exact sphere, lit by the Sun where it is now. No library: one shader draws the
-// sphere, its edge and its grid of degrees at the resolution of the screen.
+// sphere, its edge and its grid of degrees at the resolution of the screen. Each detection is a ring at the station, at its own moment.
+// The pane that lies over it is glass: the same shader bends the Earth at the rim of the pane and softens it behind the words.
 import { canvas, whileSeen, still, FONT } from "./figure.js";
 import { feed, shownNow } from "./feed.js";
 import { light } from "./ground.js";
@@ -10,32 +11,32 @@ const HOME = { lat: 9, lon: -47 }; // the Americas, Africa and Europe, with the 
 
 const FRAGMENT = `#version 300 es
 precision highp float;
-uniform vec2 centre; uniform float radius; uniform mat3 view; uniform vec3 sun; uniform vec2 light; uniform sampler2D relief;
+uniform vec2 centre; uniform float radius; uniform mat3 view; uniform vec3 sun; uniform vec2 light; uniform vec4 pane; uniform float corner; uniform sampler2D relief;
 out vec4 colour;
 const float PI = 3.14159265;
 float line(float v, float step, float width) {
   float f = fwidth(v); float d = abs(fract(v / step - .5) - .5) * step;
   return 1. - smoothstep(width * .5 * f, (width * .5 + 1.) * f, d);
 }
-void main() {
-  vec2 p = (gl_FragCoord.xy - centre) / radius; float r = length(p), px = 1. / radius;
+vec4 scene(vec2 at, float soft) {
+  vec2 p = (at - centre) / radius; float r = length(p), px = (1. + soft * 9.) / radius;
   float halo = exp(-max(r - 1., 0.) * 34.) * .34 * smoothstep(1.32, 1.05, r);
   // Its shadow on the ground behind, away from the light.
-  float shade = .20 * smoothstep(1.16, .84, length(p + vec2(.13 + light.x * .05, .11 - light.y * .05)));
-  vec4 air = vec4(vec3(.05, .13, .28) * shade * (1. - halo) + vec3(.50, .70, .90) * halo, shade * (1. - halo) + halo);
-  if (r > 1. + px) { colour = air; return; }
+  float shade = .17 * smoothstep(1.16, .84, length(p + vec2(.13 + light.x * .05, .11 - light.y * .05)));
+  vec4 air = vec4(vec3(.03, .17, .44) * shade * (1. - halo) + vec3(.50, .70, .90) * halo, shade * (1. - halo) + halo);
+  if (r > 1. + px) return air;
   vec2 q = r > .9995 ? p * .9995 / r : p;
   vec3 n = vec3(q, sqrt(1. - dot(q, q))); vec3 g = view * n;
   float lat = asin(clamp(g.y, -1., 1.)), a = atan(g.x, g.z), b = atan(-g.x, -g.z);
   float lon = fwidth(a) <= fwidth(b) + 1e-6 ? a : b + PI;
   vec2 uv = vec2(lon / (2. * PI) + .5, .5 - lat / PI);
-  vec2 du = dFdx(uv), dv = dFdy(uv);
+  float far = 1. + soft * 15.; vec2 du = dFdx(uv) * far, dv = dFdy(uv) * far;
   vec3 c = textureGrad(relief, uv, du, dv).rgb;
   float lonDeg = degrees(lon), latDeg = degrees(lat);
   float sea = smoothstep(.02, .16, c.b - c.r);
   float grid = max(line(latDeg, 15., .6), line(lonDeg, 15., .6) * smoothstep(82., 74., abs(latDeg))) * .20;
   grid = max(grid, (1. - smoothstep(.4, 1.5, abs(latDeg) / fwidth(latDeg))) * .55);
-  c = mix(c, vec3(1.), grid);
+  c = mix(c, vec3(1.), grid * (1. - soft));
   float day = smoothstep(-.12, .22, dot(g, sun));
   c *= mix(vec3(.36, .46, .66), vec3(1.), day);
   c *= .70 + .30 * pow(n.z, .45);
@@ -44,7 +45,15 @@ void main() {
   vec3 l = normalize(vec3(.46 + light.x * .34, .44 - light.y * .30, .78));
   c += vec3(1., .88, .74) * (pow(max(dot(n, l), 0.), 26.) * .30 + pow(max(dot(n, l), 0.), 6.) * .10) * sea * day;
   float edge = 1. - smoothstep(1. - px, 1. + px, r);
-  colour = mix(air, vec4(c, 1.), edge);
+  return mix(air, vec4(c, 1.), edge);
+}
+void main() {
+  // pane: its centre and half its size. How far inside its rim, and the way out of it.
+  vec2 q = gl_FragCoord.xy - pane.xy, a = abs(q) - pane.zw + corner, way = max(a, 0.);
+  float d = length(way) + min(max(a.x, a.y), 0.) - corner, rim = corner * .95;
+  vec2 out2 = (length(way) > 0. ? normalize(way) : (a.x > a.y ? vec2(1., 0.) : vec2(0., 1.))) * sign(q);
+  float inside = step(d, 0.), k = pow(clamp(1. + d / rim, 0., 1.), 2.) * inside;
+  colour = scene(gl_FragCoord.xy - out2 * k * rim * .5, inside);
 }`;
 
 /** Where the Sun is overhead now (accurate to about a degree). */
@@ -85,7 +94,7 @@ export function earth(glCanvas, overlay, stage, plate) {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(gl.getAttribLocation(program, "p"), 2, gl.FLOAT, false, 0, 0);
-    for (const u of ["centre", "radius", "view", "sun", "light"]) uniforms[u] = gl.getUniformLocation(program, u);
+    for (const u of ["centre", "radius", "view", "sun", "light", "pane", "corner"]) uniforms[u] = gl.getUniformLocation(program, u);
     const image = new Image();
     image.onload = () => {
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -103,13 +112,14 @@ export function earth(glCanvas, overlay, stage, plate) {
     image.src = "../figure/relief.webp";
   }
 
-  const up = vector(QUITO.lat, QUITO.lon), o = QUITO.lon * RAD;
-  const east = [Math.cos(o), 0, -Math.sin(o)], north = [0, 1, 0];
-  const falls = [];
+  const up = vector(QUITO.lat, QUITO.lon);
+  const rings = [];
   let lastShown = null;
 
   const top = canvas(overlay, (ctx, w, h) => {
     if (!M.length) return;
+    // Nothing sharp is written behind the pane.
+    const pane = plate.getBoundingClientRect(), own = overlay.getBoundingClientRect(); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.roundRect(pane.left - own.left, pane.top - own.top, pane.width, pane.height, 30); ctx.clip("evenodd");
     // Degrees along the equator and one meridian.
     ctx.font = FONT.replace("13px", "12px");
     ctx.textAlign = "center";
@@ -122,42 +132,30 @@ export function earth(glCanvas, overlay, stage, plate) {
     const [x, y, z] = screen(up);
     if (z > 0.02) {
       const now = performance.now();
-      for (let i = falls.length - 1; i >= 0; i--) {
-        const f = falls[i], k = (now - f.t0) / 900;
-        if (k > 1.6) { falls.splice(i, 1); continue; }
-        const head = Math.max(0, 1 - k), tail = Math.min(1, Math.max(0, 1.6 - k));
-        const p = (s) => screen(up.map((u, j) => u + f.d[j] * s * 0.85));
-        const [hx, hy] = p(head), [tx, ty] = p(tail);
-        const g = ctx.createLinearGradient(hx, hy, tx, ty);
-        g.addColorStop(0, "rgba(176,90,38,.95)");
-        g.addColorStop(1, "rgba(176,90,38,0)");
-        ctx.strokeStyle = g;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
-        if (k > 1) { ctx.strokeStyle = `rgba(255,255,255,${(1.6 - k) / 0.6})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 6 + (k - 1) * 22, 0, 7); ctx.stroke(); }
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const k = (now - rings[i]) / 1500;
+        if (k > 1) { rings.splice(i, 1); continue; }
+        const out = 1 - (1 - k) ** 3;
+        ctx.strokeStyle = `rgba(255,196,160,${(1 - k) * 0.95})`; ctx.lineWidth = 2.2 * (1 - k) + 0.4;
+        ctx.beginPath(); ctx.arc(x, y, 6 + out * 40, 0, 7); ctx.stroke();
       }
-      // The leader from the station to its reading.
-      const box = plate.getBoundingClientRect(), mine = overlay.getBoundingClientRect();
-      const px = box.right - mine.left, py = box.top - mine.top;
-      if (px < x && innerWidth > 900) {
-        const out = Math.max(px + 1, geo.x - Math.sqrt(Math.max(0, geo.r ** 2 - (y - geo.y) ** 2)));
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = "#0d2036"; ctx.beginPath(); ctx.moveTo(px - 1, py + 0.5); ctx.lineTo(Math.round(px) + 12.5, py + 0.5); ctx.lineTo(Math.round(px) + 12.5, y); ctx.lineTo(Math.max(px + 12, out), y); ctx.stroke();
-        ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(out, y); ctx.lineTo(x - 8, y); ctx.stroke();
-      }
+      // The line from the station to its reading.
+      const box = pane, mine = own, px = box.right - mine.left;
+      if (px < x - 12 && y > box.top - mine.top + 16 && y < box.bottom - mine.top - 16) { const g = ctx.createLinearGradient(px, 0, x, 0); g.addColorStop(0, "#ffffff66"); g.addColorStop(1, "#ffffff"); ctx.strokeStyle = g; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(x - 8, y); ctx.stroke(); }
       ctx.fillStyle = "#b05a26"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 7); ctx.fill(); ctx.stroke();
     }
+    ctx.restore();
   });
 
   function draw() {
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w) return;
-    const room = h - 150; // below it, only its shadow
-    geo.r = Math.min(w * 0.47, room * 0.49);
+    const head = 78, room = h - head - 14; // under the bar
+    geo.r = Math.min(w * 0.42, room * 0.5);
     geo.x = w - geo.r * 1.02 - parseFloat(getComputedStyle(stage.parentElement).paddingRight);
     if (w < 560) geo.x = w / 2;
-    geo.y = room / 2;
+    geo.y = head + room / 2;
     aim();
     if (ready) {
       const d = Math.min(devicePixelRatio || 1, 2), W = Math.round(w * d), H = Math.round(h * d);
@@ -169,6 +167,9 @@ export function earth(glCanvas, overlay, stage, plate) {
       const sun = sunAt(Date.now());
       gl.uniform3fv(uniforms.sun, vector(sun.lat, sun.lon));
       gl.uniform2f(uniforms.light, light.x, light.y);
+      const b = plate.getBoundingClientRect(), s = stage.getBoundingClientRect();
+      gl.uniform4f(uniforms.pane, ((b.left + b.right) / 2 - s.left) * d, H - ((b.top + b.bottom) / 2 - s.top) * d, (b.width / 2) * d, (b.height / 2) * d);
+      gl.uniform1f(uniforms.corner, 30 * d);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     top.draw();
@@ -205,16 +206,9 @@ export function earth(glCanvas, overlay, stage, plate) {
     }
     const now = shownNow();
     if (now !== null) {
-      const ahead = now + 900; // it lands at the moment its line appears below
-      if (lastShown !== null && ahead > lastShown && ahead - lastShown < 2000)
-        for (const e of feed.events) if (e.ts > lastShown && e.ts <= ahead && falls.length < 24) {
-          const z = Math.acos(Math.pow(Math.random(), 0.25)), a = Math.random() * 6.283; // cos² of the zenith; illustrative
-          const way = (k) => up.map((u, j) => u * Math.cos(z) + (k * east[j] * Math.cos(a) + north[j] * Math.sin(a)) * Math.sin(z));
-          let d = way(1); // none is drawn over the reading beside the Earth
-          if (screen(up.map((u, j) => u + d[j] * 0.85))[0] < geo.x - geo.r * 0.98) d = way(-1);
-          if (screen(up.map((u, j) => u + d[j] * 0.85))[0] >= geo.x - geo.r * 0.98) falls.push({ t0: t, d });
-        }
-      lastShown = ahead;
+      if (lastShown !== null && now > lastShown && now - lastShown < 2000)
+        for (const e of feed.events) if (e.ts > lastShown && e.ts <= now && rings.length < 24) rings.push(performance.now());
+      lastShown = now;
     }
     draw();
   });

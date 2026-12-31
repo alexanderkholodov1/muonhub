@@ -1,6 +1,7 @@
 // Three published results. The pyramid and the volcano are drawn from their published measures and the storm from open data.
 import { C, canvas, frame, mark, note, still, whileSeen } from "./figure.js";
 import { flux } from "./physics.js";
+import { once, run } from "./motion.js";
 
 const MINUS = "−", el = (id) => document.getElementById(id);
 const link = (doi, text) => `<a href="https://doi.org/${doi}">${text}</a>`;
@@ -49,7 +50,7 @@ let seed = 5; const rnd = () => ((seed = (seed * 48271) % 2147483647) / 21474836
 for (const b of bins) { b.n = (TRACKS * b.solid * b.weight) / whole; b.z = gauss(); }
 
 export function cases(set) {
-  let now = "pyramid", aim = -0.45, days = DAYS, spot = { x: -130, h: 725 }, hourAt = null, old = null, turned = -1e9, over = false;
+  let fresh = null, halt = () => {}, now = "storm", aim = -0.45, days = DAYS, spot = { x: -130, h: 725 }, hourAt = null, old = null, turned = -1e9, over = false;
   const storm = { data: null }, rockPic = { data: null };
   fetch("data/storm.json").then((r) => r.json()).then((d) => { storm.data = d; view.draw(); });
   const img = new Image();
@@ -146,7 +147,7 @@ export function cases(set) {
     },
     volcano(ctx, w, h) {
       const split = Math.round(h * 0.58), pad = [30, 2, h - split, 58], x = { min: -1000, max: 1200 };
-      const f = (shape.f = frame(ctx, w, h, { pad, x: { ...x, major: 200, minor: 50 }, y: { min: 400, max: 1000, major: 100, minor: 50, label: (v) => `${v} m` }, grid: false, ground: false }));
+      const f = (shape.f = frame(ctx, w, h, { pad, x: { ...x, major: 200, minor: 50 }, y: { min: 400, max: 1000, major: 100, minor: 50, label: (v) => `${v} m` }, grid: false }));
       note(ctx, "Rock along each level line, from the north-west", f.l, 12, { colour: C.ink, weight: 640 });
       f.clip(() => {
         const sky = ctx.createLinearGradient(0, f.t, 0, f.t + f.H); sky.addColorStop(0, "#eef4fa"); sky.addColorStop(1, "#fbf1e7"); ctx.fillStyle = sky; ctx.fillRect(f.l, f.t, f.W, f.H);
@@ -195,9 +196,9 @@ export function cases(set) {
   };
   const say = (t) => set("case-read", t);
   const view = canvas(el("case"), (ctx, w, h) => {
-    draw[now](ctx, w, h);
     const k = (performance.now() - turned) / 380;
-    if (old && k < 1) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - k; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, el("case").width, el("case").height); ctx.drawImage(old, 0, 0); ctx.restore(); } else old = null;
+    ctx.save(); if (old && k < 1) ctx.globalAlpha = k; if (!old) draw[now](ctx, w, h); else { fresh ??= document.createElement("canvas"); const c = el("case"), g = fresh.getContext("2d"); fresh.width = c.width; fresh.height = c.height; g.setTransform(ctx.getTransform()); g.font = ctx.font; draw[now](g, w, h); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(fresh, 0, 0); } ctx.restore();
+    if (old && k < 1) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - k; ctx.drawImage(old, 0, 0); ctx.restore(); } else old = null;
   });
   function show(name) {
     if (name !== now && !still.matches) { old = document.createElement("canvas"); old.width = el("case").width; old.height = el("case").height; old.getContext("2d").drawImage(el("case"), 0, 0); turned = performance.now(); }
@@ -207,8 +208,17 @@ export function cases(set) {
     el("case-note").innerHTML = t.note; el("case").setAttribute("aria-label", t.aria);
     el("case-slide").hidden = name !== "pyramid"; el("case-slide").style.display = name === "pyramid" ? "" : "none";
     document.querySelectorAll("[data-case]").forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.case === name)); b.tabIndex = b.dataset.case === name ? 0 : -1; });
-    view.draw();
+    view.draw(); if (reached) scan();
   }
+  /* The reading goes once through the case and stops where the result is; the pointer takes it at any moment. */
+  let reached = false;
+  function scan() {
+    halt(); if (still.matches) return;
+    if (now === "storm" && storm.data) { const low = storm.data.percent.indexOf(Math.min(...storm.data.percent)); halt = run(3200, (k) => { hourAt = Math.round(low * k); view.draw(); }); }
+    if (now === "volcano") halt = run(2200, (k) => { spot = { x: -620 + 490 * k, h: 560 + 165 * k }; view.draw(); });
+    if (now === "pyramid") halt = run(2600, (k) => { aim = 0.75 - 1.2 * k; view.draw(); });
+  }
+  once(el("case"), () => { reached = true; scan(); });
   document.querySelectorAll("[data-case]").forEach((b, i, all) => {
     b.addEventListener("click", () => show(b.dataset.case));
     b.addEventListener("keydown", (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); const n = all[(i + d + all.length) % all.length]; n.focus(); show(n.dataset.case); } });
@@ -216,7 +226,7 @@ export function cases(set) {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const point = (e) => {
     const b = el("case").getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, f = shape.f;
-    over = true;
+    over = true; halt();
     if (now === "pyramid") { if (x > shape.L + 30) aim = clamp(Math.tan((clamp(f.value(x), -44.9, 44.9) * Math.PI) / 180), -0.99, 0.99); else { const up = (shape.gy - y) / shape.k - EYE; if (up > 6) aim = clamp((x - shape.cx) / shape.k / up, -0.99, 0.99); } }
     if (now === "volcano") { spot.x = clamp(f.value(x), -995, 1195); if (y < f.t + f.H + 10) spot.h = clamp(400 + ((f.t + f.H - y) / f.H) * 600, 405, 940); }
     if (now === "storm") hourAt = Math.floor(f.value(x));
@@ -225,7 +235,7 @@ export function cases(set) {
   el("case").addEventListener("pointermove", point); el("case").addEventListener("pointerdown", point);
   el("case").addEventListener("pointerleave", () => { over = false; });
   el("case").addEventListener("keydown", (e) => {
-    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d) return; e.preventDefault();
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d) return; e.preventDefault(); halt();
     if (now === "pyramid") aim = clamp(aim + d[0] * BIN, -0.99, 0.99); if (now === "volcano") { spot.x = clamp(spot.x + d[0] * 50, -995, 1195); spot.h = clamp(spot.h + d[1] * 10, 405, 940); } if (now === "storm") hourAt = (hourAt ?? 112) + d[0];
     view.draw();
   });
@@ -244,5 +254,5 @@ export function cases(set) {
     while (tracks.length && tracks[0].k > 1.4) tracks.shift();
     view.draw();
   });
-  show("pyramid");
+  show("storm");
 }

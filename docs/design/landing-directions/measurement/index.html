@@ -11,14 +11,13 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="bar">
+<header class="bar glass">
   <a class="name" href="#top">MuonHub</a>
   <p class="now" id="now"><i class="dot"></i><span id="bar-where">First station</span> <b id="bar-value">…</b> <span id="bar-unit"></span></p>
   <nav aria-label="Sections">
-    <a href="#cases">Discoveries</a><a href="#sky">How it works</a><a href="#detector">Live</a><a href="#time">Precision</a><a href="#bench">Work with the data</a>
+    <a href="#sky">How it works</a><a href="#detector">Live</a><a href="#time">Precision</a><a href="#bench">Work with the data</a><a href="#cases">Published results</a>
     <a class="button small" href="#world">Connect a detector</a>
   </nav>
-  <canvas id="ruler" aria-hidden="true"></canvas>
 </header>
 
 <main id="top">
@@ -29,57 +28,31 @@
       <p class="lead">Every minute, thousands of particles born high in the atmosphere pass through us. With MuonHub, anyone, anywhere, can connect a detector, count them, and turn the count into science that others can check.</p>
       <p class="acts"><a class="button" href="#bench">Work with the data</a><a class="button quiet" href="#world">Connect a detector</a></p>
     </div>
-    <aside class="plate" id="plate">
+    <aside class="plate glass" id="plate">
       <p class="tag" id="tag"><i class="dot"></i><span>Connecting</span></p>
       <h2>The first station</h2>
       <p class="value"><b id="p-value">…</b><span id="p-err"></span></p>
       <p class="unit">counts in one minute</p>
-      <dl><div><dt>Minute</dt><dd id="p-time">…</dd></div><div><dt>Air pressure</dt><dd id="p-hpa">…</dd></div><div><dt>Place</dt><dd>USFQ, Quito</dd></div></dl>
+      <dl><div><dt>Minute</dt><dd id="p-time">…</dd></div><div><dt>Air pressure</dt><dd id="p-hpa">…</dd></div><div class="so-far"><dt id="p-since">Since</dt><dd id="p-now">…</dd></div></dl>
+      <a class="more" href="#detector">See the detector</a>
     </aside>
-    <figure class="strip paper">
-      <figcaption><b>The last minute of the first station.</b> <span id="strip-say">Each line is one detection, as tall as its pulse in mV.</span></figcaption>
-      <canvas id="strip" role="img" aria-label="The last minute of the detector: one line for each detection, as tall as its pulse."></canvas>
-    </figure>
     <div class="stage" id="stage"><canvas id="earth" aria-hidden="true"></canvas><canvas id="over" role="img" aria-label="The Earth, with the first station marked in Quito. Drag to turn it."></canvas></div>
   </section>
 
-  <section id="cases" class="screen" aria-labelledby="t-cases">
-    <canvas class="ground" data-ground="sand" aria-hidden="true"></canvas>
-    <div class="wrap cases">
-      <div class="side">
-        <h2 id="t-cases">What counting particles has revealed</h2>
-        <div class="tabs" role="tablist" aria-label="Published results">
-          <button role="tab" aria-selected="true" aria-controls="case-stage" data-case="pyramid"><b>A space inside Khufu’s pyramid</b><span>Egypt, 2017</span></button>
-          <button role="tab" aria-selected="false" aria-controls="case-stage" data-case="volcano"><b>A volcano’s loose crater</b><span>Stromboli, 2011–12</span></button>
-          <button role="tab" aria-selected="false" aria-controls="case-stage" data-case="storm"><b>A storm from the Sun</b><span>June 2015</span></button>
-        </div>
-        <div id="case-text" aria-live="polite"></div>
-        <p class="fine">Results published by other teams. They show what the method can do; none was made with MuonHub.</p>
-      </div>
-      <figure class="paper" id="case-stage" role="tabpanel">
-        <canvas id="case" tabindex="0" role="img" aria-label=""></canvas>
-        <div class="under"><p id="case-read" aria-live="polite"></p><label id="case-slide">Counting for <input type="range" min="0" max="100" value="100" id="case-days"><output id="case-days-say">98 days</output></label></div>
-        <figcaption id="case-note"></figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section id="sky" aria-labelledby="t-sky">
-    <div class="pin">
-      <canvas id="chart-sky" role="img" aria-label="A shower of particles drawn against its altitude, from 25 km down to a detector on the ground. It is illustrative."></canvas>
-      <div class="wrap sky">
-        <figure class="photo"><img src="img/detector.webp" width="870" height="550" alt="A detector in its green case, on a table. A small screen on its front shows the count."><figcaption>A detector in its case. The plastic block and its sensor are inside.</figcaption></figure>
-        <div class="right">
-          <h2 id="t-sky">From the sky to a number</h2>
-          <ol class="steps">
-            <li><h3>A cosmic ray meets the air</h3><p>Usually a proton that has crossed the galaxy. Some 15 to 20 km up, it strikes the air and starts a shower of new particles.</p></li>
-            <li><h3>Part of the shower reaches the ground</h3><p>The air absorbs much of it. Of the charged particles left at sea level, most are muons.</p></li>
-            <li><h3>A block of plastic flashes</h3><p>A particle crosses it and leaves a faint light, which a sensor turns into a pulse.</p>
-              <canvas id="chart-block" role="img" aria-label="A particle crossing a block of plastic, and the electrical pulse it leaves."></canvas></li>
-            <li><h3>The pulse becomes a record</h3><p id="row-say">The latest one.</p>
-              <table id="row"><thead><tr><th>Time</th><th>Pulse</th><th>Pressure</th><th>Temp.</th></tr></thead><tbody><tr><td>…</td><td>…</td><td>…</td><td>…</td></tr></tbody></table></li>
-          </ol>
-        </div>
+  <section id="sky" class="screen dark" aria-labelledby="t-sky">
+    <canvas class="ground" data-ground="sky" aria-hidden="true"></canvas>
+    <canvas id="chart-sky" role="img" aria-label="A shower of particles drawn against its altitude, from 25 km down to a detector on the ground. It is illustrative."></canvas>
+    <div class="wrap sky">
+      <div class="right">
+        <h2 id="t-sky">From the sky to a number</h2>
+        <ol class="steps">
+          <li><h3><button>A cosmic ray meets the air</button></h3><p>Usually a proton that has crossed the galaxy. Some 15 to 20 km up, it strikes the air and starts a shower of new particles.</p></li>
+          <li><h3><button>Part of the shower reaches the ground</button></h3><p>The air absorbs much of it. Of the charged particles left at sea level, most are muons.</p></li>
+          <li><h3><button>A block of plastic flashes</button></h3><p>Inside the detector, a particle crosses the block and leaves a faint light, which a sensor turns into a pulse.</p>
+            <div class="inside"><img src="img/detector.webp" width="870" height="550" alt="A detector in its green case, on a table. A small screen on its front shows the count."><canvas id="chart-block" role="img" aria-label="A particle crossing a block of plastic, and the electrical pulse it leaves."></canvas></div></li>
+          <li><h3><button>The pulse becomes a record</button></h3><p id="row-say">The latest one.</p>
+            <table id="row"><thead><tr><th>Time</th><th>Pulse</th><th>Pressure</th><th>Temp.</th></tr></thead><tbody><tr><td>…</td><td>…</td><td>…</td><td>…</td></tr></tbody></table></li>
+        </ol>
       </div>
     </div>
   </section>
@@ -102,7 +75,7 @@
           <div class="layers"><canvas id="cloud" aria-hidden="true"></canvas><canvas id="chart-time" tabindex="0" role="img" aria-label="Counts per minute, by minute, hour or day, with their uncertainty. Use the arrow keys to read each point."></canvas></div>
           <figcaption id="time-note"></figcaption>
         </figure>
-        <aside class="reading">
+        <aside class="reading paper">
           <p class="value"><b id="r-value">…</b><span id="r-err"></span></p>
           <dl>
             <div><dt>counts per minute</dt><dd id="r-what"></dd></div>
@@ -142,11 +115,32 @@
     </div>
   </section>
 
+  <section id="cases" class="screen" aria-labelledby="t-cases">
+    <canvas class="ground" data-ground="sand" aria-hidden="true"></canvas>
+    <div class="wrap cases">
+      <div class="side">
+        <h2 id="t-cases">What others have found</h2>
+        <p class="credit">Published by other teams, with far larger instruments; none was made with MuonHub. They show how far counting particles can reach.</p>
+        <div class="tabs" role="tablist" aria-label="Published results">
+          <button role="tab" aria-selected="true" aria-controls="case-stage" data-case="storm"><b>A storm from the Sun</b><span>June 2015</span></button>
+          <button role="tab" aria-selected="false" aria-controls="case-stage" data-case="volcano"><b>A volcano’s loose crater</b><span>Stromboli, 2011–12</span></button>
+          <button role="tab" aria-selected="false" aria-controls="case-stage" data-case="pyramid"><b>A space inside Khufu’s pyramid</b><span>Egypt, 2017</span></button>
+        </div>
+        <div id="case-text" aria-live="polite"></div>
+      </div>
+      <figure class="paper" id="case-stage" role="tabpanel">
+        <canvas id="case" tabindex="0" role="img" aria-label=""></canvas>
+        <div class="under"><p id="case-read" aria-live="polite"></p><label id="case-slide">Counting for <input type="range" min="0" max="100" value="100" id="case-days"><output id="case-days-say">98 days</output></label></div>
+        <figcaption id="case-note"></figcaption>
+      </figure>
+    </div>
+  </section>
+
   <section id="world" class="screen dark" aria-labelledby="t-world">
     <canvas class="ground" data-ground="world" aria-hidden="true"></canvas>
     <div class="wrap world">
       <div class="ask"><h2 id="t-world">What would your detector add?</h2><p>The Earth’s magnetic field turns away the weaker cosmic rays, most of all near the equator, so each place counts its own part of them.</p>
-        <aside class="paper" id="spot" aria-live="polite"></aside></div>
+        <aside class="glass" id="spot" aria-live="polite"></aside></div>
       <figure><canvas id="chart-map" tabindex="0" role="img" aria-label="World map of the rigidity a cosmic ray needs to arrive. Click a place, or move with the arrow keys."></canvas>
         <div class="under-map"><p>Choose your place on the map, or one of these:</p><div class="places" role="group" aria-label="Places"></div></div>
         <figcaption>Lines: vertical cutoff rigidity in GV, calculated for 2026 from the Earth’s internal field (IGRF-14), every 5° and smoothed between. Magnetic storms are not included.</figcaption></figure>

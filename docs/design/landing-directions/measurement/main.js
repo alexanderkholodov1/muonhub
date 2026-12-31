@@ -1,6 +1,7 @@
-import { C, canvas, clock, day, fmt, frame, note, still, whileSeen } from "./figure.js";
+import { clock, day, fmt, whileSeen } from "./figure.js";
 import { feed, onFeed, recorded, shownNow } from "./feed.js";
 import { grounds } from "./ground.js";
+import { lens, settle } from "./motion.js";
 import { earth } from "./earth.js";
 import { cases } from "./cases.js";
 import { skyScreen } from "./sky.js";
@@ -21,53 +22,50 @@ function save(name, text) {
   toast(`Saved ${name}`);
 }
 
-/* The bar: a scale of the page, and the last minute of the detector. */
-const ruler = canvas(el("ruler"), (ctx, w, h) => {
-  const page = document.documentElement.scrollHeight - innerHeight, at = page > 0 ? Math.min(1, scrollY / page) : 0, n = w > 900 ? 100 : 50;
-  ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.moveTo(0, h - 0.5); ctx.lineTo(w, h - 0.5);
-  for (let i = 1; i < n; i++) { const x = Math.round((i / n) * w) + 0.5; ctx.moveTo(x, h); ctx.lineTo(x, h - (i % (n / 10) ? 4 : 8)); }
-  ctx.stroke(); ctx.fillStyle = C.copper; ctx.fillRect(0, h - 3, at * w, 3);
-});
-addEventListener("scroll", () => ruler.draw(), { passive: true });
-
 grounds();
 new IntersectionObserver((e) => document.body.classList.toggle("at-top", e.at(-1).isIntersecting)).observe(el("plate")); // the same reading is never seen twice
 earth(el("earth"), el("over"), el("stage"), el("plate"));
 
-/* The last minute. */
-const strip = canvas(el("strip"), (ctx, w, h) => {
-  const now = shownNow(), span = w < 700 ? 30 : 60, end = now ?? 0;
-  const f = frame(ctx, w, h, { pad: [2, 1, 25, 40], x: { min: end / 1000 - span, max: end / 1000, major: 10, minor: 1, label: (v) => (now === null ? "" : clock(v * 1000, true)) }, y: { min: 0.2, max: 100, log: true, major: 1, ticks: [1, 10], minorTicks: [0.3, 0.5, 2, 5, 20, 50], label: String }, grid: false });
-  f.clip(() => {
-    ctx.lineWidth = w < 700 ? 2 : 3;
-    for (const e of feed.events) {
-      const age = now - e.ts;
-      if (e.mv === null || age < 0 || age > span * 1000) continue;
-      const x = f.sx(e.ts / 1000), rise = still.matches ? 1 : Math.min(1, age / 250), y = f.sy(Math.max(0.21, e.mv));
-      ctx.strokeStyle = age < 2500 ? C.copper : C.blue; ctx.beginPath(); ctx.moveTo(x, f.t + f.H); ctx.lineTo(x, f.t + f.H - (f.t + f.H - y) * rise); ctx.stroke();
-    }
-  });
-  f.edge();
+/* The minute that is being recorded: every detection so far, at its own moment. */
+let told = -1, minute = 0;
+whileSeen(el("plate"), () => {
+  const now = shownNow(); if (now === null) return;
+  const from = Math.floor(now / 60_000) * 60_000, whole = feed.events.length && feed.events[0].ts <= from;
+  if (from !== minute) { minute = from; reading(); }
+  const n = whole ? feed.events.filter((e) => e.ts >= from && e.ts <= now).length : -2;
+  if (n === told) return; told = n;
+  set("p-since", `Since ${clock(from)}`); set("p-now", n < 0 ? "…" : String(n));
 });
-let slow = 0;
-whileSeen(el("strip"), (t) => { if (!still.matches || t - slow > 1000) { slow = t; strip.draw(); } });
 
-onFeed(() => {
-  const last = feed.minutes.at(-1);
+function reading() {
+  const now = shownNow(), last = feed.minutes.filter((m) => m.t * 1000 + 60_000 <= now).at(-1) ?? feed.minutes.at(-1);
   document.body.classList.toggle("is-live", feed.live);
   if (!last) return;
   const when = clock(last.t * 1000), date = day(last.t * 1000), e = Math.round(Math.sqrt(last.c));
   document.querySelector("#tag span").textContent = feed.live ? "Recording now" : `Recorded on ${date}`;
-  set("p-value", String(last.c)); set("p-err", `± ${e}`); set("p-time", `${when}, Quito`); set("p-hpa", last.hpa === null ? "not sent" : `${last.hpa.toFixed(1)} hPa`);
+  if (el("p-value").textContent !== String(last.c)) { set("p-value", String(last.c)); settle(el("p-value").parentElement); }
+  set("p-err", `± ${e}`); set("p-time", `${when}, Quito`); set("p-hpa", last.hpa === null ? "not sent" : `${last.hpa.toFixed(1)} hPa`);
   set("bar-value", `${last.c} ± ${e}`); set("bar-unit", feed.live ? "counts in the last minute" : `counts in a minute, ${date}`);
-  set("strip-say", feed.live ? "Each line is one detection, as tall as its pulse in mV. The directions on the Earth are illustrative." : `Recorded on ${date}${feed.state === "connecting" ? "; connecting to the detector" : feed.state === "quiet" ? "; the detector is not sending now" : "; the detector cannot be reached now"}. Each line is one detection, as tall as its pulse in mV.`);
-});
+}
+onFeed(reading);
 
-cases(set);
 skyScreen(set);
 timeScreen(set, save);
 benchScreen(set, save);
+cases(set);
 worldScreen();
+
+/* The bar takes the tone of the screen behind it, and its lens marks where one is. */
+const links = [...document.querySelectorAll(".bar nav a:not(.button)")];
+const under = (band, tell) => { const o = new IntersectionObserver((e) => { for (const v of e) if (v.isIntersecting) tell(v.target); }, { rootMargin: band }); document.querySelectorAll("main > section").forEach((s) => o.observe(s)); };
+under("-38px 0px -94% 0px", (s) => document.querySelector(".bar").classList.toggle("dark", s.classList.contains("dark")));
+under("-45% 0px -50% 0px", (s) => links.forEach((a) => (a.hash === `#${s.id}` ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"))));
+lens(document.querySelector(".bar nav"), "[aria-current]");
+lens(document.querySelector("#time .switch"), "[aria-pressed=true]");
+lens(document.querySelector("#cases .tabs"), "[aria-selected=true]");
+lens(document.querySelector("#bench .tabs"), "[aria-selected=true]");
+lens(document.querySelector(".places"), "[aria-pressed=true]");
+lens(document.querySelector(".steps"), "li.on");
 
 /* The detector's own screen, as in the previous version of the platform. */
 (async () => {
