@@ -3,6 +3,11 @@
 Working prototypes of the public landing page. They replace nothing yet: the maintainer picks or corrects one before
 anything reaches `apps/web`.
 
+## Round 6
+
+One proposal, whole: [`measurement/`](measurement/README.md), The Life of a Measurement. Seven screens, each whole on a laptop, that follow a measurement from the
+sky to a result others can repeat. MuonHub is international: the detector in Quito is its first station, not its subject.
+
 ## Round 5
 
 One proposal, whole: [`ecosystem/`](ecosystem/README.md), One Ecosystem. It keeps the skeleton of The Live Figure and adds depth, analyses that run on the

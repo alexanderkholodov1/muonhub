@@ -124,7 +124,7 @@ export function benchScreen(set, save) {
       f.edge();
     },
     dead(ctx, w, h) {
-      const f = frame(ctx, w, h, { pad: [30, 2, 30, 56], x: { min: sel.from, max: sel.to, major: sel.to - sel.from > 16 ? 7 : sel.to - sel.from > 5 ? 2 : 1, minor: 1, label: dayName }, y: { min: 135, max: 170, major: 5, minor: 1, label: String } });
+      const f = frame(ctx, w, h, { pad: [30, 2, 30, 56], x: { min: sel.from, max: sel.to, major: sel.to - sel.from > 16 ? 7 : sel.to - sel.from > 5 ? 2 : 1, minor: 1, label: dayName }, y: { min: 135, max: 175, major: 10, minor: 1, label: String } });
       note(ctx, "Counts per minute in each hour", f.l, 12, { colour: C.ink, weight: 640 });
       f.clip(() => { for (const v of out.use) mark(ctx, f.sx(v.x), f.sy(v.c / v.n), 0, { colour: C.pale, size: 2 }); for (const v of out.use) mark(ctx, f.sx(v.x), f.sy(v.c / v.n / (1 - v.dead)), 0, { colour: C.blue, size: 2.2, open: true }); });
       note(ctx, "corrected, still to be verified", f.l + 14, f.t + 18, { colour: C.blue, weight: 640, ground: "#ffffffe6" }); note(ctx, "as recorded", f.l + 14, f.t + f.H - 18, { colour: "#4f7fae", weight: 640, ground: "#ffffffe6" });
