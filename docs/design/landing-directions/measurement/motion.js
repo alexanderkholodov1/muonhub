@@ -27,6 +27,12 @@ export function settle(el) {
   el.animate([{ transform: "translateY(.16em) scale(.97)", filter: "blur(5px)" }, { transform: "none", filter: "blur(0)" }], { duration: 420, easing: "cubic-bezier(.2,.8,.3,1)" });
 }
 
+/** Calls `play` every time the element is reached, and `leave` once it is out of sight, so whoever comes back sees it again. */
+export function arrive(el, play, leave = () => {}) {
+  let here = false;
+  new IntersectionObserver((e) => { const r = e.at(-1).intersectionRatio; if (!here && r >= 0.7) { here = true; play(); } else if (here && r < 0.05) { here = false; leave(); } }, { threshold: [0, 0.05, 0.7] }).observe(el);
+}
+
 /** Calls `play` the first time most of the element is on screen. */
 export function once(el, play, share = 0.55) {
   const o = new IntersectionObserver((e) => { if (e.at(-1).intersectionRatio >= share) { o.disconnect(); play(); } }, { threshold: [share] });
@@ -41,4 +47,25 @@ export function run(ms, draw, done) {
   const step = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / ms)); draw(ease(k)); if (k < 1) id = requestAnimationFrame(step); else done?.(); };
   id = requestAnimationFrame(step);
   return () => cancelAnimationFrame(id);
+}
+
+/** One gesture of the wheel, one screen: it always comes to rest on a whole one. Keys, touch and the scroll bar rest there by the page's own snap. */
+export function pages(screens) {
+  const wide = matchMedia("(min-width: 1100px) and (min-height: 640px)"), root = document.documentElement;
+  let moving = false, before = 0, when = 0, aim = 0;
+  const stops = () => [...screens.map((s) => s.offsetTop), root.scrollHeight - innerHeight];
+  addEventListener("wheel", (e) => {
+    if (e.ctrlKey || !wide.matches || document.querySelector("dialog[open]")) return;
+    // What scrolls by itself under the pointer scrolls first.
+    for (let n = e.target; n && n !== document.body; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY) && (e.deltaY > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0)) return;
+    e.preventDefault();
+    const size = Math.abs(e.deltaY), now = performance.now(), coasting = now - when < 160 && size < before; // the tail of a trackpad's push is not another gesture
+    before = size; when = now;
+    if (moving || coasting || size < 4) return;
+    const list = stops(), next = e.deltaY > 0 ? list.find((t) => t > scrollY + 8) : list.findLast((t) => t < scrollY - 8);
+    if (next === undefined) return;
+    if (still.matches) { scrollTo({ top: next, behavior: "instant" }); return; }
+    const from = scrollY; moving = true; aim = next; root.style.scrollSnapType = "none";
+    run(Math.abs(next - from) < 300 ? 380 : 820, (k) => scrollTo({ top: from + (aim - from) * k, behavior: "instant" }), () => { root.style.scrollSnapType = ""; moving = false; });
+  }, { passive: false });
 }

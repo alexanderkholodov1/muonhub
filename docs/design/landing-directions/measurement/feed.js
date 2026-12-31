@@ -2,7 +2,7 @@
 // Until it answers, or if it cannot, the page shows data recorded earlier and says so.
 const BASE = "https://munhub-1-default-rtdb.firebaseio.com/profiles/hs_500a_2";
 const BY_KEY = `orderBy=${encodeURIComponent('"$key"')}`;
-const POLL = 10_000, QUIET = 3 * 60_000, FIRST_EVENTS = 240;
+const POLL = 10_000, QUIET = 3 * 60_000, FIRST_EVENTS = 420;
 
 export const recorded = fetch("../figure/data/record.json").then((r) => r.json());
 

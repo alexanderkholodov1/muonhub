@@ -11,145 +11,111 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<canvas id="ground" aria-hidden="true"></canvas>
 <header class="bar glass">
-  <a class="name" href="#top">MuonHub</a>
-  <p class="now" id="now"><i class="dot"></i><span id="bar-where">First station</span> <b id="bar-value">…</b> <span id="bar-unit"></span></p>
+  <a class="name" href="#what">MuonHub</a>
   <nav aria-label="Sections">
-    <a href="#sky">How it works</a><a href="#detector">Live</a><a href="#time">Precision</a><a href="#bench">Work with the data</a><a href="#cases">Published results</a>
-    <a class="button small" href="#world">Connect a detector</a>
+    <a href="#how">How it works</a><a href="#sky">What it detects</a><a href="#detector">Live</a><a href="#bench">Data</a>
+    <a class="button small" href="#join">Connect yours</a>
   </nav>
 </header>
 
-<main id="top">
-  <section class="screen hero" aria-labelledby="t-hero">
-    <canvas class="ground" data-ground="dawn" aria-hidden="true"></canvas>
-    <div class="say">
-      <h1 id="t-hero">An open laboratory for cosmic&nbsp;rays</h1>
-      <p class="lead">Every minute, thousands of particles born high in the atmosphere pass through us. With MuonHub, anyone, anywhere, can connect a detector, count them, and turn the count into science that others can check.</p>
-      <p class="acts"><a class="button" href="#bench">Work with the data</a><a class="button quiet" href="#world">Connect a detector</a></p>
-    </div>
-    <aside class="plate glass" id="plate">
-      <p class="tag" id="tag"><i class="dot"></i><span>Connecting</span></p>
-      <h2>The first station</h2>
-      <p class="value"><b id="p-value">…</b><span id="p-err"></span></p>
-      <p class="unit">counts in one minute</p>
-      <dl><div><dt>Minute</dt><dd id="p-time">…</dd></div><div><dt>Air pressure</dt><dd id="p-hpa">…</dd></div><div class="so-far"><dt id="p-since">Since</dt><dd id="p-now">…</dd></div></dl>
-      <a class="more" href="#detector">See the detector</a>
-    </aside>
+<main>
+  <section id="what" class="screen hero" aria-labelledby="t-what">
     <div class="stage" id="stage"><canvas id="earth" aria-hidden="true"></canvas><canvas id="over" role="img" aria-label="The Earth, with the first station marked in Quito. Drag to turn it."></canvas></div>
+    <div class="wrap play">
+      <div class="say">
+        <h1 id="t-what">An open laboratory for cosmic&nbsp;rays</h1>
+        <p class="lead">Connect a detector anywhere on Earth. Keep what it records, study it, and share it with everyone.</p>
+        <p class="acts"><a class="button" href="#join">Connect yours</a><a class="button quiet" href="#how">See how it works</a></p>
+      </div>
+      <aside class="plate glass" id="plate">
+        <p class="tag" id="tag"><i class="dot"></i><span>Connecting</span></p>
+        <h2>The first station</h2>
+        <p class="value"><b id="p-value">…</b><span id="p-err"></span></p>
+        <p class="unit" id="p-unit">counts in the last minute</p>
+        <p class="so-far"><b id="p-now">…</b> in this one so far</p>
+        <a class="more" href="#detector">See it live</a>
+      </aside>
+    </div>
+  </section>
+
+  <section id="how" class="screen" aria-labelledby="t-how">
+    <div class="wrap play">
+      <div class="head"><h2 id="t-how">How it works</h2><p id="how-say">Follow the copper points: each is a detection the first station has just made.</p></div>
+      <div class="path" id="path">
+        <article><div class="paper photo" id="s-connect"><img src="img/detector.webp" width="870" height="550" alt="A detector in its green case, on a table. A small screen on its front shows the count."></div>
+          <h3>Connect</h3><p>Plug in a detector. Its data start to arrive.</p></article>
+        <article><div class="paper" id="s-keep"><p class="tag">The original</p><canvas id="c-keep" role="img" aria-label="The latest detections, one row each, with their time and pulse."></canvas></div>
+          <h3>Keep</h3><p>Every detection is saved as it came, and never altered.</p></article>
+        <article><div class="paper" id="s-study"><p class="tag">Your analysis</p><canvas id="c-study" role="img" aria-label="Detections counted every ten seconds: all of them behind, and those your filter lets through in front."></canvas>
+          <label class="filter"><span>Only pulses above <output id="cut-say">0.0 mV</output></span><input type="range" id="cut" min="0" max="3" step="0.1" value="0"></label></div>
+          <h3>Study</h3><p>Filter and compare on top. Try it: the original stays whole.</p></article>
+        <article><div class="paper" id="s-share"><p class="tag">Who sees it</p><canvas id="c-share" role="img" aria-label="Each detection reaches the people you choose."></canvas>
+          <div class="switch" role="group" aria-label="Who sees it"><button aria-pressed="false" data-who="0">You</button><button aria-pressed="false" data-who="1">Your team</button><button aria-pressed="true" data-who="2">Everyone</button></div></div>
+          <h3>Share</h3><p>You decide who sees it, and can change your mind.</p></article>
+        <canvas id="c-path" aria-hidden="true"></canvas>
+      </div>
+    </div>
   </section>
 
   <section id="sky" class="screen dark" aria-labelledby="t-sky">
-    <canvas class="ground" data-ground="sky" aria-hidden="true"></canvas>
-    <canvas id="chart-sky" role="img" aria-label="A shower of particles drawn against its altitude, from 25 km down to a detector on the ground. It is illustrative."></canvas>
-    <div class="wrap sky">
-      <div class="right">
-        <h2 id="t-sky">From the sky to a number</h2>
-        <ol class="steps">
-          <li><h3><button>A cosmic ray meets the air</button></h3><p>Usually a proton that has crossed the galaxy. Some 15 to 20 km up, it strikes the air and starts a shower of new particles.</p></li>
-          <li><h3><button>Part of the shower reaches the ground</button></h3><p>The air absorbs much of it. Of the charged particles left at sea level, most are muons.</p></li>
-          <li><h3><button>A block of plastic flashes</button></h3><p>Inside the detector, a particle crosses the block and leaves a faint light, which a sensor turns into a pulse.</p>
-            <div class="inside"><img src="img/detector.webp" width="870" height="550" alt="A detector in its green case, on a table. A small screen on its front shows the count."><canvas id="chart-block" role="img" aria-label="A particle crossing a block of plastic, and the electrical pulse it leaves."></canvas></div></li>
-          <li><h3><button>The pulse becomes a record</button></h3><p id="row-say">The latest one.</p>
-            <table id="row"><thead><tr><th>Time</th><th>Pulse</th><th>Pressure</th><th>Temp.</th></tr></thead><tbody><tr><td>…</td><td>…</td><td>…</td><td>…</td></tr></tbody></table></li>
-        </ol>
-      </div>
+    <div class="full play"><canvas id="c-sky" role="img" aria-label="A cosmic ray strikes the air and a shower of particles falls to the ground, where one crosses a detector and leaves a pulse. Illustrative."></canvas></div>
+    <div class="wrap play">
+      <div class="head"><h2 id="t-sky">Particles rain from the sky</h2><p>Move across the sky to choose where the cosmic ray comes from.</p></div>
+      <ol class="falls" id="falls">
+        <li data-km="19.2"><h3>A cosmic ray strikes the air</h3><p>Most are protons from far beyond the Solar System.</p></li>
+        <li data-km="13.4"><h3>New particles shower down</h3><p>Of the charged ones that reach sea level, most are muons.</p></li>
+        <li data-km="7.6"><h3>The detector flashes</h3><p>A sensor turns the light into a pulse, and the pulse is recorded. Natural radioactivity makes it flash too.</p></li>
+      </ol>
     </div>
   </section>
 
   <section id="detector" class="screen dark" aria-labelledby="t-detector">
-    <canvas class="ground" data-ground="blue" aria-hidden="true"></canvas>
-    <div class="wrap">
-      <div class="line"><h2 id="t-detector">The detector, live</h2><p>Every public detector opens like this, wherever it is. This one counts charged particles and gamma rays, and cannot tell them apart; many come from natural radioactivity. It also records the air around it, because the air can change the count.</p></div>
+    <div class="wrap play">
+      <div class="head"><h2 id="t-detector">The first station, live</h2><p id="live-say">Every public station opens like this.</p></div>
       <div id="screen"></div>
     </div>
   </section>
 
-  <section id="time" class="screen" aria-labelledby="t-time">
-    <canvas class="ground" data-ground="paper" aria-hidden="true"></canvas>
-    <div class="wrap">
-      <div class="line"><h2 id="t-time">Count longer, see&nbsp;finer</h2><p>Particles arrive at random, so one minute says little. Join the minutes into hours and days, and chance fades. These are 46 real days of the first station.</p></div>
-      <div class="time">
-        <figure class="paper">
-          <div class="tools"><div class="switch" role="group" aria-label="Scale of time"><button aria-pressed="true" data-scale="last">The last hour</button><button aria-pressed="false" data-scale="1">Every minute <i>± 8 %</i></button><button aria-pressed="false" data-scale="60">Every hour <i>± 1.1 %</i></button><button aria-pressed="false" data-scale="1440">Every day <i>± 0.2 %</i></button></div><span class="tag" id="time-tag"></span></div>
-          <div class="layers"><canvas id="cloud" aria-hidden="true"></canvas><canvas id="chart-time" tabindex="0" role="img" aria-label="Counts per minute, by minute, hour or day, with their uncertainty. Use the arrow keys to read each point."></canvas></div>
-          <figcaption id="time-note"></figcaption>
-        </figure>
-        <aside class="reading paper">
-          <p class="value"><b id="r-value">…</b><span id="r-err"></span></p>
-          <dl>
-            <div><dt>counts per minute</dt><dd id="r-what"></dd></div>
-            <div><dt id="r-e"></dt><dd id="r-e-say"></dd></div>
-            <div><dt id="r-time"></dt><dd id="r-time-say"></dd></div>
-          </dl>
-          <button class="button quiet" id="save-time">Download this view (CSV)</button>
-        </aside>
-      </div>
-    </div>
-  </section>
-
   <section id="bench" class="screen" aria-labelledby="t-bench">
-    <canvas class="ground" data-ground="bench" aria-hidden="true"></canvas>
-    <div class="wrap">
-      <div class="line"><h2 id="t-bench">Work with the data</h2><p>Choose a question and the days to use. Your analysis goes on top of the original, which never changes, and keeps its steps so that others can repeat it.</p></div>
+    <div class="wrap play">
+      <div class="head"><h2 id="t-bench">Ask the data</h2><p>Drag the days: the answer changes, the original does not.</p></div>
       <div class="desk">
-        <div class="tabs four" role="tablist" aria-label="Questions">
-          <button role="tab" aria-selected="true" aria-controls="work" data-ask="pressure"><b>Does heavier air lower the count?</b></button>
-          <button role="tab" aria-selected="false" aria-controls="work" data-ask="chance"><b>Is it only chance?</b></button>
-          <button role="tab" aria-selected="false" aria-controls="work" data-ask="dead"><b>What did it miss?</b></button>
+        <div class="tabs three" role="tablist" aria-label="Questions">
+          <button role="tab" aria-selected="true" aria-controls="work" data-ask="hour"><b>Does the hour matter?</b></button>
+          <button role="tab" aria-selected="false" aria-controls="work" data-ask="pressure"><b>Does heavier air stop them?</b></button>
           <button role="tab" aria-selected="false" aria-controls="work" data-ask="compare"><b>Which recording is steadiest?</b></button>
         </div>
         <div class="paper" id="work" role="tabpanel">
-          <figure class="original"><figcaption><b>The original.</b> <span id="orig-say"></span></figcaption><canvas id="chart-orig" tabindex="0" role="slider" aria-label="Days used. Drag to choose them, or move with the arrow keys." aria-valuemin="0" aria-valuemax="47" aria-valuenow="0"></canvas></figure>
           <div class="result">
             <figure><canvas id="chart-work" role="img" aria-label=""></canvas></figure>
-            <aside><p class="answer"><b id="w-value"></b><span id="w-unit"></span></p><p id="w-say"></p><ol id="w-steps"></ol><button class="button" id="w-save">Download result and steps (CSV)</button></aside>
+            <aside><p class="answer"><b id="w-value"></b><span id="w-unit"></span></p><p id="w-say"></p><button class="button" id="w-save">Download it with its steps</button></aside>
           </div>
+          <figure class="original"><canvas id="chart-orig" tabindex="0" role="slider" aria-label="Days used. Drag to choose them, or move with the arrow keys." aria-valuemin="0" aria-valuemax="47" aria-valuenow="0"></canvas></figure>
         </div>
       </div>
       <div class="open">
-        <p><b id="n-counts">32,578,813</b><span>detections</span></p><p><b id="n-min">228,718</b><span>minutes recorded</span></p><p><b id="n-rec">6</b><span>public recordings</span></p>
-        <div><h3>Everything recorded stays open</h3><p>Data under CC BY 4.0 and code under MIT.</p></div>
-        <nav aria-label="Open data"><a class="button quiet" href="../figure/data/all-hourly.csv" download="muonhub-2026-hourly.csv">All data (CSV)</a><a class="button quiet" href="https://github.com/alexanderkholodov1/MuonHub">Code</a><button class="button quiet" id="copy">Copy citation</button></nav>
+        <p><b id="n-counts">32,578,813</b> detections, open to everyone</p>
+        <nav aria-label="Open data"><a href="../figure/data/all-hourly.csv" download="muonhub-2026-hourly.csv">Download</a><a href="https://github.com/alexanderkholodov1/MuonHub">Code</a><button id="copy">Cite</button><button id="others">What others have seen this way</button></nav>
       </div>
     </div>
   </section>
 
-  <section id="cases" class="screen" aria-labelledby="t-cases">
-    <canvas class="ground" data-ground="sand" aria-hidden="true"></canvas>
-    <div class="wrap cases">
-      <div class="side">
-        <h2 id="t-cases">What others have found</h2>
-        <p class="credit">Published by other teams, with far larger instruments; none was made with MuonHub. They show how far counting particles can reach.</p>
-        <div class="tabs" role="tablist" aria-label="Published results">
-          <button role="tab" aria-selected="true" aria-controls="case-stage" data-case="storm"><b>A storm from the Sun</b><span>June 2015</span></button>
-          <button role="tab" aria-selected="false" aria-controls="case-stage" data-case="volcano"><b>A volcano’s loose crater</b><span>Stromboli, 2011–12</span></button>
-          <button role="tab" aria-selected="false" aria-controls="case-stage" data-case="pyramid"><b>A space inside Khufu’s pyramid</b><span>Egypt, 2017</span></button>
-        </div>
-        <div id="case-text" aria-live="polite"></div>
+  <section id="join" class="screen hero dark" aria-labelledby="t-join">
+    <div class="wrap play">
+      <div class="say">
+        <h2 id="t-join">Connect yours</h2>
+        <p class="lead">Touch the Earth where your detector would be.</p>
+        <ol class="how">
+          <li><h3>Bring a detector</h3><p>CosmicWatch or MuNRa, by USB to a Linux computer.</p></li>
+          <li><h3>Register your station</h3><p>Free. Its exact place stays private.</p></li>
+          <li><h3>Start recording</h3><p>Everything is also saved on your computer.</p></li>
+        </ol>
+        <p class="acts"><button class="button light" data-page="the page to create an account">Create an account</button><button class="button outline" data-page="a form to write to the team">Bring your school</button></p>
       </div>
-      <figure class="paper" id="case-stage" role="tabpanel">
-        <canvas id="case" tabindex="0" role="img" aria-label=""></canvas>
-        <div class="under"><p id="case-read" aria-live="polite"></p><label id="case-slide">Counting for <input type="range" min="0" max="100" value="100" id="case-days"><output id="case-days-say">98 days</output></label></div>
-        <figcaption id="case-note"></figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section id="world" class="screen dark" aria-labelledby="t-world">
-    <canvas class="ground" data-ground="world" aria-hidden="true"></canvas>
-    <div class="wrap world">
-      <div class="ask"><h2 id="t-world">What would your detector add?</h2><p>The Earth’s magnetic field turns away the weaker cosmic rays, most of all near the equator, so each place counts its own part of them.</p>
-        <aside class="glass" id="spot" aria-live="polite"></aside></div>
-      <figure><canvas id="chart-map" tabindex="0" role="img" aria-label="World map of the rigidity a cosmic ray needs to arrive. Click a place, or move with the arrow keys."></canvas>
-        <div class="under-map"><p>Choose your place on the map, or one of these:</p><div class="places" role="group" aria-label="Places"></div></div>
-        <figcaption>Lines: vertical cutoff rigidity in GV, calculated for 2026 from the Earth’s internal field (IGRF-14), every 5° and smoothed between. Magnetic storms are not included.</figcaption></figure>
-      <ol class="how">
-        <li><h3>Bring a detector</h3><p>CosmicWatch v2, CosmicWatch v3X or MuNRa, by USB to a Linux computer.</p></li>
-        <li><h3>Register your station</h3><p>An account is free. The exact place stays private.</p></li>
-        <li><h3>Share what it records</h3><p>It is saved on your computer first. You decide whether it is public.</p></li>
-        <li class="acts"><button class="button light" data-page="the page to create an account">Create an account</button><button class="button outline" data-page="a form to write to the team">Bring your school</button></li>
-      </ol>
+      <aside class="plate glass" id="spot" aria-live="polite"><p class="tag">Your station</p><h2 id="j-name"></h2><p class="far"><b id="j-far"></b> <span>km from the first station</span></p><p id="j-say"></p></aside>
+      <div class="places" role="group" aria-label="Places"></div>
     </div>
   </section>
 </main>
@@ -157,8 +123,29 @@
 <footer>
   <p class="name">MuonHub</p>
   <p>Started at LEOPARD Lab, Universidad San Francisco de Quito. Created by Alexander Kholodov. The live data are read from the previous version of the platform, until MuonHub 6 runs in the laboratory.</p>
-  <p>Relief: Terrain Tiles, from ETOPO1 (NOAA), SRTM and GMTED2010 (USGS), EU-DEM (Copernicus) and others. Magnetic field: IGRF-14 (IAGA). Solar storm: Pierre Auger Collaboration, Open Data, <a href="https://doi.org/10.5281/zenodo.10488964">10.5281/zenodo.10488964</a>, <a href="data/storm.json">adapted by the hour</a>, CC BY-SA 4.0.</p>
+  <p>Data under CC BY 4.0, code under MIT. Relief: Terrain Tiles, from ETOPO1 (NOAA), SRTM and GMTED2010 (USGS), EU-DEM (Copernicus) and others. Magnetic field: IGRF-14 (IAGA). Solar storm: Pierre Auger Collaboration, Open Data, <a href="https://doi.org/10.5281/zenodo.10488964">10.5281/zenodo.10488964</a>, <a href="data/storm.json">adapted by the hour</a>, CC BY-SA 4.0.</p>
 </footer>
+
+<dialog id="cases" aria-labelledby="t-cases">
+  <button class="close" id="close-cases" aria-label="Close">×</button>
+  <div class="cases">
+    <div class="side">
+      <h2 id="t-cases">What others have seen</h2>
+      <p class="credit">Published by other teams, with far larger instruments; none was made with MuonHub. They show how far counting particles can reach.</p>
+      <div class="tabs" role="tablist" aria-label="Published results">
+        <button role="tab" aria-selected="true" aria-controls="case-stage" data-case="storm"><b>A storm from the Sun</b><span>June 2015</span></button>
+        <button role="tab" aria-selected="false" aria-controls="case-stage" data-case="volcano"><b>A volcano’s loose crater</b><span>Stromboli, 2011–12</span></button>
+        <button role="tab" aria-selected="false" aria-controls="case-stage" data-case="pyramid"><b>A space inside Khufu’s pyramid</b><span>Egypt, 2017</span></button>
+      </div>
+      <div id="case-text" aria-live="polite"></div>
+    </div>
+    <figure class="paper" id="case-stage" role="tabpanel">
+      <canvas id="case" tabindex="0" role="img" aria-label=""></canvas>
+      <div class="under"><p id="case-read" aria-live="polite"></p><label id="case-slide">Counting for <input type="range" min="0" max="100" value="100" id="case-days"><output id="case-days-say">98 days</output></label></div>
+      <figcaption id="case-note"></figcaption>
+    </figure>
+  </div>
+</dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="main.js"></script>
 </body>

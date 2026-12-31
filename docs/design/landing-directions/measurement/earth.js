@@ -1,13 +1,14 @@
 // The Earth: relief and sea floor on one exact sphere, lit by the Sun where it is now. No library: one shader draws the
 // sphere, its edge and its grid of degrees at the resolution of the screen. Each detection is a ring at the station, at its own moment.
+// The page opens and closes with it: the same Earth goes from the first screen to the last, where the visitor puts a detector on it.
 // The pane that lies over it is glass: the same shader bends the Earth at the rim of the pane and softens it behind the words.
-import { canvas, whileSeen, still, FONT } from "./figure.js";
+import { canvas, note, whileSeen, still, FONT } from "./figure.js";
 import { feed, shownNow } from "./feed.js";
 import { light } from "./ground.js";
 
 const RAD = Math.PI / 180;
 export const QUITO = { lat: -0.2, lon: -78.4 }; // the public, approximate position: 0.1 degrees
-const HOME = { lat: 9, lon: -47 }; // the Americas, Africa and Europe, with the first station in sight
+const HOME = { lat: 9, lon: -53 }; // the Americas, Africa and Europe, with the first station in sight
 
 const FRAGMENT = `#version 300 es
 precision highp float;
@@ -67,6 +68,7 @@ const vector = (lat, lon) => [Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.si
 
 export function earth(glCanvas, overlay, stage, plate) {
   const at = { ...HOME };
+  let home = HOME, mine = null, shown = null, pick = null; // where it rests; the visitor's place, and as it moves there; who is told of a new one
   const geo = { x: 0, y: 0, r: 1 };
   let M = [];
   // Rows of M are the screen's axes (right, up, towards the viewer) in the Earth's own axes.
@@ -129,9 +131,25 @@ export function earth(glCanvas, overlay, stage, plate) {
       const [x, y, z] = screen(vector(lat, lon));
       if (z > 0.3) ctx.fillText(s, x, y - 9);
     }
-    const [x, y, z] = screen(up);
+    const [x, y, z] = screen(up), now = performance.now();
+    if (shown) {
+      // The way over the Earth between the two stations, raised above it, with a light that travels it.
+      const B = vector(shown.lat, shown.lon), angle = Math.acos(Math.max(-1, Math.min(1, up[0] * B[0] + up[1] * B[1] + up[2] * B[2])));
+      if (angle > 0.03) {
+        const way = Array.from({ length: 81 }, (_, i) => { const t = i / 80, s = Math.sin(angle), a = Math.sin((1 - t) * angle) / s, b = Math.sin(t * angle) / s, high = 1 + Math.min(0.32, angle * 0.22) * Math.sin(Math.PI * t), p = screen(up.map((v, j) => (v * a + B[j] * b) * high)); return [...p, p[2] > 0 || Math.hypot(p[0] - geo.x, p[1] - geo.y) > geo.r]; });
+        const line = (from, to) => { ctx.beginPath(); for (let i = from; i <= to; i++) (i > from && way[i][3] && way[i - 1][3] ? ctx.lineTo(way[i][0], way[i][1]) : ctx.moveTo(way[i][0], way[i][1])); ctx.stroke(); };
+        ctx.lineCap = "round"; ctx.strokeStyle = "#ffc4a0b3"; ctx.lineWidth = 2; line(0, 80);
+        if (!still.matches) { const p = Math.floor(80 - ((now / 22) % 100)); ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; if (p < 80) line(Math.max(0, p), Math.min(80, Math.max(0, p) + 8)); }
+      }
+      const [mx, my, mz] = screen(B);
+      if (mz > 0.02) {
+        const k = (now / 1800) % 1; ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mx, my, 8 + k * 24, 0, 7); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.strokeStyle = "#154a8c"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mx, my, 8, 0, 7); ctx.fill(); ctx.stroke();
+        note(ctx, "Yours", mx, my - 26, { colour: "#0d2036", ground: "#ffffff", align: "center", weight: 640 });
+      }
+      if (z > 0.02) note(ctx, "First station", x, y + 26, { colour: "#ffffff", ground: "#9d4d1e", align: "center", weight: 640 });
+    }
     if (z > 0.02) {
-      const now = performance.now();
       for (let i = rings.length - 1; i >= 0; i--) {
         const k = (now - rings[i]) / 1500;
         if (k > 1) { rings.splice(i, 1); continue; }
@@ -141,7 +159,9 @@ export function earth(glCanvas, overlay, stage, plate) {
       }
       // The line from the station to its reading.
       const box = pane, mine = own, px = box.right - mine.left;
-      if (px < x - 12 && y > box.top - mine.top + 16 && y < box.bottom - mine.top - 16) { const g = ctx.createLinearGradient(px, 0, x, 0); g.addColorStop(0, "#ffffff66"); g.addColorStop(1, "#ffffff"); ctx.strokeStyle = g; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(x - 8, y); ctx.stroke(); }
+      if (!shown && px < x - 12 && y > box.top - mine.top + 16 && y < box.bottom - mine.top - 16) { const g = ctx.createLinearGradient(px, 0, x, 0); g.addColorStop(0, "#ffffff66"); g.addColorStop(1, "#ffffff"); ctx.strokeStyle = g; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(x - 8, y); ctx.stroke();
+        // Each detection goes to the reading, where it is counted.
+        for (const r of rings) { const k = Math.min(1, (now - r) / 620); if (k < 1) { const q = x - 8 - (x - 8 - px) * k * k * (3 - 2 * k); ctx.fillStyle = "#ffd9c2"; ctx.beginPath(); ctx.arc(q, y, 4.5, 0, 7); ctx.fill(); } } }
       ctx.fillStyle = "#b05a26"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 7); ctx.fill(); ctx.stroke();
     }
@@ -177,32 +197,40 @@ export function earth(glCanvas, overlay, stage, plate) {
   new ResizeObserver(draw).observe(stage);
 
   // Dragging turns it; a moment after, it goes back to the station.
-  let drag = null, freed = -1e9;
+  let drag = null, freed = -1e9, moved = 0;
   overlay.addEventListener("pointerdown", (e) => {
     const b = overlay.getBoundingClientRect();
     if (Math.hypot(e.clientX - b.left - geo.x, e.clientY - b.top - geo.y) > geo.r) return;
-    drag = [e.clientX, e.clientY];
+    drag = [e.clientX, e.clientY]; moved = 0;
     overlay.setPointerCapture(e.pointerId);
   });
   overlay.addEventListener("pointermove", (e) => {
     const b = overlay.getBoundingClientRect();
-    overlay.style.cursor = drag ? "grabbing" : Math.hypot(e.clientX - b.left - geo.x, e.clientY - b.top - geo.y) < geo.r ? "grab" : "";
+    overlay.style.cursor = drag ? "grabbing" : pick && Math.hypot(e.clientX - b.left - geo.x, e.clientY - b.top - geo.y) < geo.r ? "crosshair" : Math.hypot(e.clientX - b.left - geo.x, e.clientY - b.top - geo.y) < geo.r ? "grab" : "";
     if (!drag) return;
+    moved += Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1]);
     at.lon -= ((e.clientX - drag[0]) / geo.r) * 57;
     at.lat = Math.max(-75, Math.min(75, at.lat + ((e.clientY - drag[1]) / geo.r) * 57));
     drag = [e.clientX, e.clientY];
     if (still.matches) draw();
+  });
+  // A touch without a drag chooses the place.
+  overlay.addEventListener("pointerup", (e) => {
+    if (!drag || moved > 6 || !pick) return;
+    const b = overlay.getBoundingClientRect(), x = (e.clientX - b.left - geo.x) / geo.r, y = -(e.clientY - b.top - geo.y) / geo.r, q = 1 - x * x - y * y; if (q < 0) return;
+    const p = [x, y, Math.sqrt(q)], g = [0, 1, 2].map((i) => M[0][i] * p[0] + M[1][i] * p[1] + M[2][i] * p[2]);
+    pick(Math.asin(g[1]) / RAD, Math.atan2(g[0], g[2]) / RAD);
   });
   const free = () => { if (drag) { drag = null; freed = performance.now(); } };
   overlay.addEventListener("pointerup", free);
   overlay.addEventListener("pointercancel", free);
 
   whileSeen(stage, (t) => {
-    if (still.matches) { if (!drag && t - freed > 4000 && (at.lat !== HOME.lat || at.lon !== HOME.lon)) { Object.assign(at, HOME); draw(); } return; }
+    if (still.matches) { if (!drag && t - freed > 4000 && (at.lat !== home.lat || at.lon !== home.lon)) { Object.assign(at, home); draw(); } return; }
     if (!drag && t - freed > 2500) {
-      const turn = ((at.lon - HOME.lon + 540) % 360) - 180;
-      at.lon -= (turn - 7 * Math.sin(t / 9000)) * 0.03;
-      at.lat += (HOME.lat - at.lat) * 0.03;
+      const turn = ((((at.lon - home.lon + 180) % 360) + 360) % 360) - 180;
+      at.lon -= (turn - 7 * Math.sin(t / 4200)) * 0.035;
+      at.lat += (home.lat - at.lat) * 0.035;
     }
     const now = shownNow();
     if (now !== null) {
@@ -213,4 +241,17 @@ export function earth(glCanvas, overlay, stage, plate) {
     draw();
   });
   still.addEventListener("change", draw);
+
+  /** Shows the visitor's place and rests where both stations are seen. */
+  function show(lat, lon) {
+    const A = up, B = vector(lat, lon), mid = A.map((v, i) => v * 1.1 + B[i]), l = Math.hypot(...mid);
+    home = l > 0.45 ? { lat: Math.asin(mid[1] / l) / RAD, lon: Math.atan2(mid[0], mid[2]) / RAD - 7 } : { lat, lon };
+    if (l > 0.45 && A[0] * B[0] + A[1] * B[1] + A[2] * B[2] < -0.35) home = { lat, lon: lon + (home.lon > lon ? 25 : -25) };
+    mine = { lat, lon }; shown = mine; freed = -1e9; if (still.matches) Object.assign(at, home); draw();
+  }
+  /** Moves the Earth to another screen, beside another pane. `choose` is told of each place touched; without it, places cannot be chosen. */
+  return {
+    show,
+    move(section, pane, choose) { if (stage.parentElement === section) return; section.prepend(stage); plate = pane; pick = choose; if (choose) shown = mine; else { shown = null; home = HOME; } draw(); },
+  };
 }

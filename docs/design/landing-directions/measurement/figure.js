@@ -22,18 +22,18 @@ const days = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", t
 export const day = (ms) => days.format(ms);
 
 /** A canvas that knows its size in CSS pixels and is drawn again when it changes. */
-export function canvas(el, draw) {
+export function canvas(el, draw, sharp = 2) { // `sharp`: the most pixels for each one of the page; large moving pictures without words need fewer
   const ctx = el.getContext("2d");
   const box = { ctx, w: 0, h: 0, draw: () => box.w && render() };
   function render() {
-    const d = Math.min(devicePixelRatio || 1, 2);
+    const d = Math.min(devicePixelRatio || 1, sharp);
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.clearRect(0, 0, box.w, box.h);
     ctx.font = FONT;
     draw(ctx, box.w, box.h);
   }
   new ResizeObserver(() => {
-    const d = Math.min(devicePixelRatio || 1, 2);
+    const d = Math.min(devicePixelRatio || 1, sharp);
     box.w = el.clientWidth;
     box.h = el.clientHeight;
     el.width = Math.round(box.w * d);

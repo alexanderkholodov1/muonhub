@@ -1,10 +1,9 @@
 // Work with the data: a question, the days chosen on the original, and an answer worked out here, with its steps.
 import { dates } from "./detector/dates.js";
 import { C, canvas, frame, mark, note } from "./figure.js";
-import { recorded } from "./feed.js";
-import { DAY0, minutes } from "./time.js";
-import { once, run, settle } from "./motion.js";
+import { arrive, run, settle } from "./motion.js";
 
+const DAY0 = Date.UTC(2026, 10, 13, 5) / 86_400_000; // midnight at the first station
 const el = (id) => document.getElementById(id), root = Math.sqrt, MINUS = "−", fmt = (n) => n.toLocaleString("en-US");
 const signed = (v, d) => `${v < 0 ? MINUS : "+"}${Math.abs(v).toFixed(d)}`;
 const table = (path) => fetch(path).then((r) => r.text()).then((t) => { const [head, ...rows] = t.trim().split(/\r?\n/).map((l) => l.split(",")); return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]]))); });
@@ -12,16 +11,16 @@ const dayName = (d) => dates("en-GB", { day: "numeric", month: "short", timeZone
 const YEAR = Date.UTC(2026, 0, 1) / 86_400_000, PUBLISHED = [-0.085, -0.24];
 
 export function benchScreen(set, save) {
-  let ask = "pressure", hours = null, all = null, page = null, one = null, sel = { from: 0, to: 47 }, out = null, of = null;
+  let ask = "hour", hours = null, all = null, sel = { from: 0, to: 47 }, out = null, of = null;
   let g = 0, halt = () => {}, reached = false; // g: 0, the points as they were recorded; 1, where the question puts them
   const mix = (a, b) => a + (b - a) * g;
   const play = () => { halt(); g = 0; chart.draw(); halt = run(1500, (k) => { g = k; chart.draw(); }); };
   const year = () => ask === "compare";
   const limit = () => (year() ? 365 : 47);
-  Promise.all([table("../figure/data/usfq-hourly.csv"), table("../figure/data/all-hourly.csv"), recorded, minutes]).then(([a, b, r, m]) => {
+  Promise.all([table("../figure/data/usfq-hourly.csv"), table("../figure/data/all-hourly.csv")]).then(([a, b]) => {
     hours = a.map((v) => ({ x: Date.parse(v.hour_start_utc) / 86_400_000 + 1 / 48 - DAY0, start: v.hour_start_utc, n: +v.minutes_recorded, c: +v.counts, hpa: v.pressure_hpa ? +v.pressure_hpa : null, dead: v.dead_time_fraction ? +v.dead_time_fraction : null }));
     all = Object.values(Object.groupBy(b, (v) => v.recording)).map((rows) => ({ name: rows[0].recording, rows: rows.map((v) => ({ x: Date.parse(v.hour_start_utc) / 86_400_000 - 5 / 24 - YEAR, n: +v.minutes_recorded, c: +v.counts })) }));
-    page = r; one = m; work();
+    work();
   });
   const within = () => hours.filter((h) => h.x >= sel.from && h.x < sel.to);
 
@@ -37,34 +36,26 @@ export function benchScreen(set, save) {
       const off = (beta - PUBLISHED[0]) / err, seen = off < 2;
       return {
         mx, my, beta, err, use, value: `${signed(beta, 2)} ± ${err.toFixed(2)} %`, unit: "change of the count for each hPa",
-        say: seen ? `Values published for detectors like this run from ${MINUS}0.085 to ${MINUS}0.24 %. These days are too few to tell this one from them, or from no effect at all.` : `Heavier air should let fewer particles through. Values published for detectors like this run from ${MINUS}0.085 to ${MINUS}0.24 %, but it shows none. Natural radioactivity may hide it; no one has checked yet.`,
+        say: seen ? `These days are too few to tell this detector from those published, or from no effect at all.` : `Heavier air should let fewer particles through, as other detectors have measured. This one does not show it. Natural radioactivity may hide it; no one has checked yet.`,
         steps: [kept(use, hours.length), "Fitted a line to the logarithm of the weighted counts.", `± from chance alone (χ²/ν ${chi.toFixed(2)}). Temperature and dead time not corrected.`],
         rows: [["hour_start_utc", "pressure_hpa", "counts_per_minute", "uncertainty", "fitted"], ...use.map((h) => [h.start, h.hpa, (h.c / h.n).toFixed(3), (root(h.c) / h.n).toFixed(3), Math.exp(my + b * (h.hpa - mx)).toFixed(3)])],
       };
     },
-    chance() {
-      const n = [], a = Math.round((sel.from + DAY0) * 1440 - one.t0), z = Math.round((sel.to + DAY0) * 1440 - one.t0);
-      let k = 0, s = 0, q = 0;
-      for (let i = Math.max(0, a); i < Math.min(one.c.length, z); i++) { const c = one.c[i]; if (c) { n[c] = (n[c] ?? 0) + 1; k++; s += c; q += c * c; } }
-      if (k < 600) return null;
-      const mean = s / k, ratio = (q / k - mean * mean) / mean, e = root(2 / k), far = Math.abs(ratio - 1) / e;
-      const chance = (c) => Math.exp(c * Math.log(mean) - mean - lnFactorial(c)) * k;
+    hour() {
+      const use = within().filter((h) => h.n >= 30), bins = Array.from({ length: 24 }, () => ({ c: 0, n: 0 }));
+      if (use.length < 48) return null;
+      for (const h of use) { const v = bins[Math.floor((((h.x % 1) + 1) % 1) * 24)]; v.c += h.c; v.n += h.n; }
+      if (bins.some((v) => !v.n)) return null;
+      const c = bins.reduce((s, v) => s + v.c, 0), mean = c / bins.reduce((s, v) => s + v.n, 0);
+      let a = 0, s = 0; bins.forEach((v, i) => { const d = v.c / v.n / mean - 1, w = ((i + 0.5) * Math.PI) / 12; a += (d * Math.cos(w)) / 12; s += (d * Math.sin(w)) / 12; });
+      const wave = (h) => a * Math.cos((h * Math.PI) / 12) + s * Math.sin((h * Math.PI) / 12);
+      const chi = bins.reduce((q, v, i) => q + ((v.c / v.n / mean - 1 - wave(i + 0.5)) * root(v.c)) ** 2, 0) / 21, size = Math.hypot(a, s) * 100, err = root(2 / c) * root(Math.max(1, chi)) * 100;
+      const top = Math.round(((((Math.atan2(s, a) * 12) / Math.PI) % 24) + 24) % 24) % 24, seen = size > 3 * err;
       return {
-        n, k, mean, chance, value: far < 2.5 ? "Only chance" : Math.abs(ratio - 1) < 0.1 ? "Almost only chance" : "Not only chance", unit: `variance over mean ${ratio.toFixed(3)} ± ${e.toFixed(3)}; chance alone gives 1`,
-        say: far < 2.5 ? "These minutes vary as chance alone would make them. Nothing else is needed to explain their scatter." : ratio < 1 ? "Very close to chance, and slightly narrower. The time lost after each pulse can do that, but what this detector reports would narrow it more, to about 0.83." : "Close to chance, and slightly wider: something else changed the count a little in these days.",
-        steps: [`Kept ${dayName(sel.from)} to ${dayName(sel.to - 0.01)}: ${fmt(k)} minutes recorded.`, "Counted how many minutes had each count.", `Compared them with a Poisson distribution of the same mean, ${mean.toFixed(1)}.`],
-        rows: [["counts_in_a_minute", "minutes", "expected_by_chance"], ...Array.from({ length: 256 }, (_, c) => [c, n[c] ?? 0, chance(c).toFixed(2)]).filter((r) => r[1] || +r[2] > 0.05)],
-      };
-    },
-    dead() {
-      const use = within().filter((h) => h.n >= 30 && h.dead !== null);
-      if (use.length < 6) return null;
-      const m = use.reduce((s, h) => s + h.n, 0), raw = use.reduce((s, h) => s + h.c, 0) / m, fixed = use.reduce((s, h) => s + h.c / (1 - h.dead), 0) / m, lost = use.reduce((s, h) => s + h.dead * h.n, 0) / m;
-      return {
-        use, raw, fixed, value: `${(lost * 60).toFixed(1)} s of each minute`, unit: "in which the detector says it could not hear",
-        say: `After each pulse the detector is busy for a moment. Corrected for it, ${raw.toFixed(1)} counts a minute would be about ${fixed.toFixed(1)}. This time is still to be verified: the scatter of the minutes suggests less.`,
-        steps: [kept(use, hours.length), "Divided each count by the part of the time it was listening.", "Kept the original beside it, in pale blue."],
-        rows: [["hour_start_utc", "counts_per_minute_original", "dead_time_fraction", "counts_per_minute_corrected", "uncertainty"], ...use.map((h) => [h.start, (h.c / h.n).toFixed(3), h.dead, (h.c / h.n / (1 - h.dead)).toFixed(3), (root(h.c) / h.n / (1 - h.dead)).toFixed(3)])],
+        bins, mean, wave, seen, value: seen ? `${size.toFixed(2)} ± ${err.toFixed(2)} %` : "Not seen yet", unit: seen ? `above the mean at its highest, near ${String(top).padStart(2, "0")}:00` : `any daily change is hidden by chance (± ${err.toFixed(2)} %)`,
+        say: seen ? "A small change that repeats every day. Temperature and pressure also follow the hour, so the next step is to separate them." : "These days are too few to tell. Take more of them and look again.",
+        steps: [kept(use, hours.length), "Joined the hours of every day by their hour in Quito.", "Fitted one wave of 24 hours to them. ± from chance, widened by the scatter around the wave."],
+        rows: [["hour_in_quito", "counts", "minutes", "change_from_mean_percent", "uncertainty_percent"], ...bins.map((v, i) => [i, v.c, v.n, ((v.c / v.n / mean - 1) * 100).toFixed(3), (100 / root(v.c)).toFixed(3)])],
       };
     },
     compare() {
@@ -79,13 +70,12 @@ export function benchScreen(set, save) {
       const calm = [...sets].sort((a, b) => a.chi - b.chi)[0];
       return {
         sets, value: calm.name === "HS-500A_2" ? "The first station" : calm.name, unit: sets.length > 1 ? `is the steadiest of ${sets.length}, each against its own mean` : "is the only one with enough days in this choice",
-        say: `Different detectors, settings and places give different counts, so each is compared only with itself. ${short ? `Left out, with five days or fewer: ${short}. ` : ""}The days that stand apart are where to look; an arrow marks those off the scale.`,
-        steps: ["Joined the hours into days. Kept days of three hours or more, in recordings of over five days.", "Divided each day by the mean of its recording.", "Corrected nothing."],
+        say: `Each is compared only with itself. The days that stand apart are where to look.`,
+        steps: ["Joined the hours into days. Kept days of three hours or more, in recordings of over five days.", "Divided each day by the mean of its recording.", `Corrected nothing.${short ? ` Left out, with five days or fewer: ${short}.` : ""}`],
         rows: [["recording", "day", "counts", "minutes", "ratio_to_own_mean", "uncertainty"], ...sets.flatMap((s) => s.list.map((v) => [s.name, new Date((YEAR + v.d) * 86_400_000).toISOString().slice(0, 10), v.c, v.n, (v.c / v.n / s.mean).toFixed(5), (1 / root(v.c)).toFixed(5)]))],
       };
     },
   };
-  const LN = [0]; const lnFactorial = (n) => { for (let i = LN.length; i <= n; i++) LN[i] = LN[i - 1] + Math.log(i); return LN[n]; };
 
   /* The original, never touched: the days outside the choice are only covered. */
   const orig = canvas(el("chart-orig"), (ctx, w, h) => {
@@ -112,27 +102,22 @@ export function benchScreen(set, save) {
         ctx.globalAlpha = 0.5; const span = Math.max(1, sel.to - sel.from); for (const v of out.use) mark(ctx, mix(f.l + ((v.x - sel.from) / span) * f.W, f.sx(v.hpa)), f.sy(v.c / v.n), 0, { colour: C.pale, size: 2 }); ctx.globalAlpha = 1;
         const group = new Map(); for (const v of out.use) { const g = Math.round(v.hpa), q = group.get(g) ?? { c: 0, n: 0, p: 0 }; q.c += v.c; q.n += v.n; q.p += v.hpa * v.n; group.set(g, q); }
         ctx.strokeStyle = C.blue; ctx.lineWidth = 2.25; ctx.beginPath(); curve(out.beta * g); ctx.stroke(); ctx.globalAlpha = Math.max(0, g * 3 - 2);
-        for (const q of group.values()) mark(ctx, f.sx(q.p / q.n), f.sy(q.c / q.n), (root(q.c) / q.n) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: 4.5, width: 1.75 }); ctx.globalAlpha = 1;
+        for (const q of group.values()) { mark(ctx, f.sx(q.p / q.n), f.sy(q.c / q.n), (root(q.c) / q.n) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: 4.5, width: 1.75 }); hits.push([f.sx(q.p / q.n), f.sy(q.c / q.n), `${(q.p / q.n).toFixed(1)} hPa, ${(q.c / q.n).toFixed(1)} ± ${(root(q.c) / q.n).toFixed(1)} a minute`]); } ctx.globalAlpha = 1;
       });
       note(ctx, "this detector", f.l + 14, f.t + 18, { colour: C.blue, weight: 640, ground: "#ffffffd9" }); note(ctx, "range of published values", f.l + f.W - 14, f.t + f.H - 18, { colour: C.copper, weight: 640, align: "right", ground: "#ffffffd9" });
       f.edge();
     },
-    chance(ctx, w, h) {
-      const top = Math.ceil((out.chance(Math.round(out.mean)) * 1.15) / 100) * 100, step = [50, 100, 200, 500, 1000].find((s) => top / s <= 6) ?? 1000;
-      const f = frame(ctx, w, h, { pad: [30, 2, 30, 56], x: { min: 90, max: 205, major: 20, minor: 5, label: String }, y: { min: 0, max: top, major: step, minor: step / 5, label: fmt } });
-      note(ctx, "How many minutes had each count", f.l, 12, { colour: C.ink, weight: 640 });
+    hour(ctx, w, h) {
+      const f = frame(ctx, w, h, { pad: [30, 2, 30, 62], x: { min: 0, max: 24, major: 3, label: (v) => `${String(v % 24).padStart(2, "0")}:00` }, y: { min: -0.8, max: 0.8, major: 0.4, label: (v) => (v ? `${signed(v, 1)} %` : "mean") } });
+      note(ctx, "Counts at each hour of the day in Quito, against the mean", f.l, 12, { colour: C.ink, weight: 640 });
+      // Night, from six to six: near the equator it hardly changes in the year.
+      for (const [a, z] of [[0, 6], [18, 24]]) { const n = ctx.createLinearGradient(f.sx(a), 0, f.sx(z), 0); n.addColorStop(a ? 0 : 1, "#154a8c00"); n.addColorStop(a ? 1 : 0, "#154a8c2e"); ctx.fillStyle = n; ctx.fillRect(f.sx(a), f.t, f.sx(z) - f.sx(a), f.H); }
+      note(ctx, "night", f.l + 14, f.t + f.H - 16, { colour: C.blue }); note(ctx, "night", f.l + f.W - 14, f.t + f.H - 16, { colour: C.blue, align: "right" });
       f.clip(() => {
-        ctx.fillStyle = "#7ba3cf"; for (let c = 90; c <= 205; c++) if (out.n[c]) { const n = mix(out.k / 115, out.n[c]); ctx.fillRect(f.sx(c - 0.5) + 0.75, f.sy(n), f.sx(1) - f.sx(0) - 1.5, f.sy(0) - f.sy(n)); }
-        ctx.strokeStyle = C.copper; ctx.lineWidth = 2.25; ctx.beginPath(); for (let c = 90; c <= 205; c++) ctx.lineTo(f.sx(c), f.sy(out.chance(c))); ctx.stroke();
+        ctx.beginPath(); for (let t = 0; t <= 24.01; t += 0.2) ctx.lineTo(f.sx(t), f.sy(out.wave(t) * 100 * g));
+        ctx.strokeStyle = C.copper; ctx.globalAlpha = out.seen ? 1 : 0.35; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 1;
+        out.bins.forEach((v, i) => { const y = v.c / v.n / out.mean - 1, x = f.sx(i + 0.5), at = f.sy(y * 100 * g); mark(ctx, x, at, (100 / root(v.c)) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: 4.5, width: 1.75 }); hits.push([x, at, `${String(i).padStart(2, "0")}:00 to ${String(i + 1).padStart(2, "0")}:00, ${signed(y * 100, 2)} ± ${(100 / root(v.c)).toFixed(2)} %`]); });
       });
-      note(ctx, "recorded minutes", f.l + 14, f.t + 18, { colour: C.blue, weight: 640 }); note(ctx, "what chance alone would give", f.l + 14, f.t + 38, { colour: C.copper, weight: 640 });
-      f.edge();
-    },
-    dead(ctx, w, h) {
-      const f = frame(ctx, w, h, { pad: [30, 2, 30, 56], x: { min: sel.from, max: sel.to, major: sel.to - sel.from > 16 ? 7 : sel.to - sel.from > 5 ? 2 : 1, minor: 1, label: dayName }, y: { min: 135, max: 175, major: 10, minor: 1, label: String } });
-      note(ctx, "Counts per minute in each hour", f.l, 12, { colour: C.ink, weight: 640 });
-      f.clip(() => { for (const v of out.use) mark(ctx, f.sx(v.x), f.sy(v.c / v.n), 0, { colour: C.pale, size: 2 }); for (const v of out.use) mark(ctx, f.sx(v.x), f.sy(v.c / v.n / (1 - v.dead * g)), 0, { colour: C.blue, size: 2.2, open: true }); });
-      note(ctx, "corrected, still to be verified", f.l + 14, f.t + 18, { colour: C.blue, weight: 640, ground: "#ffffffe6" }); note(ctx, "as recorded", f.l + 14, f.t + f.H - 18, { colour: "#33638f", weight: 640, ground: "#ffffffe6" });
       f.edge();
     },
     compare(ctx, w, h) {
@@ -144,6 +129,7 @@ export function benchScreen(set, save) {
         f.clip(() => { for (const v of s.list) {
           const x = f.sx(v.d + 0.5), at = (100 * v.c) / v.n / s.mean;
           if (at > 94 && at < 106) mark(ctx, x, f.sy(mix(100, at)), (100 / root(v.c)) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: 2 });
+          if (at > 94 && at < 106) hits.push([x, f.sy(at), `${dates("en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format((YEAR + v.d) * 86_400_000)}, ${signed(at - 100, 1)} %`]);
           else { const up = at > 100 ? 1 : -1, tip = up > 0 ? f.t + 3 : f.t + f.H - 3; ctx.fillStyle = C.copper; ctx.beginPath(); ctx.moveTo(x, tip); ctx.lineTo(x - 5, tip + 9 * up); ctx.lineTo(x + 5, tip + 9 * up); ctx.fill(); note(ctx, `${at > 100 ? "+" : MINUS}${Math.abs(at - 100).toFixed(0)} %`, x + 9, tip + 7 * up, { colour: C.copper, weight: 640 }); }
         } });
         f.edge();
@@ -152,18 +138,26 @@ export function benchScreen(set, save) {
       [sel.from, (sel.from + sel.to) / 2, sel.to].forEach((d, i) => note(ctx, dates("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format((YEAR + Math.min(364, Math.floor(d))) * 86_400_000), f.sx(d), h - 12, { align: ["left", "center", "right"][i] }));
     },
   };
-  once(el("chart-work"), () => { reached = true; play(); });
+  let hits = [], pointer = null; // what can be read under the pointer
+  arrive(el("work"), () => { reached = true; play(); }, () => { reached = false; halt(); g = 0; chart.draw(); });
   const chart = canvas(el("chart-work"), (ctx, w, h) => {
-    if (out) return DRAW[ask](ctx, w, h);
+    hits = [];
+    if (out) {
+      DRAW[ask](ctx, w, h);
+      const near = pointer && hits.map((v) => [Math.hypot(v[0] - pointer.x, (v[1] - pointer.y) * 0.35), v]).sort((a, b) => a[0] - b[0])[0];
+      if (near?.[0] < 40) { const [x, y, text] = near[1], left = x > w * 0.6; ctx.strokeStyle = C.copper; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.stroke(); note(ctx, text, x + (left ? -18 : 18), y - 24 < 30 ? y + 24 : y - 24, { align: left ? "right" : "left", colour: "#fff", ground: C.ink.slice(0, 7), weight: 600 }); }
+      return;
+    }
     const f = frame(ctx, w, h, { pad: [30, 2, 30, 56], x: { min: 0, max: 1 }, y: { min: 0, max: 1, major: 9 } }); f.edge();
     note(ctx, hours ? "Too few days for this question. Widen the choice above." : "Loading the original", f.l + f.W / 2, f.t + f.H / 2, { align: "center", colour: C.ink });
   });
+  el("chart-work").addEventListener("pointermove", (e) => { const b = el("chart-work").getBoundingClientRect(); pointer = { x: e.clientX - b.left, y: e.clientY - b.top }; chart.draw(); });
+  el("chart-work").addEventListener("pointerleave", () => { pointer = null; chart.draw(); });
   function work() {
     if (!hours) return;
     out = QUESTIONS[ask]();
-    set("orig-say", year() ? "Six public recordings of 2026. Drag the edges to choose the days." : "The first station, hour by hour, in counts per minute. Drag the edges to choose the days.");
     set("w-value", out?.value ?? "Not enough days"); set("w-unit", out?.unit ?? "Choose more of them on the original.");
-    set("w-say", out?.say ?? ""); el("w-steps").replaceChildren(...(out?.steps ?? []).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
+    set("w-say", out?.say ?? "");
     el("w-save").disabled = !out; el("chart-work").setAttribute("aria-label", out ? `${out.value}, ${out.unit}. ${out.say}` : "");
     const o = el("chart-orig"); o.setAttribute("aria-valuemax", limit()); o.setAttribute("aria-valuenow", Math.round(sel.from)); o.setAttribute("aria-valuetext", `day ${Math.round(sel.from) + 1} to day ${Math.round(sel.to)}`);
     orig.draw(); chart.draw();
@@ -175,7 +169,7 @@ export function benchScreen(set, save) {
   };
   tabs.forEach((b, i) => {
     b.addEventListener("click", () => choose(b.dataset.ask));
-    b.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); const n = tabs[(i + d + 4) % 4]; n.focus(); choose(n.dataset.ask); } });
+    b.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); choose(n.dataset.ask); } });
   });
   /* Drag an edge, or the whole choice from its middle. */
   let hold = null; const c = el("chart-orig");
