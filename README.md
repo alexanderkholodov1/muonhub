@@ -2,7 +2,7 @@
 
 # MuonHub
 
-### Turning cosmic-ray detectors across Latin America into one open, living observatory.
+### An international open-science tool for cosmic-ray detectors and related instruments.
 
 <img src="https://img.shields.io/badge/status-v6%20rebuild-5BD6A0" alt="Status: v6 rebuild">
 <img src="https://img.shields.io/github/v/tag/alexanderkholodov1/muonhub?include_prereleases&sort=semver&label=release&color=4CC9F0" alt="Latest release">

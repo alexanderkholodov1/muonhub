@@ -31,4 +31,4 @@ the space" around the pointer. Alexander loved how the cursor disturbs the surro
 ## Open questions for the design session
 - WebGL vs canvas (perf vs richness)? Lensing-attract vs clear-bubble interaction?
 - Tie particle density to live data, or keep purely aesthetic?
-- Hero imagery: Andean night sky / the real detector / abstract field?
+- Hero imagery: the real detector / abstract field?
