@@ -31,6 +31,7 @@ const ruler = canvas(el("ruler"), (ctx, w, h) => {
 addEventListener("scroll", () => ruler.draw(), { passive: true });
 
 grounds();
+new IntersectionObserver((e) => document.body.classList.toggle("at-top", e.at(-1).isIntersecting)).observe(el("plate")); // the same reading is never seen twice
 earth(el("earth"), el("over"), el("stage"), el("plate"));
 
 /* The last minute. */

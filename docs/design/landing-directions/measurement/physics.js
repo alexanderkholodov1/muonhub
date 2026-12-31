@@ -1,5 +1,5 @@
 // Muons that reach a detector under rock. The spectrum is Gaisser's formula for muons at the ground; the least energy to
-// cross the rock comes from a loss of 2 MeV and 4e-4 of the energy for each kg/m² x 10 (standard rock). Good to some 20 %,
+// cross the rock comes from a loss of 0.2 GeV and 4e-4 of the energy for each metre of water (standard rock). Good to some 20 %,
 // enough to compare one direction with the next, which is all the page does with it.
 const least = (mwe) => (0.2 / 4e-4) * (Math.exp(4e-4 * mwe) - 1); // GeV, for metres of water equivalent
 const STEPS = 90;

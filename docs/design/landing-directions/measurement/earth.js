@@ -19,9 +19,9 @@ float line(float v, float step, float width) {
 }
 void main() {
   vec2 p = (gl_FragCoord.xy - centre) / radius; float r = length(p), px = 1. / radius;
-  float halo = exp(-max(r - 1., 0.) * 20.) * .38 * smoothstep(1.32, 1.05, r);
+  float halo = exp(-max(r - 1., 0.) * 34.) * .34 * smoothstep(1.32, 1.05, r);
   // Its shadow on the ground behind, away from the light.
-  float shade = .26 * smoothstep(1.26, .80, length(p + vec2(.13 + light.x * .05, .11 - light.y * .05)));
+  float shade = .20 * smoothstep(1.16, .84, length(p + vec2(.13 + light.x * .05, .11 - light.y * .05)));
   vec4 air = vec4(vec3(.05, .13, .28) * shade * (1. - halo) + vec3(.50, .70, .90) * halo, shade * (1. - halo) + halo);
   if (r > 1. + px) { colour = air; return; }
   vec2 q = r > .9995 ? p * .9995 / r : p;
@@ -142,7 +142,7 @@ export function earth(glCanvas, overlay, stage, plate) {
       if (px < x && innerWidth > 900) {
         const out = Math.max(px + 1, geo.x - Math.sqrt(Math.max(0, geo.r ** 2 - (y - geo.y) ** 2)));
         ctx.lineWidth = 1;
-        ctx.strokeStyle = "#0d2036"; ctx.beginPath(); ctx.moveTo(px - 1, py + 0.5); ctx.lineTo(px + 12, py + 0.5); ctx.lineTo(Math.max(px + 12, out), y); ctx.stroke();
+        ctx.strokeStyle = "#0d2036"; ctx.beginPath(); ctx.moveTo(px - 1, py + 0.5); ctx.lineTo(Math.round(px) + 12.5, py + 0.5); ctx.lineTo(Math.round(px) + 12.5, y); ctx.lineTo(Math.max(px + 12, out), y); ctx.stroke();
         ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(out, y); ctx.lineTo(x - 8, y); ctx.stroke();
       }
       ctx.fillStyle = "#b05a26"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
@@ -209,7 +209,10 @@ export function earth(glCanvas, overlay, stage, plate) {
       if (lastShown !== null && ahead > lastShown && ahead - lastShown < 2000)
         for (const e of feed.events) if (e.ts > lastShown && e.ts <= ahead && falls.length < 24) {
           const z = Math.acos(Math.pow(Math.random(), 0.25)), a = Math.random() * 6.283; // cos² of the zenith; illustrative
-          falls.push({ t0: t, d: up.map((u, j) => u * Math.cos(z) + (east[j] * Math.cos(a) + north[j] * Math.sin(a)) * Math.sin(z)) });
+          const way = (k) => up.map((u, j) => u * Math.cos(z) + (k * east[j] * Math.cos(a) + north[j] * Math.sin(a)) * Math.sin(z));
+          let d = way(1); // none is drawn over the reading beside the Earth
+          if (screen(up.map((u, j) => u + d[j] * 0.85))[0] < geo.x - geo.r * 0.98) d = way(-1);
+          if (screen(up.map((u, j) => u + d[j] * 0.85))[0] >= geo.x - geo.r * 0.98) falls.push({ t0: t, d });
         }
       lastShown = ahead;
     }

@@ -41,28 +41,30 @@ export function skyScreen(set) {
 
   const sky = canvas(el("chart-sky"), (ctx, w, h) => {
     const m = parseFloat(getComputedStyle(section.querySelector(".sky")).paddingLeft), l = Math.max(m, (w - 1536) / 2) + 46;
-    const T = 24, B = h - 40, H = B - T, W = w * 0.53 - l, y = (km) => B - (km / TOP) * H;
+    const T = 24, B = h - 40, H = B - T, W = w * 0.42 - l, y = (km) => B - (km / TOP) * H;
     // The air: denser towards the ground, with the glow of the shower's side.
     const air = ctx.createLinearGradient(0, 0, 0, h);
     for (let i = 0; i <= 12; i++) { const p = i / 12, km = Math.max(0, TOP * (1 - (p * h - T) / H)), d = Math.exp(-km / 8); air.addColorStop(p, `rgb(${7 + 44 * d},${30 + 78 * d},${70 + 100 * d})`); }
     ctx.fillStyle = air; ctx.fillRect(0, 0, w, h);
     const f = frame(ctx, w, h, { pad: [T, w - l - W, 40, l], x: { min: 0, max: 1 }, y: { min: 0, max: TOP, major: 5, minor: 1, label: (v) => (v ? `${v} km` : "sea level") }, colours: { ...DARK, ink: "#ffffffb8", soft: "#dfeaf6" }, grid: false, ground: false });
-    const X = l + W * 0.42, unit = Math.min(w * 0.62, 1000), sx = (v) => X + v * unit;
+    const X = l + W * 0.47, unit = Math.min(w * 0.5, 820), sx = (v) => X + v * unit;
     ctx.save(); ctx.beginPath(); ctx.rect(l + 1, T + 1, W - 2, H - 2); ctx.clip();
     ctx.fillStyle = "#ffffff12"; ctx.fillRect(l, y(20), W, y(15) - y(20));
     ctx.lineCap = "round";
     const line = (a, b, colour, width, alpha) => { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.globalAlpha = alpha; ctx.beginPath(); ctx.moveTo(sx(a[0]), y(a[1])); ctx.lineTo(sx(b[0]), y(b[1])); ctx.stroke(); };
     line(shower.start, shower.hit, "#eda070", 2.4, 0.85);
     for (const s of shower.out) line(s.a, s.b, ...KIND[s.kind]);
-    const front = TOP - part(0, 0.52) * (TOP + 1.6), tail = 3.4;
-    if (!still.matches && front > -1.5) for (const s of [{ kind: "core", a: shower.start, b: shower.hit }, ...shower.out]) {
+    const front = TOP - 1.5 - part(0, 0.52) * (TOP - FLOOR), tail = 6;
+    if (!still.matches && part(0.5, 0.6) < 1) for (const s of [{ kind: "core", a: shower.start, b: shower.hit }, ...shower.out]) {
       const hi = Math.min(s.a[1], front + tail), lo = Math.max(s.b[1], front);
       if (hi <= lo) continue;
       const p = (km) => { const k = (s.a[1] - km) / (s.a[1] - s.b[1]); return [s.a[0] + (s.b[0] - s.a[0]) * k, km]; };
-      // Bright at the front, fading behind it.
-      for (let q = lo; q < hi - 1e-6; q += 0.4) { const e = Math.min(hi, q + 0.4), left = 1 - (q - front) / tail; line(p(e), p(q), KIND[s.kind][0], KIND[s.kind][1] + (s.kind === "light" ? 0.7 : 1.7) * left, KIND[s.kind][2] + (1 - KIND[s.kind][2]) * left); }
+      // Brightest in its middle and fading both ways, so that it has no edge.
+      for (let q = lo; q < hi - 1e-6; q += 0.35) { const e = Math.min(hi, q + 0.35), left = Math.sin((Math.PI * ((q + e) / 2 - front)) / tail) ** 2 * (1 - part(0.5, 0.6)); line(p(e), p(q), KIND[s.kind][0], KIND[s.kind][1] + (s.kind === "light" ? 0.7 : 1.7) * left, KIND[s.kind][2] + (1 - KIND[s.kind][2]) * left); }
     }
     ctx.globalAlpha = 1;
+    ctx.fillStyle = "#0b2a55"; ctx.fillRect(l, y(FLOOR), W, B - y(FLOOR)); ctx.strokeStyle = "#ffffffb8"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(l, y(FLOOR) + 0.5); ctx.lineTo(l + W, y(FLOOR) + 0.5); ctx.stroke();
+    note(ctx, "Ground at the first station, 2,400 m", l + 16, y(FLOOR) + 20, { colour: "#dfeaf6" });
     note(ctx, "A typical first collision", l + 16, y(20) + 15, { colour: "#dfeaf6" });
     ctx.setLineDash([5, 4]); ctx.strokeStyle = "#ffffff8c"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(l + 12, y(11)); ctx.lineTo(l + 120, y(11)); ctx.stroke(); ctx.setLineDash([]);
     note(ctx, "Airliners, 11 km", l + 16, y(11) - 13, { colour: "#dfeaf6" });
@@ -74,9 +76,8 @@ export function skyScreen(set) {
     note(ctx, "Illustrative shower; its width is not to scale.", l, B + 20, { colour: "#dfeaf6" });
     // The detector on the ground, joined to its photograph.
     const dx = X, dy = y(FLOOR), box = photo.getBoundingClientRect(), mine = el("chart-sky").getBoundingClientRect(), px = box.left - mine.left;
-    ctx.strokeStyle = "#ffffffd9"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(dx + 12, dy - 3); ctx.lineTo(px, dy - 3); ctx.stroke();
+    ctx.strokeStyle = "#ffffffd9"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(dx + 12, dy - 3); ctx.lineTo(Math.round((l + W + px) / 2) + 0.5, dy - 3); ctx.lineTo(Math.round((l + W + px) / 2) + 0.5, Math.round(box.top - mine.top + box.height * 0.35) + 0.5); ctx.lineTo(px, Math.round(box.top - mine.top + box.height * 0.35) + 0.5); ctx.stroke();
     ctx.fillStyle = part(0.46, 0.52) > 0.5 ? "#eda070" : "#fff"; ctx.fillRect(dx - 10, dy - 6, 20, 6);
-    note(ctx, "Detector", dx - 18, dy - 3, { colour: "#fff", weight: 640, align: "right" });
   });
 
   const block = canvas(el("chart-block"), (ctx, w, h) => {

@@ -33,12 +33,12 @@ void main() {
 }`;
 // back: away from the light, and near it. form: the colours of the wide form, from left to right; shape.x above 1.5 means none.
 const NONE = [2, 0, 0, 0], GROUNDS = {
-  dawn: { back: ["#eaf1f8", "#fffdfa"], form: ["#7fb0df", "#dce8f3", "#d99a70"], rim: "#ffffff", shadow: "#a6bcd8", shape: [0.66, -0.16, 0.10, 0.9] },
-  sand: { back: ["#f3e9de", "#fffaf3"], form: ["#ecdac6", "#f3e3d2", "#f7ead9"], rim: "#fffdf9", shadow: "#d8bda3", shape: [0.60, 0.30, 0.06, 3.4] },
-  blue: { back: ["#0c3470", "#3f86cc"], form: NONE, rim: "#ffffff", shadow: "#000000", shape: NONE },
+  dawn: { back: ["#edf3f9", "#ffffff"], form: ["#a9cbea", "#dfe9f3", "#e2ad89"], rim: "#ffffff", shadow: "#b3c6de", shape: [0.60, -0.27, 0.05, 2.2] },
+  sand: { back: ["#e9f0f7", "#ffffff"], form: ["#d8e5f1", "#eef0f0", "#f5dfcf"], rim: "#ffffff", shadow: "#bccce0", shape: [0.64, 0.24, 0.06, 3.4] },
+  blue: { back: ["#0a2c60", "#1d579b"], form: ["#0c3672", "#164c8d", "#2362a8"], rim: "#3b7cc2", shadow: "#6f8cb5", shape: [0.40, -0.20, 0.07, 2.4] },
   paper: { back: ["#e6eef6", "#ffffff"], form: NONE, rim: "#ffffff", shadow: "#ffffff", shape: NONE },
-  bench: { back: ["#c3d7eb", "#f1f6fb"], form: NONE, rim: "#ffffff", shadow: "#3f74ad", shape: NONE, rule: 1 },
-  world: { back: ["#071f42", "#1b528f"], form: NONE, rim: "#ffffff", shadow: "#000000", shape: NONE },
+  bench: { back: ["#cfdfef", "#f3f7fb"], form: NONE, rim: "#ffffff", shadow: "#3f74ad", shape: NONE, rule: 1 },
+  world: { back: ["#06193a", "#0f3a72"], form: ["#0a2a58", "#0f3a74", "#1b5697"], rim: "#3b78b8", shadow: "#5f7ba3", shape: [0.72, -0.30, 0.08, 0.6] },
 };
 const hex = (list) => (typeof list[0] === "number" ? ["#000000", "#000000", "#000000"] : list).flatMap((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255));
 /** The light, shared by the grounds, the sheets' shadows and the sea: -1 to 1 on each axis, 0 at rest. */

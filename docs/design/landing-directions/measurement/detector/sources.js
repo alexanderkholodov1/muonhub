@@ -52,7 +52,7 @@ export function live({ url, before, place = "", poll = 6000 }) {
   const minutesOf = (raw) => Object.entries(raw).filter(([k, m]) => +k > 0 && m?.ec >= 0).map(([k, m]) => ({ t: +k, ...m })).sort((a, b) => a.t - b.t);
   const merge = (a, b, key) => { const seen = new Set(a.map((x) => x[key])); return [...a, ...b.filter((x) => !seen.has(x[key]))].sort((x, y) => x[key] - y[key]); };
   const QUIET = 180_000;
-  let on = false, session = null, delay = 0, timer = 0, tries = 0, back = 5, own = { minutes: [], events: [] }, nextMinute = 0;
+  let asked = 0, on = false, session = null, delay = 0, timer = 0, tries = 0, back = 5, own = { minutes: [], events: [] }, nextMinute = 0;
 
   const show = () => {
     const src = on ? own : before;
@@ -70,13 +70,13 @@ export function live({ url, before, place = "", poll = 6000 }) {
     try {
       const now = Date.now();
       if (!on) {
-        const recent = eventsOf(await ask("realtime", `${by}&${from(now - 75_000)}`));
+        const recent = eventsOf(await ask("realtime", `${by}&${from(now - 330_000)}`)); // the whole five minutes, so nothing is seen half full
         const newest = recent.at(-1)?.ts ?? 0;
         if (now - newest > QUIET) throw new Error("quiet");
         session ??= Object.keys(await ask("sessions", "shallow=true")).sort().at(-1);
         own = { events: recent, minutes: minutesOf(await ask(`sessions/${session}/minutes`, `${by}&limitToLast=${back + 15}`)) };
         delay = Math.max(0, Date.now() - newest) + poll + 2500;
-        on = true;
+        on = true; asked = 1;
       } else {
         const last = own.events.at(-1)?.ts ?? now - 60_000;
         const [e, m] = await Promise.all([
@@ -101,7 +101,6 @@ export function live({ url, before, place = "", poll = 6000 }) {
   before.ready?.then(step, step);
 
   // The five minutes of detections and the longer ranges are asked for only when somebody looks at them.
-  let asked = 0;
   s.want = async (minutes) => {
     if (!on) return;
     const now = Date.now();

@@ -17,12 +17,12 @@ const NOTE = {
 export const minutes = Promise.all([fetch("../figure/data/minutes.bin").then((r) => r.arrayBuffer()), recorded]).then(([raw, page]) => ({ c: new Uint8Array(raw), t0: page.first / 60 }));
 
 export function timeScreen(set, save) {
-  let data = null, view = "last", was = null, from = null, k = 1, began = 0, pick = null, f = null;
+  let data = null, view = "last", was = null, from = null, k = 1, began = 0, pick = null, f = null, old = null, gather = 1;
   const bins = {};
   const plot = { a: 0, b: 1, y0: 90, y1: 210, m0: 0, m1: 0 };
   const hourEnd = () => { const t = feed.minutes.at(-1)?.t; return t ? (t + 60) / 86_400 - DAY0 : 46.4; };
   const isFar = () => hourEnd() > 56; // long after the file ends, the hour is shown by itself
-  const range = (v) => { const e = hourEnd(); return v === "last" ? [e - 61 / 1440, e + 1 / 1440] : [-0.3, (isFar() ? 46.5 : Math.max(46.5, e)) + 0.4]; };
+  const range = (v) => { const e = hourEnd(); return v === "last" ? [e - 61 / 1440, e + 1 / 1440] : [-0.3, (isFar() ? 46.5 : Math.max(46.5, e)) + 0.6]; };
   const target = (v) => { const [a, b] = range(v), V = VIEWS[v]; return { a, b, y0: V.y[0], y1: V.y[1], m0: V.mix[0], m1: V.mix[1] }; };
   Object.assign(plot, target("last"));
 
@@ -112,32 +112,45 @@ export function timeScreen(set, save) {
         ctx.globalAlpha = 1 - near; ctx.setLineDash([7, 5]); ctx.strokeStyle = C.copper; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.l, y3); ctx.lineTo(f.l + f.W, y3); ctx.stroke(); ctx.setLineDash([]);
         note(ctx, "3 % lower, about what the 2015 solar storm did in Argentina", f.l + 14, y3 + 17, { ground: "#ffffffeb", colour: C.copper, weight: 640 }); ctx.globalAlpha = 1;
       }
-      // The live hour: sixty dots that can be told apart when near, and one mark at the end of the 46 days when far.
-      if (!(isFar() && view !== "last" && k >= 1)) hour.forEach((m, i) => {
-        const x = f.sx((m.t + 30) / 86_400 - DAY0), on = view === "last" && i === (pick ?? hour.length - 1);
-        if (on && near > 0.5) { ctx.strokeStyle = C.copper; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, f.t); ctx.lineTo(x, f.t + f.H); ctx.stroke(); }
-        ctx.globalAlpha = 0.45 + 0.55 * near; mark(ctx, x, f.sy(m.c), near * root(m.c) * (f.sy(0) - f.sy(1)), { colour: on || near < 0.5 ? C.copper : C.blue, size: 1.1 + near * (on ? 3.6 : 2.3) }); ctx.globalAlpha = 1;
+      // The live hour: sixty dots when near, and one mark, their mean, after the 46 days when far.
+      if (view === "last") hour.forEach((m, i) => {
+        const x = f.sx((m.t + 30) / 86_400 - DAY0), on = i === (pick ?? hour.length - 1);
+        if (on) { ctx.strokeStyle = C.copper; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, f.t); ctx.lineTo(x, f.t + f.H); ctx.stroke(); }
+        mark(ctx, x, f.sy(m.c), root(m.c) * (f.sy(0) - f.sy(1)), { colour: on ? C.copper : C.blue, size: on ? 4.7 : 3.4 });
       });
-      if (view !== "last" && pick !== null && k >= 1 && bins[+view]?.have[pick]) {
-        const B = bins[+view], x = f.sx(B.x(pick)), y = f.sy(B.sum[pick] / B.have[pick]);
-        ctx.strokeStyle = C.copper; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, f.t); ctx.lineTo(x, f.t + f.H); ctx.stroke(); mark(ctx, x, y, (root(B.sum[pick]) / B.have[pick]) * (f.sy(0) - f.sy(1)), { colour: C.copper, size: 5, width: 2 });
+      else if (!isFar() && feed.live && hour.length) { const sum = hour.reduce((t, m) => t + m.c, 0); mark(ctx, f.sx(hourEnd() - 1 / 48), f.sy(sum / hour.length), (root(sum) / hour.length) * (f.sy(0) - f.sy(1)), { colour: C.copper, size: 4.5, width: 2 }); }
+      const m = hour.at(-1);
+      if (view === "last" && k >= 1 && gather < 1 && m) for (const e of feed.events) {
+        const at = (e.ts / 1000 - m.t) / 60; if (at < 0 || at >= 1) continue;
+        const g = Math.max(0, Math.min(1, gather * 1.5 - (1 - at) * 0.5)), q = g * g * (3 - 2 * g), x0 = f.l + at * f.W, y0 = f.t + 26;
+        ctx.fillStyle = C.copper; ctx.beginPath(); ctx.arc(x0 + (f.sx((m.t + 30) / 86_400 - DAY0) - x0) * q, y0 + (f.sy(m.c) - y0) * q, 2.4, 0, 7); ctx.fill();
+      }
+      if (view !== "last" && k >= 1 && bins[+view]) {
+        const B = bins[+view], p = pick !== null && B.have[pick] ? pick : steady(B), x = f.sx(B.x(p)), y = f.sy(B.sum[p] / B.have[p]);
+        ctx.strokeStyle = C.copper; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, f.t); ctx.lineTo(x, f.t + f.H); ctx.stroke(); mark(ctx, x, y, (root(B.sum[p]) / B.have[p]) * (f.sy(0) - f.sy(1)), { colour: C.copper, size: 5, width: 2 });
       }
     });
     f.edge();
+    if (old && k < 0.4) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - k / 0.4; ctx.drawImage(old, 0, 0); ctx.restore(); } else if (k >= 0.4) old = null;
   });
+
+  /* Scrolling down, the detections of the last minute meet in its point. */
+  const box = el("time");
+  const arrive = () => { const g = Math.max(0, Math.min(1, (innerHeight * 0.62 - box.getBoundingClientRect().top + 64) / (innerHeight * 0.6))), v = still.matches ? 1 : g; if (v !== gather) { gather = v; if (view === "last") chart.draw(); } };
+  addEventListener("scroll", arrive, { passive: true }); arrive();
 
   const span = (b, B) => { const ms = (B.x(b) - B.n / 2880 + DAY0) * 86_400_000 + 500, d = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "America/Guayaquil" }).format(ms); return B.n === 1440 ? d : `${d}, ${clock(ms)} to ${clock(ms + B.n * 60_000)}`; };
   function tell() {
     const said = { last: ["one minute", "The square root of the count: what chance alone changes from minute to minute."], 1: ["one minute", "The square root of the count: what chance alone changes from minute to minute."], 60: ["one hour", "Sixty times more particles, and chance is almost eight times smaller than in one minute."], 1440: ["one day", "Chance is now small enough to notice a change of 1 %."] }[view];
     set("time-note", view === "last" && feed.minutes.length && !feed.live ? `${NOTE.last} Recorded; the detector is not sending now.` : NOTE[view] + (view === "last" ? "" : " Clock of Quito."));
-    set("time-tag", !feed.live ? "Recorded" : view === "last" ? "Recording now" : isFar() ? "" : "In copper, at the right: the live hour");
+    set("time-tag", !feed.live ? "Recorded" : view === "last" ? "Recording now" : isFar() ? "" : "Copper dot at the right: the mean of the live hour");
     let v, e, when, what;
     if (view === "last") {
       const m = feed.minutes[pick ?? feed.minutes.length - 1]; if (!m) return;
       v = m.c; e = root(m.c); when = `${clock(m.t * 1000)} to ${clock(m.t * 1000 + 60_000)}`; what = "Every pulse the detector registered in this minute, as recorded.";
     } else {
       const B = bins[+view]; if (!B) return;
-      const b = pick !== null && B.have[pick] ? pick : B.sum.length - 2 >= 0 && B.have[B.sum.length - 2] ? B.sum.length - 2 : B.have.findLastIndex((n) => n);
+      const b = pick !== null && B.have[pick] ? pick : steady(B);
       v = B.sum[b] / B.have[b]; e = root(B.sum[b]) / B.have[b]; when = span(b, B); what = B.n === 1 ? "Every pulse the detector registered in this minute, as recorded." : `The mean of ${B.have[b].toLocaleString("en-US")} minutes, ${B.sum[b].toLocaleString("en-US")} detections, as recorded.`;
     }
     const n = view === "1440" ? 1 : view === "60" ? 1 : 0;
@@ -145,6 +158,7 @@ export function timeScreen(set, save) {
     set("r-e", `± ${((e / v) * 100).toFixed(1)} % by chance`); set("r-e-say", said[1]);
     set("r-time", when); set("r-time-say", `${said[0][0].toUpperCase()}${said[0].slice(1)}, on the clock of Quito.`);
   }
+  const steady = (B) => (B.have[B.sum.length - 2] ? B.sum.length - 2 : B.have.findLastIndex((n) => n)); // the last whole one
   const ease = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2), mix = (a, b, x) => a + (b - a) * x;
   function move(t) {
     const to = target(view);
@@ -157,7 +171,13 @@ export function timeScreen(set, save) {
   }
   function go(v) {
     if (v === view) return;
-    from = { ...plot }; was = view; view = v; pick = null; k = 0; began = performance.now();
+    from = { ...plot }; was = view;
+    if (!still.matches && (v === "last" || view === "last")) {
+      // Between the live hour and the end of the 46 days nothing is recorded here: one picture dissolves into the other.
+      old = document.createElement("canvas"); old.width = cloud.width; old.height = cloud.height; const o = old.getContext("2d"); o.drawImage(cloud, 0, 0); o.drawImage(el("chart-time"), 0, 0);
+      const to = target(v); from = v === "last" ? { ...to } : { ...to, a: to.b - 14 }; was = null;
+    }
+    view = v; pick = null; k = 0; began = performance.now();
     document.querySelectorAll("[data-scale]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scale === v)));
     move(began); chart.draw(); tell();
   }

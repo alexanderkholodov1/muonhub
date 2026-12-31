@@ -32,8 +32,8 @@ export function benchScreen(set, save) {
       const off = (beta - PUBLISHED[0]) / err, seen = off < 2;
       return {
         mx, my, beta, err, use, value: `${signed(beta, 2)} ± ${err.toFixed(2)} %`, unit: "change of the count for each hPa",
-        say: seen ? `Published values run from ${MINUS}0.085 to ${MINUS}0.24 %. With these days, the detector cannot be told apart from them.` : `Heavier air should let fewer particles through. Published values run from ${MINUS}0.085 to ${MINUS}0.24 %, and this detector does not show it. Why? No one has found out yet.`,
-        steps: [kept(use, hours.length), "Fitted a line to the logarithm of the count, each hour weighed by its count.", `± from chance alone (χ²/ν ${chi.toFixed(2)}). Temperature not corrected.`],
+        say: seen ? `Values published for detectors like this run from ${MINUS}0.085 to ${MINUS}0.24 %. These days are too few to tell this one from them, or from no effect at all.` : `Heavier air should let fewer particles through. Values published for detectors like this run from ${MINUS}0.085 to ${MINUS}0.24 %, but it shows none. Natural radioactivity may hide it; no one has checked yet.`,
+        steps: [kept(use, hours.length), "Fitted a line to the logarithm of the count, each hour weighed by its count.", `± from chance alone (χ²/ν ${chi.toFixed(2)}). Temperature and dead time not corrected.`],
         rows: [["hour_start_utc", "pressure_hpa", "counts_per_minute", "uncertainty", "fitted"], ...use.map((h) => [h.start, h.hpa, (h.c / h.n).toFixed(3), (root(h.c) / h.n).toFixed(3), Math.exp(my + b * (h.hpa - mx)).toFixed(3)])],
       };
     },
@@ -45,8 +45,8 @@ export function benchScreen(set, save) {
       const mean = s / k, ratio = (q / k - mean * mean) / mean, e = root(2 / k), far = Math.abs(ratio - 1) / e;
       const chance = (c) => Math.exp(c * Math.log(mean) - mean - lnFactorial(c)) * k;
       return {
-        n, k, mean, chance, value: `${ratio.toFixed(3)} ± ${e.toFixed(3)}`, unit: "variance over mean; chance alone gives 1",
-        say: far < 2.5 ? "These minutes vary as chance alone would make them. Nothing else is needed to explain their scatter." : ratio < 1 ? "Very close to chance, and slightly narrower. The short time in which a detector cannot hear after each pulse can do that." : "Close to chance, and slightly wider: something else changed the count a little in these days.",
+        n, k, mean, chance, value: far < 2.5 ? "Only chance" : Math.abs(ratio - 1) < 0.1 ? "Almost only chance" : "Not only chance", unit: `variance over mean ${ratio.toFixed(3)} ± ${e.toFixed(3)}; chance alone gives 1`,
+        say: far < 2.5 ? "These minutes vary as chance alone would make them. Nothing else is needed to explain their scatter." : ratio < 1 ? "Very close to chance, and slightly narrower. The time lost after each pulse can do that, but what this detector reports would narrow it more, to about 0.83." : "Close to chance, and slightly wider: something else changed the count a little in these days.",
         steps: [`Kept ${dayName(sel.from)} to ${dayName(sel.to - 0.01)}: ${fmt(k)} minutes recorded.`, "Counted how many minutes had each count.", `Compared them with a Poisson distribution of the same mean, ${mean.toFixed(1)}.`],
         rows: [["counts_in_a_minute", "minutes", "expected_by_chance"], ...Array.from({ length: 256 }, (_, c) => [c, n[c] ?? 0, chance(c).toFixed(2)]).filter((r) => r[1] || +r[2] > 0.05)],
       };
@@ -57,8 +57,8 @@ export function benchScreen(set, save) {
       const m = use.reduce((s, h) => s + h.n, 0), raw = use.reduce((s, h) => s + h.c, 0) / m, fixed = use.reduce((s, h) => s + h.c / (1 - h.dead), 0) / m, lost = use.reduce((s, h) => s + h.dead * h.n, 0) / m;
       return {
         use, raw, fixed, value: `${(lost * 60).toFixed(1)} s of each minute`, unit: "in which the detector says it could not hear",
-        say: `After each pulse the detector is busy for a moment. Corrected for it, ${raw.toFixed(1)} counts a minute would be about ${fixed.toFixed(1)}. The detector reports this time itself, and it is still to be verified.`,
-        steps: [kept(use, hours.length), "Divided each count by the part of the time in which the detector was listening.", "Kept the original beside it, in pale blue."],
+        say: `After each pulse the detector is busy for a moment. Corrected for it, ${raw.toFixed(1)} counts a minute would be about ${fixed.toFixed(1)}. This time is still to be verified: the scatter of the minutes suggests less.`,
+        steps: [kept(use, hours.length), "Divided each count by the part of the time it was listening.", "Kept the original beside it, in pale blue."],
         rows: [["hour_start_utc", "counts_per_minute_original", "dead_time_fraction", "counts_per_minute_corrected", "uncertainty"], ...use.map((h) => [h.start, (h.c / h.n).toFixed(3), h.dead, (h.c / h.n / (1 - h.dead)).toFixed(3), (root(h.c) / h.n / (1 - h.dead)).toFixed(3)])],
       };
     },
@@ -69,13 +69,13 @@ export function benchScreen(set, save) {
         const list = [...days.values()].filter((v) => v.n >= 180), n = list.reduce((s, v) => s + v.n, 0), c = list.reduce((s, v) => s + v.c, 0), mean = c / n;
         const chi = list.reduce((s, v) => s + ((v.c / v.n - mean) / (root(v.c) / v.n)) ** 2, 0) / Math.max(1, list.length - 1);
         return { name: r.name, list, mean, c, chi };
-      }).filter((s) => s.list.length);
+      }).filter((s) => s.list.length > 5);
       if (!sets.length) return null;
-      const calm = sets.filter((s) => s.list.length > 5).sort((a, b) => a.chi - b.chi)[0];
+      const calm = [...sets].sort((a, b) => a.chi - b.chi)[0];
       return {
-        sets, value: `${sets.length} recording${sets.length > 1 ? "s" : ""}`, unit: "each day, against the mean of its own recording",
-        say: `Different detectors, settings and places give different counts, so each is compared only with itself. ${calm ? `The steadiest is ${calm.name}.` : ""} The days that stand apart are where to look.`,
-        steps: ["Joined the hours into days, on the clock of Quito. Kept days with three hours or more.", "Divided each day by the mean of its recording.", "Corrected nothing: not pressure, temperature or dead time."],
+        sets, value: calm.name === "HS-500A_2" ? "The first station" : calm.name, unit: sets.length > 1 ? `is the steadiest of ${sets.length}, each against its own mean` : "is the only one with enough days in this choice",
+        say: `Different detectors, settings and places give different counts, so each is compared only with itself. Two recordings of one day are left out. The days that stand apart are where to look; an arrow marks those off the scale.`,
+        steps: ["Joined the hours into days. Kept days of three hours or more, in recordings of over five days.", "Divided each day by the mean of its recording.", "Corrected nothing."],
         rows: [["recording", "day", "counts", "minutes", "ratio_to_own_mean", "uncertainty"], ...sets.flatMap((s) => s.list.map((v) => [s.name, new Date((YEAR + v.d) * 86_400_000).toISOString().slice(0, 10), v.c, v.n, (v.c / v.n / s.mean).toFixed(5), (1 / root(v.c)).toFixed(5)]))],
       };
     },
@@ -127,18 +127,22 @@ export function benchScreen(set, save) {
       const f = frame(ctx, w, h, { pad: [30, 2, 30, 56], x: { min: sel.from, max: sel.to, major: sel.to - sel.from > 16 ? 7 : sel.to - sel.from > 5 ? 2 : 1, minor: 1, label: dayName }, y: { min: 135, max: 175, major: 10, minor: 1, label: String } });
       note(ctx, "Counts per minute in each hour", f.l, 12, { colour: C.ink, weight: 640 });
       f.clip(() => { for (const v of out.use) mark(ctx, f.sx(v.x), f.sy(v.c / v.n), 0, { colour: C.pale, size: 2 }); for (const v of out.use) mark(ctx, f.sx(v.x), f.sy(v.c / v.n / (1 - v.dead)), 0, { colour: C.blue, size: 2.2, open: true }); });
-      note(ctx, "corrected, still to be verified", f.l + 14, f.t + 18, { colour: C.blue, weight: 640, ground: "#ffffffe6" }); note(ctx, "as recorded", f.l + 14, f.t + f.H - 18, { colour: "#4f7fae", weight: 640, ground: "#ffffffe6" });
+      note(ctx, "corrected, still to be verified", f.l + 14, f.t + 18, { colour: C.blue, weight: 640, ground: "#ffffffe6" }); note(ctx, "as recorded", f.l + 14, f.t + f.H - 18, { colour: "#33638f", weight: 640, ground: "#ffffffe6" });
       f.edge();
     },
     compare(ctx, w, h) {
       const L = 128, n = out.sets.length, row = (h - 56) / n; let f;
-      note(ctx, "Counts each day, from 4 % below to 4 % above its own mean", L, 12, { colour: C.ink, weight: 640 });
+      note(ctx, "Counts each day, from 6 % below to 6 % above its own mean", L, 12, { colour: C.ink, weight: 640 });
       out.sets.forEach((s, i) => {
         const last = i === n - 1;
-        f = frame(ctx, w, h, { pad: [28 + row * i, 78, h - 28 - row * (i + 1) + (last ? 0 : 4), L], x: { min: sel.from, max: Math.max(sel.from + 1, sel.to) }, y: { min: 96, max: 104, major: 4, minor: 2 }, grid: true });
-        f.clip(() => { for (const v of s.list) mark(ctx, f.sx(v.d + 0.5), f.sy((100 * v.c) / v.n / s.mean), (100 / root(v.c)) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: 2 }); });
+        f = frame(ctx, w, h, { pad: [28 + row * i, 78, h - 28 - row * (i + 1) + (last ? 0 : 4), L], x: { min: sel.from, max: Math.max(sel.from + 1, sel.to) }, y: { min: 94, max: 106, major: 6, minor: 2 }, grid: true });
+        f.clip(() => { for (const v of s.list) {
+          const x = f.sx(v.d + 0.5), at = (100 * v.c) / v.n / s.mean;
+          if (at > 94 && at < 106) mark(ctx, x, f.sy(at), (100 / root(v.c)) * (f.sy(0) - f.sy(1)), { colour: C.blue, size: 2 });
+          else { const up = at > 100 ? 1 : -1, tip = up > 0 ? f.t + 3 : f.t + f.H - 3; ctx.fillStyle = C.copper; ctx.beginPath(); ctx.moveTo(x, tip); ctx.lineTo(x - 5, tip + 9 * up); ctx.lineTo(x + 5, tip + 9 * up); ctx.fill(); note(ctx, `${at > 100 ? "+" : MINUS}${Math.abs(at - 100).toFixed(0)} %`, x + 9, tip + 7 * up, { colour: C.copper, weight: 640 }); }
+        } });
         f.edge();
-        note(ctx, s.name, L - 10, f.t + f.H / 2, { align: "right", colour: C.ink, weight: 620 }); note(ctx, `${s.mean.toFixed(1)}/min`, f.l + f.W + 8, f.t + f.H / 2);
+        note(ctx, s.name === "HS-500A_2" ? "First station" : s.name, L - 10, f.t + f.H / 2, { align: "right", colour: C.ink, weight: 620 }); note(ctx, `${s.mean.toFixed(1)}/min`, f.l + f.W + 8, f.t + f.H / 2);
       });
       [sel.from, (sel.from + sel.to) / 2, sel.to].forEach((d, i) => note(ctx, new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format((YEAR + Math.min(364, Math.floor(d))) * 86_400_000), f.sx(d), h - 12, { align: ["left", "center", "right"][i] }));
     },

@@ -16,7 +16,8 @@ One proposal, whole. Any detector, anywhere, becomes science that anyone can che
 ## What is real, calculated and illustrative
 
 - **Real:** the live detector (read-only, public), its 46 days, the six recordings, and the storm of June 2015 from the open data of the Pierre Auger Observatory.
-- **Calculated here:** the muons through the pyramid (`physics.js`, from its published measures, with simulated chance), the rock of Stromboli along level lines
+- **Calculated here:** the muons through the pyramid (`physics.js`, from its published measures, with simulated chance;
+  the effect of the space is set so that the excess matches the published 5 to 13 %), the rock of Stromboli along level lines
   (`source/stromboli.py`, from its relief), and every answer of the workbench.
 - **Approximate:** where the space lies in the pyramid and where the less dense zone lies in the volcano.
 - **Illustrative:** the shower, the pulse and the directions of the detections on the Earth.

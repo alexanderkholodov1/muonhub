@@ -155,7 +155,8 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
     };
     const fresh = all; // new charts are filled at once; after that, one at a time
     if (all) { all = false; queue = [...panel]; } else if (!queue.length) queue = [...panel];
-    const one = () => { const p = queue.shift(); if (p) each_(p); if (queue.length) fresh ? requestAnimationFrame(one) : setTimeout(() => requestAnimationFrame(one), 480); }; one();
+    if (fresh) { for (const p of queue) each_(p); queue = []; }
+    const one = () => { const p = queue.shift(); if (p) each_(p); if (queue.length) setTimeout(() => requestAnimationFrame(one), 480); }; one();
     const m = source.minutes.filter((v) => (v.t + 60) * 1000 <= source.now() + 1000).at(-1);
     const say = { ec: m?.ec, cc: m?.cc, sm: m && `${m.sm.toFixed(1)} mV`, tp: m && `${m.tp.toFixed(1)} °C`, pr: m && `${(m.pr / 100).toFixed(1)} hPa`, t: stamp(source.now(), false) };
     if (!live()) say.t = new Intl.DateTimeFormat("en-GB", { timeStyle: "medium", timeZone: zone }).format(source.now());
@@ -227,7 +228,7 @@ export async function mount(root, source, { range = 5, theme = "dark", slots = [
 
   let seen = false, was = source.state;
   new IntersectionObserver((x) => { seen = x.at(-1).isIntersecting; later(); }).observe(root);
-  source.on(() => { controls(); if (was !== source.state) { was = source.state; go(state.range); } else later(); });
+  source.on(() => { controls(); if (was !== source.state) { was = source.state; all = true; } later(); /* from recorded to live the charts stay and change together */ });
   setInterval(() => { if (live()) later(); }, 2000); // four charts, one at a time
   await go(range);
   return { range: go, /** "second", "minute" or null: lights one kind of mark and quiets the other. */ emphasise(kind) { state.emphasis = kind; later(); } };

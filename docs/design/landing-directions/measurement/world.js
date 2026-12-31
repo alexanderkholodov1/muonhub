@@ -24,7 +24,7 @@ export function worldScreen() {
     tell();
   });
   const map = canvas(el("chart-map"), (ctx, w, h) => {
-    const W = w - 48, H = h - 30, wide = Math.min(360, (W / H) * (NORTH - SOUTH)), west = Math.max(-180, Math.min(180 - wide, spot.lon - wide / 2)), side = (v, p, n) => `${Math.abs(v)}°${v ? ` ${v > 0 ? p : n}` : ""}`;
+    const W = w - 48, H = h - 30, wide = w > 700 ? 360 : Math.min(360, (W / H) * (NORTH - SOUTH)), west = wide > 355 ? -180 : Math.max(-180, Math.min(180 - wide, spot.lon - wide / 2)), side = (v, p, n) => `${Math.abs(v)}°${v ? ` ${v > 0 ? p : n}` : ""}`;
     const f = (mapFrame = frame(ctx, w, h, { pad: [2, 2, 28, 46], x: { min: west, max: west + wide, major: 30, minor: 10, label: (v) => side(v, "E", "W") }, y: { min: SOUTH, max: NORTH, major: 20, minor: 5, label: (v) => side(v, "N", "S") }, colours: { ...DARK, ink: "#ffffffd9", soft: "#dfeaf6" }, grid: false }));
     f.clip(() => {
       if (relief.naturalWidth) { const k = relief.naturalWidth / 360; ctx.imageSmoothingQuality = "high"; ctx.drawImage(relief, (west + 180) * k, (90 - NORTH) * k, wide * k, (NORTH - SOUTH) * k, f.l, f.t, f.W, f.H); ctx.fillStyle = "#0b2a5524"; ctx.fillRect(f.l, f.t, f.W, f.H); }
@@ -54,7 +54,7 @@ export function worldScreen() {
     const v = rigidity(spot.lat, spot.lon), R = Math.PI / 180, far = 6371 * Math.acos(Math.min(1, Math.sin(spot.lat * R) * Math.sin(QUITO.lat * R) + Math.cos(spot.lat * R) * Math.cos(QUITO.lat * R) * Math.cos((spot.lon - QUITO.lon) * R)));
     const box = el("spot"), gap = v - grid.quito;
     box.innerHTML = `<h2></h2><p class="means"></p><p class="value"><b></b><span>GV</span></p><p class="unit">the least a cosmic ray needs to reach the air from straight above</p><dl><div><dt>At the first station</dt><dd>${grid.quito.toFixed(1)} GV</dd></div><div><dt>${feed.live ? "Nearest station, recording" : "Nearest station"}</dt><dd>${fmt(Math.round(far / 10) * 10)} km away</dd></div></dl>`;
-    box.querySelector(".means").textContent = far < 300 ? "Close to the first station: the two could check each other." : Math.abs(gap) < 1 ? "Almost the same cosmic rays arrive as at the first station, so the two could check each other." : gap < 0 ? "Weaker cosmic rays arrive here that never reach the first station. No public station records them yet." : "The field lets even fewer cosmic rays through than at the first station. Only the stronger ones arrive.";
+    box.querySelector(".means").textContent = far < 300 ? "Close to the first station: the two could check each other." : Math.abs(gap) < 1 ? "Almost the same cosmic rays arrive as at the first station, so the two could check each other from far apart." : gap < 0 ? "Weaker cosmic rays arrive here that hardly reach the first station. Yours would be the first public MuonHub station to record them." : "Only stronger cosmic rays than at the first station arrive here. A detector would show how the count changes without the weaker ones.";
     box.querySelector("h2").textContent = spot.name ?? `${Math.abs(spot.lat).toFixed(1)}° ${spot.lat < 0 ? "S" : "N"}, ${Math.abs(spot.lon).toFixed(1)}° ${spot.lon < 0 ? "W" : "E"}`;
     box.querySelector("b").textContent = v < 0.5 ? "under 0.5" : v.toFixed(1);
     document.querySelectorAll(".places button").forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === spot.name)));
