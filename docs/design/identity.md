@@ -12,7 +12,7 @@ prototype, [`landing-directions/open-lab/`](landing-directions/open-lab/), is th
 
 ## 1. The ground: sheets of light
 
-**This is the signature of MuonHub.** Behind every page lie four wide, slanted sheets of light, one over another, from near white to clear blue. Each has a
+**This is the signature of MuonHub,** made for the landing. Behind the page lie four wide, slanted sheets of light, one over another, from near white to clear blue. Each has a
 bright edge and throws a soft blue shadow on the one below.
 
 What it does, and what must survive any change to it:
@@ -38,7 +38,8 @@ How it is made ([`ground.js`](landing-directions/open-lab/ground.js), one WebGL2
 | Reduced motion | the sheets stay still and only follow the scroll |
 | No WebGL2 | the page keeps its plain colour, `#eaf3fd` |
 
-**On another page:** use the same ground, not a copy with other colours. A page of long reading or dense work may keep it at its soft strength from the top.
+**On another page:** whether it fits is decided for that page, from its purpose. It may be whole, soft from the top, or absent, as in dense work where a calm plain ground serves better.
+Where it is used, it is this same ground, not a copy with other colours.
 A dark part is a rounded window on the ground (section 3), never a dark section from side to side. The footer is the one exception.
 
 ## 2. Colour
@@ -153,7 +154,7 @@ who uses the page, never about how the system is made. MuonHub is international:
 | Dark by default, near black | light ground; dark only in windows |
 | Gold, cyan and violet | blue and copper |
 | Geist Sans, and Geist Mono for every number | Archivo, tabular figures |
-| Gradients only on the hero, subtle | the ground of sheets on every page |
+| Gradients only on the hero, subtle | the ground of sheets, where the page calls for it |
 | Radius 6 to 12 px, border instead of shadow | radius 20 to 36 px, blue shadow and lit rim |
 | Night sky of the Andes, globe of dots with a violet halo | the Earth in relief, lit by the Sun where it is now |
 

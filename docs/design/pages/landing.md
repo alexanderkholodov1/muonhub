@@ -3,6 +3,7 @@
 **Its job:** that a visitor understands what MuonHub is, sees it working, and knows how to take part. For people without physics and for researchers, on the same page.
 
 **State:** design approved on 2027-01-01. **The content is not:** the words, what each part chooses to tell and how deep it goes will be improved. Do not take texts from here as final.
+The maintainer postponed it: the fault is in how the page understands what MuonHub essentially is, so it is rethought from there, not corrected sentence by sentence.
 Prototype: [`open-lab/`](../landing-directions/open-lab/README.md). `apps/web` still has the previous landing.
 
 **The thread:** what it is → how it works → what it detects → see it live → what it is for → take the data → join. "How it works" goes before "what it detects".
@@ -66,7 +67,7 @@ The pictures were taken from the prototype at 1463 × 746.
 - Calculated: distance and magnetic rigidity. Only stations that exist are drawn.
 
 ## To improve
-- The content, part by part, with the maintainer.
+- The content, once what MuonHub essentially is has been settled with the maintainer.
 - The line to Tokyo crosses the edge of the map; the menu on phones does not show every link.
 - Buttons to pages that do not exist yet say so.
 - What is open in the language itself is in [`identity.md`](../identity.md), sections 10 and 11.

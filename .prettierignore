@@ -9,6 +9,11 @@ pnpm-lock.yaml
 # Prose is formatted by hand (tables, line breaks); historical records stay as they were
 **/*.md
 docs/archive/
+
+# Design prototypes, kept as they were shown; not production code
+docs/design/landing-directions/
+
+# Historical specifications
 specs/
 
 # Secrets and local data
