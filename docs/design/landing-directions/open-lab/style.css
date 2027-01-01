@@ -94,7 +94,7 @@ table{border-collapse:collapse;width:100%;flex:1}#w-keep{overflow:clip}th{font-w
 .uses a,.uses button{all:unset;cursor:pointer;font-weight:620;color:var(--blue);text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:1px}.uses a:hover,.uses button:hover{color:var(--copper)}.uses :focus-visible{outline:2px solid var(--copper);outline-offset:3px}
 
 main>#join{padding-bottom:clamp(3.5rem,6vw,6rem)}.join-head{display:flex;justify-content:space-between;align-items:flex-end;gap:2rem;margin-bottom:1.5rem;flex-wrap:wrap}.join-head .head,.join-head .acts{margin:0}
-.map{height:min(30rem,calc(100svh - 330px));min-height:25rem}#chart-map{position:absolute;inset:0;height:100%;cursor:crosshair}
+.map{height:min(30rem,calc(100svh - 346px));min-height:21rem}#chart-map{position:absolute;inset:0;height:100%;cursor:crosshair}
 .pane #spot{position:absolute;left:1.5rem;bottom:1.5rem;width:18.5rem;padding:1.1rem 1.35rem 1.2rem;pointer-events:none}#spot .tag{color:#ffd2b4}#spot h3{font-size:1.375rem;margin:.1rem 0 .5rem}.far b{display:block;font-size:2.6rem;line-height:1;font-weight:620;font-stretch:106%;letter-spacing:-.04em}#spot p:last-child{margin-top:.6rem;line-height:1.4;color:#e4eefa;font-size:1rem}
 .places{position:absolute!important;right:1.5rem;bottom:1.5rem}
 .ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.4rem;margin-top:1.6rem;counter-reset:w}.ways li{counter-increment:w;position:relative;padding-left:2.9rem}.ways li:before{content:counter(w);position:absolute;left:0;top:-.15rem;font-size:2.5rem;line-height:1;font-weight:640;font-stretch:110%;color:var(--copper)}.ways h3{font-size:1.25rem}.ways p{color:#1f3853}
