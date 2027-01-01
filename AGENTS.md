@@ -135,7 +135,7 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
    | Architecture, packages, stack | `docs/architecture/` · README structure/stack · `CLAUDE.md` commands |
    | Data contracts or schema | the data-model document of the current milestone · migration notes |
    | Physics or scientific wording | `docs/science/THEORETICAL-FOUNDATION.md` (physicist-persona review) |
-   | UI / design | conformance with `docs/design/DESIGN-LANGUAGE.md` · screenshots in the PR |
+   | UI / design | conformance with `docs/design/identity.md` · the page's file in `docs/design/pages/` · screenshots in the PR |
    | Process or agent policy | `AGENTS.md`, `CLAUDE.md`, `docs/process/` — they must never drift |
    | Decisions | a new or amended ADR in `docs/decisions/` |
    | Milestone state | `docs/STATUS.md` |
@@ -159,7 +159,7 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
 | Physics, serial formats, research notes | [`docs/science/`](docs/science/) |
 | Environments, Firebase setup, remote access | [`docs/operations/`](docs/operations/) |
 | Workflow, templates, engineering standards | [`docs/process/`](docs/process/) |
-| Design language | [`docs/design/`](docs/design/) |
+| Design: visual language, pages, criteria (read before any screen) | [`docs/design/`](docs/design/README.md) |
 | Audits and session records | [`docs/audit/`](docs/audit/) |
 | Historical planning, first-attempt docs, v5 reference | [`docs/archive/`](docs/archive/) |
 

@@ -1,10 +1,9 @@
 # MuonHub — Public site plan
 
-> Status: information architecture recorded in M0 (2026-10-03). The **visual design is M2 work**,
-> done in a dedicated design session against [`../design/DESIGN-LANGUAGE.md`](../design/DESIGN-LANGUAGE.md)
-> ("Observatory Dark": the public site may be dramatic; the app stays calm, §7) and
-> [`../design/LANDING-CONCEPT.md`](../design/LANDING-CONCEPT.md). Its complete plan is shown to the
-> maintainer before execution. Items marked **Proposed** are not yet approved.
+> Status: information architecture recorded in M0 (2026-10-03). The **visual design**
+> was approved on 2027-01-01: [`../design/identity.md`](../design/identity.md) for every page and
+> [`../design/pages/landing.md`](../design/pages/landing.md) for the landing, whose content is still being
+> improved. Items marked **Proposed** are not yet approved.
 
 ## Requirements from the maintainer
 

@@ -52,7 +52,7 @@ packages/physics       pure scientific functions (no I/O; numeric tests mandator
 packages/data-provider DataProvider interface + Firebase implementation (the only SDK boundary)
 packages/simulator     synthetic event streams and a virtual detector, for tests
 packages/app-core      what an interface computes and reads, without drawing it (no React, no DOM)
-packages/ui            design system "Observatory Dark"
+packages/ui            design system (still the previous look; the approved one is docs/design/identity.md)
 infra/firebase         Firebase config, security rules, emulator settings (project `muonhub`)
 specs/                 specifications (0001–0077: first attempt, superseded; new specs from 0083)
 docs/                  product, decisions, architecture, science, operations, process, archive

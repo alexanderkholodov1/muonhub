@@ -1,6 +1,9 @@
 # Open Lab
 
-The final design proposal of the landing. The body is the one of [`figure/`](../figure/README.md), the landing the maintainer prefers; over it goes what was right in
+**The approved design of the landing (2027-01-01).** Its content is still to be improved. What it means for every page: [`identity.md`](../../identity.md); this page, part by part:
+[`pages/landing.md`](../../pages/landing.md).
+
+The body is the one of [`figure/`](../figure/README.md), the landing the maintainer prefers; over it goes what was right in
 [`measurement/`](../measurement/README.md): glass, sheets of light, figures without ruler marks, and how it works told before what it detects. Both stay as they were.
 
 It is a web page, not a deck: it scrolls as any page does, over one light ground that never cuts. The dark parts (the sky, the detector's screen) and the map are rounded windows in it.

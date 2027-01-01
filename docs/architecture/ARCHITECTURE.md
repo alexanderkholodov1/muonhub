@@ -39,7 +39,7 @@ cosmic-ray datasets.
 | **Contracts** (`packages/shared`) | zod schemas | The shapes of every boundary (device types, streams, records, calibrations, recipes, views). |
 | **Physics** (`packages/physics`) | Pure TypeScript, numerically tested | Corrections, statistics, spectra, coincidence analysis, comparison statistics. |
 | **Interface logic** (`packages/app-core`) | TypeScript without React or DOM | What the screens compute and read: comparisons, statistics, downloads, what a role may do (spec 0116). A new interface reuses it. |
-| **Design system** (`packages/ui`) | React + Tailwind tokens | "Observatory Dark" components. |
+| **Design system** (`packages/ui`) | React + Tailwind tokens | Shared components. They still have the previous look; the approved one is [`identity.md`](../design/identity.md) (ADR-011). |
 | **Firebase** | Realtime Database (us-central1), Firestore (nam5), Authentication, Hosting, App Check, Cloud Messaging, Remote Config | Storage, identity, delivery. No Cloud Storage, no Cloud Functions (not available on Spark). ADR-005. |
 | **Scheduled jobs** (from M4) | GitHub Actions cron + least-privilege service account | Backups (encrypted, private vault repository), alerts, usage measurement, external data. |
 

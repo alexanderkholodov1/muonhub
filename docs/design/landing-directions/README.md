@@ -1,12 +1,12 @@
 # Landing directions
 
-Working prototypes of the public landing page. They replace nothing yet: the maintainer picks or corrects one before
-anything reaches `apps/web`.
+Working prototypes of the public landing page. **The design of [`open-lab/`](open-lab/README.md) was approved on 2027-01-01;**
+it is described in [`../identity.md`](../identity.md) and [`../pages/landing.md`](../pages/landing.md). The others are kept as history.
 
-## Round 7, the final proposal
+## Round 7, approved
 
 [`open-lab/`](open-lab/README.md), Open Lab: the body of The Live Figure (round 3), which the maintainer prefers, with what was right in round 6: glass, sheets of light and no ruler marks.
-It waits for his approval.
+The maintainer approved its design; its content is still to be improved.
 
 ## Round 6
 
