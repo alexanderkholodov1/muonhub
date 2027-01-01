@@ -8,6 +8,8 @@
 
 ---
 
+The parts that have their own repository, and how they form one system: [`SYSTEM.md`](SYSTEM.md).
+
 ## 1. System context (C4 level 1)
 
 ```
