@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuonHub, an open laboratory for cosmic rays</title>
+<meta name="description" content="MuonHub joins small cosmic-ray detectors into one open record that anyone can read, check and use.">
+<link rel="icon" href="data:,">
+<link rel="preload" href="../figure/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../measurement/detector/detector.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="ground" aria-hidden="true"></canvas>
+<header class="bar glass">
+  <a class="name" href="#top">MuonHub</a>
+  <p class="now"><i class="dot"></i><span>USFQ, Quito</span> <b id="bar-value">…</b> <span id="bar-unit"></span></p>
+  <nav aria-label="Sections">
+    <a href="#how">How it works</a><a href="#sky">What it detects</a><a href="#live">Live</a><a href="#precision">Research</a><a href="#data">Open data</a>
+    <a class="button small" href="#join">Connect a detector</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero" id="what" aria-labelledby="t-hero">
+    <div class="stage" id="stage"><canvas id="earth" aria-hidden="true"></canvas><canvas id="over" role="img" aria-label="The Earth, with the first station marked in Quito. Drag to turn it."></canvas></div>
+    <div class="say">
+      <h1 id="t-hero">An open laboratory for cosmic&nbsp;rays</h1>
+      <p class="lead">Every minute, thousands of particles born high in the atmosphere pass through us. MuonHub joins the small detectors that count them into one open record that anyone can read, check and use.</p>
+      <p class="acts"><a class="button" href="#live">See it live</a><a class="button quiet" href="#join">Connect a detector</a></p>
+    </div>
+    <aside class="plate glass" id="plate">
+      <p class="tag" id="tag"><i class="dot"></i><span>Connecting</span></p>
+      <h2>USFQ, Quito</h2>
+      <p class="value"><b id="p-value">…</b><span id="p-err"></span></p>
+      <p class="unit">counts in one minute</p>
+      <dl><div><dt>Time</dt><dd id="p-time">…</dd></div><div><dt>Air pressure</dt><dd id="p-hpa">…</dd></div><div><dt>Altitude</dt><dd>2,400 m</dd></div></dl>
+    </aside>
+  </section>
+
+  <section id="how" aria-labelledby="t-how">
+    <div class="how">
+      <div class="steps-side">
+        <h2 id="t-how">How it works</h2>
+        <div class="steps" role="tablist" aria-label="How MuonHub works" aria-orientation="vertical">
+          <button role="tab" id="tab-connect" aria-selected="true" aria-controls="w-connect"><b>Connect</b><span>Plug a detector into a computer. Its data start to arrive.</span></button>
+          <button role="tab" id="tab-keep" aria-selected="false" aria-controls="w-keep" tabindex="-1"><b>Keep</b><span>Every detection is saved as it came, and never altered.</span></button>
+          <button role="tab" id="tab-study" aria-selected="false" aria-controls="w-study" tabindex="-1"><b>Study</b><span>Filter and compare on top. The original stays whole.</span></button>
+          <button role="tab" id="tab-share" aria-selected="false" aria-controls="w-share" tabindex="-1"><b>Share</b><span>You decide who sees it, and can change your mind.</span></button>
+        </div>
+      </div>
+      <div class="window paper" id="window">
+        <figure role="tabpanel" id="w-connect" aria-labelledby="tab-connect" class="on"><img src="../measurement/img/detector.webp" width="870" height="550" alt="A cosmic-ray detector in its green case, on a laboratory table. A small screen on its front shows the count."><figcaption class="glass">One of the project's own detectors</figcaption></figure>
+        <div role="tabpanel" id="w-keep" aria-labelledby="tab-keep"><header><b id="keep-say">The latest detections</b><span>Original</span></header>
+          <table><thead><tr><th>Time in Quito</th><th>Pulse</th><th>Pressure</th><th>Temperature</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <div role="tabpanel" id="w-study" aria-labelledby="tab-study"><header><b><span id="cut-n">…</span> detections pass your filter</b><span>Your analysis</span></header>
+          <canvas id="c-study" role="img" aria-label="How many of the latest detections there were of each pulse size. Those your filter leaves out stay behind, pale."></canvas>
+          <label class="filter"><input type="range" id="cut" min="0" max="100" value="27"><span>Only pulses above</span><output id="cut-say"></output></label></div>
+        <div role="tabpanel" id="w-share" aria-labelledby="tab-share"><header><b>Your station</b><span>Who sees it</span></header>
+          <div class="switch" role="group" aria-label="Who sees it"><button aria-pressed="false" data-who="private">Private</button><button aria-pressed="false" data-who="institution">Institution</button><button aria-pressed="true" data-who="public">Public</button></div>
+          <p class="who" id="who" aria-live="polite"></p>
+          <dl><div><dt>Counts and charts</dt><dd id="s-data"></dd></div><div><dt>Place on the map</dt><dd id="s-place"></dd></div><div><dt>Exact address</dt><dd>Always private</dd></div></dl></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sky" aria-labelledby="t-sky">
+    <div class="pane dark">
+      <canvas id="c-sky" role="img" aria-label="A cosmic ray strikes the air some 18 km up. A shower of particles spreads below it, and one of them crosses the detector in Quito, at 2,400 m. Illustrative."></canvas>
+      <h2 id="t-sky">What it&nbsp;detects</h2>
+      <ol class="falls glass">
+        <li><h3>A cosmic ray meets the air</h3><p>Most are protons that have crossed the galaxy.</p></li>
+        <li><h3>Part of its shower reaches the ground</h3><p>At sea level, most of the charged particles left are muons. Higher up, more of the others arrive too.</p></li>
+        <li><h3>A block of plastic flashes</h3><p>A sensor turns the light into a pulse. Natural radioactivity makes it flash too.</p></li>
+        <li><h3>The pulse becomes a record</h3><p id="row-say">The latest one from Quito.</p><p class="record"><b id="row-time">…</b><b id="row-mv">…</b><b id="row-hpa">…</b></p></li>
+      </ol>
+      <div class="switch kinds" role="group" aria-label="Particles shown"><button aria-pressed="true" data-kind="all">Whole shower</button><button aria-pressed="false" data-kind="muon">Muons</button><button aria-pressed="false" data-kind="light">Electrons and gamma rays</button><button aria-pressed="false" data-kind="core">Protons, neutrons, pions</button></div>
+      <p class="fine">Illustrative. Its width is not to scale.</p>
+    </div>
+  </section>
+
+  <section id="live" aria-labelledby="t-live">
+    <div class="head"><h2 id="t-live">The last hour, minute by minute</h2>
+      <p>The detector at Universidad San Francisco de Quito counts charged particles and gamma rays, and cannot tell one from another. Many may come from natural radioactivity and not from the sky.</p></div>
+    <div class="two paper">
+      <figure><canvas id="chart-hour" tabindex="0" role="img" aria-label="Counts per minute in the last hour, with their uncertainty. Use the arrow keys to read each minute."></canvas></figure>
+      <aside class="reading" aria-live="polite">
+        <p class="tag" id="hour-tag"></p>
+        <p class="value"><b id="r-value">…</b><span id="r-err"></span></p>
+        <dl>
+          <div><dt>Counts from <span id="r-time">…</span></dt><dd>Every pulse the detector registered in that minute.</dd></div>
+          <div><dt id="r-e">±</dt><dd>How much one minute varies by chance.</dd></div>
+        </dl>
+        <button class="button quiet" id="save-hour">Download this hour</button>
+      </aside>
+    </div>
+    <div class="head second"><h3>The detector’s whole screen</h3><p>Every public station opens like this. Change the range, the charts and the scales.</p></div>
+    <div id="screen"></div>
+  </section>
+
+  <section id="precision" aria-labelledby="t-precision">
+    <div class="head"><h2 id="t-precision">Count longer, see finer</h2><p>Particles arrive at random, so one minute says little. Join the minutes, and chance fades.</p></div>
+    <div class="paper sheet">
+      <div class="tools"><div class="switch" role="group" aria-label="Join the counts by"><button aria-pressed="true" data-join="0">Minute</button><button aria-pressed="false" data-join="1">Hour</button><button aria-pressed="false" data-join="2">Day</button></div>
+        <p class="big"><b id="j-err">± 8.3 %</b> <span id="j-say">by chance in each minute</span></p></div>
+      <figure class="long"><canvas id="long-dots" aria-hidden="true"></canvas><canvas id="long-over" role="img" aria-label="Counts per minute from 13 November to 29 December 2026, joined by minute, hour or day."></canvas></figure>
+      <p class="under">46 days in Quito, as recorded. A storm on the Sun can lower cosmic rays by a few percent. In these counts, a change of 3 % is lost among minutes and clear among days.</p>
+    </div>
+  </section>
+
+  <section id="question" aria-labelledby="t-question">
+    <div class="ask">
+      <div>
+        <h2 id="t-question">A question open to&nbsp;you</h2>
+        <p class="lead">Twice a day the air above Quito grows heavier and lighter, like a tide.</p>
+        <p>Heavier air should let fewer particles through, and other stations measure it. After 46 days, this detector does not show it. Is natural radioactivity hiding it, or something else?</p>
+        <p class="acts"><a class="button" href="../figure/data/usfq-hourly.csv" download="muonhub-usfq-hourly.csv">Download the 46 days</a><button class="button quiet" data-page="a form to write to the team">Tell us what you find</button></p>
+      </div>
+      <figure class="paper sheet"><canvas id="fold" tabindex="0" role="img" aria-label="The mean day of 46, by the hour in Quito. Above, the air pressure, with two highs and two lows. Below, the counts, nearly flat, against the change expected from the pressure."></canvas>
+        <figcaption>The mean day of 46, by the hour in Quito. The copper band is calculated from published values, 0.085 to 0.24 % fewer counts for each hPa.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="data" aria-labelledby="t-data">
+    <div class="head"><h2 id="t-data">Everything recorded stays, and stays open</h2></div>
+    <div class="paper sheet">
+      <div class="totals"><p><b id="n-counts">32,578,813</b><span>detections</span></p><p><b id="n-min">228,718</b><span>minutes recorded</span></p><p><b id="n-rec">6</b><span>public recordings in 2026</span></p></div>
+      <figure><canvas id="chart-year" role="img" aria-label="Days of 2026 on which each detector recorded."></canvas></figure>
+      <div class="uses">
+        <div><h3>Use the data</h3><p>For any purpose, with credit. CC BY 4.0.</p><a href="../figure/data/all-hourly.csv" download="muonhub-2026-hourly.csv">Download all six recordings</a></div>
+        <div><h3>Read the code</h3><p>Free software, with its physics and its tests. MIT.</p><a href="https://github.com/alexanderkholodov1/MuonHub">Open the repository</a></div>
+        <div><h3>Cite it</h3><p>So that others can check what you found.</p><button id="copy">Copy the citation</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="join" aria-labelledby="t-join">
+    <div class="join-head"><div class="head"><h2 id="t-join">Put your detector on the map</h2><p>Choose where it would be, and see what would reach it.</p></div>
+      <p class="acts"><button class="button" data-page="the page to create an account">Create an account</button><button class="button quiet" data-page="a form to write to the team">Bring your university or school</button></p></div>
+    <div class="pane dark map"><canvas id="chart-map" tabindex="0" role="img" aria-label="World map with the first station in Quito and the place you choose. Click a place, or move with the arrow keys."></canvas>
+      <aside class="glass" id="spot" aria-live="polite"><p class="tag">Your station</p><h3 id="j-name"></h3><p class="far"><b id="j-far"></b> km from the first station</p><p id="spot-say"></p></aside>
+      <div class="switch places" role="group" aria-label="Places"></div></div>
+    <ol class="ways">
+      <li><h3>Bring a detector</h3><p>CosmicWatch v2, CosmicWatch v3X or MuNRa, by USB to a Linux computer.</p></li>
+      <li><h3>Register your station</h3><p>It is free. The exact place stays private.</p></li>
+      <li><h3>Start recording</h3><p>Every minute is saved on your computer first.</p></li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <p class="name">MuonHub</p>
+  <p>Started at LEOPARD Lab, Universidad San Francisco de Quito. Created by Alexander Kholodov.</p>
+  <p>The live data are read from the previous version of the platform, until MuonHub 6 runs in the laboratory.</p>
+  <p>Relief: Terrain Tiles, from ETOPO1 (NOAA), SRTM and GMTED2010 (USGS) and others. Magnetic field: IGRF-14 (IAGA).</p>
+</footer>
+<div id="toast" role="status"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

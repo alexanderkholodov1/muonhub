@@ -1,4 +1,7 @@
-# MuonHub — Landing concept (parking lot)
+# MuonHub — Landing concept (replaced)
+
+> **Replaced on 2027-01-01 by [`pages/landing.md`](pages/landing.md) (ADR-011).** It describes the landing that
+> `apps/web` still has.
 
 > **Status: built (spec 0092, 2026-11-13).** The maintainer asked for a **3-D planet where every
 > detector is seen** ("no sale el planeta tridimensional que yo pedí donde se vean todos los
@@ -31,4 +34,4 @@ the space" around the pointer. Alexander loved how the cursor disturbs the surro
 ## Open questions for the design session
 - WebGL vs canvas (perf vs richness)? Lensing-attract vs clear-bubble interaction?
 - Tie particle density to live data, or keep purely aesthetic?
-- Hero imagery: Andean night sky / the real detector / abstract field?
+- Hero imagery: the real detector / abstract field?

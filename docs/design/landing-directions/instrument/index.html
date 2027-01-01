@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuonHub</title>
+<meta name="description" content="MuonHub joins cosmic-ray detectors everywhere into one open instrument. Started at USFQ in Quito, Ecuador.">
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/geologica.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="../vendor/three.js">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<header class="bar">
+  <a class="name" href="#top">MuonHub</a>
+  <nav aria-label="Site">
+    <a href="/live" data-site>Live</a><a href="/network" data-site>Network</a><a href="/science" data-site>Science</a><a href="/data" data-site>Data</a><a href="/about" data-site>About</a>
+    <a class="go" href="#join">Join</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="s hero" id="together">
+    <div class="copy">
+      <h1>One instrument the size of the Earth</h1>
+      <p class="lead">Particles from space cross us day and night. MuonHub joins the small detectors that count them, in laboratories, schools and homes, into one open record.</p>
+      <div class="join-dial">
+        <p class="big"><output id="n" for="many">1</output> <span id="nWord">detector</span></p>
+        <input id="many" type="range" min="0" max="1000" value="0" aria-label="How many detectors take part">
+        <p class="read"><span id="nSays">Alone, it hears mostly chance.</span></p>
+        <p class="fine">Simulated. ± is chance over ten minutes.</p>
+      </div>
+    </div>
+    <p class="chip"><b id="live">0</b><span>particles this minute in Quito, at the first station<i>Simulated</i></span></p>
+  </section>
+
+  <section class="s left" id="places">
+    <div class="copy">
+      <h2>Every place lets in different rays</h2>
+      <p>The magnetic field of the Earth turns back the weaker cosmic rays, and it shields best near the equator. That is why it takes stations everywhere to see the whole.</p>
+      <p class="fact"><b><span id="gv">12.4</span> GV</b><span id="gvSays"></span></p>
+      <p class="hint">Turn the globe, or choose a place.</p>
+      <div class="chips" id="cities"></div>
+      <p class="fine">Vertical cutoff rigidity for 2026, traced every ten degrees through the internal field IGRF-14, on a quiet day.</p>
+    </div>
+  </section>
+
+  <section class="s" id="ruler">
+    <div class="copy">
+      <h2>Different detectors, one ruler</h2>
+      <p>Five detectors watched the same days, and each one counted at its own pace. MuonHub puts them on the same scale, and every step stays on record.</p>
+      <div class="steps" role="group" aria-label="Put them on the same scale">
+        <button aria-pressed="false"><b>Listening time</b><span>gives back the moments a detector was busy</span></button>
+        <button aria-pressed="false"><b>Air pressure</b><span>takes out the weight of the air above it</span></button>
+        <button aria-pressed="false"><b>Its own normal</b><span>compares each one with its own average</span></button>
+      </div>
+      <p class="read" id="rulerSays" aria-live="polite"></p>
+      <p class="fine">Simulated detectors, three-hour means. The original counts are never changed.</p>
+    </div>
+  </section>
+
+  <section class="s left" id="open">
+    <div class="copy">
+      <h2>Take any piece of it</h2>
+      <p>What a public station records belongs to everyone. Use it in a class, a thesis or an article, and say where it came from.</p>
+      <div class="cut">
+        <label>From <input id="from" type="range" min="0" max="240" value="66"></label>
+        <label>To <input id="to" type="range" min="0" max="240" value="150"></label>
+      </div>
+      <blockquote id="cite"></blockquote>
+      <p class="acts"><button class="btn" id="copy">Copy the citation</button><button class="btn thin" id="save">Download the data</button></p>
+      <p class="fine">A sample record, simulated. Public data are CC BY 4.0 and the code is MIT.</p>
+    </div>
+  </section>
+
+  <section class="s last" id="join">
+    <div class="copy">
+      <h2>Add yours</h2>
+      <p>A university, a school or one curious person with a detector on the desk. The instrument sees better with each one.</p>
+      <ol>
+        <li><b>Open an account</b>It is free.</li>
+        <li><b>Place your station</b>You choose how exactly others see where it is.</li>
+        <li><b>Plug in the detector</b>CosmicWatch v2, v3X or MuNRa, or describe your own.</li>
+        <li><b>Leave it running</b>A small program sends each full minute, and catches up after a network cut.</li>
+      </ol>
+      <p class="acts"><a class="btn" href="/signup" data-site="the new account">Create an account</a><a class="btn thin" href="/join" data-site="the full guide">Read the guide</a></p>
+      <p class="fine">The network on this globe is simulated. The first real station is in Quito.</p>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>MuonHub, open science for cosmic-ray detectors. Started at LEOPARD Lab, Universidad San Francisco de Quito. Created by Alexander Kholodov.</p>
+  <nav aria-label="Footer"><a href="/docs" data-site>Documentation</a><a href="/data" data-site>Data and citation</a><a href="/privacy" data-site>Privacy</a><a href="/terms" data-site>Terms</a><a href="https://github.com/alexanderkholodov1/muonhub">Source code</a></nav>
+</footer>
+<noscript>This page needs JavaScript to draw its instrument.</noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>

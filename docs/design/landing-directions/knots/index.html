@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuonHub</title>
+<meta name="description" content="MuonHub is an open-science platform for cosmic-ray detectors, started at USFQ in Quito, Ecuador.">
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/caprasimo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar" id="bar">
+  <a class="name" href="#sky" data-to>MuonHub</a>
+  <nav aria-label="Site"><a href="/live" data-site>Live</a><a href="/network" data-site>Network</a><a href="/science" data-site>Science</a><a href="/data" data-site>Data</a><a href="/about" data-site>About</a><a class="go" href="#join" data-to>Join</a></nav>
+</header>
+<div id="scroller">
+<div id="view">
+<canvas id="yarn" aria-hidden="true"></canvas>
+<main id="track">
+  <section class="p a" id="sky" data-dye="red">
+    <h1>The sky, kept in knots</h1>
+    <p class="lead">Every minute, a detector counts the charged particles falling from the sky. MuonHub is the open platform where universities, students and enthusiasts keep those counts together.</p>
+    <p class="acts"><a class="btn" href="#join" data-to>Add your cord</a><a class="btn line" href="#read" data-to>Learn to read one</a></p>
+    <aside class="label" id="live"><p class="tag">Simulated</p><p><b>LEOPARD Lab, USFQ</b><br>The laboratory’s live detector goes here</p><p class="now"><b id="now">0</b> particles so far this minute</p></aside>
+    <p class="tip" id="tip" hidden></p>
+  </section>
+
+  <section class="p b" id="read" data-dye="gold">
+    <div class="copy">
+      <h2>In the Andes, numbers were tied</h2>
+      <p>The khipu kept its accounts in knotted cords, ten by ten. Here each cord keeps one minute of a detector.</p>
+      <label for="n">Particles in this minute</label>
+      <input id="n" type="range" min="0" max="299" value="144">
+      <button class="btn" id="chance">Count another minute</button>
+      <p class="fine" id="nOut" aria-live="polite"></p>
+    </div>
+    <div class="digits" aria-hidden="true"><p id="d2"><b>1</b><span>hundred</span></p><p id="d1"><b>4</b><span>tens</span></p><p id="d0"><b>4</b><span>ones, one turn each</span></p></div>
+  </section>
+
+  <section class="p c" id="how" data-dye="blue">
+    <h2>From a flash to a knot</h2>
+    <div class="tags">
+      <article><svg viewBox="0 0 200 120" aria-hidden="true"><path d="M30 52 100 22 170 52 100 84Z" fill="#ffe9c9"/><path d="M30 52 100 84V108L30 76Z" fill="#ffb000"/><path d="M170 52 100 84V108L170 76Z" fill="#d97800"/><path id="hit" d="M128 -6 78 116" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="140" stroke-dashoffset="140"/><circle id="spark" cx="103" cy="56" r="0" fill="#fff"/></svg><h3>Detector</h3><p>A particle crosses a block of plastic and it flashes.</p></article>
+      <article><svg viewBox="0 0 200 120" aria-hidden="true"><rect x="38" y="16" width="124" height="78" rx="6" fill="#ffe9c9"/><rect x="48" y="26" width="104" height="58" rx="2" fill="#7c0a22"/><path id="wave" d="M52 70H88L95 36 104 78 110 70H148" fill="none" stroke="#ffb000" stroke-width="5" stroke-linejoin="round"/><path d="M22 98H178L170 110H30Z" fill="#ffb000"/></svg><h3>Agent</h3><p>A small program beside it saves every flash and sends each full minute.</p></article>
+      <article><svg viewBox="0 0 200 120" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="9"><path d="M20 24H180" stroke="#ffe9c9"/><path d="M50 28V104M100 28V92M150 28V108" stroke="#ffb000"/></g><g fill="#e4183c"><circle cx="50" cy="56" r="10"/><circle cx="50" cy="82" r="10"/><circle cx="100" cy="64" r="10"/><circle cx="150" cy="50" r="10"/><circle cx="150" cy="86" r="10"/></g></svg><h3>Stream</h3><p>The open record of that detector. The raw count is never rewritten.</p></article>
+    </div>
+    <p class="send"><button class="btn" id="send">Send a particle through</button><span id="sendOut" aria-live="polite">Follow it along the cord.</span></p>
+  </section>
+
+  <section class="p d" id="time" data-dye="red">
+    <div class="copy">
+      <h2>A minute is a thread.<br>Hours make a rope.</h2>
+      <p>Particles arrive by chance, so a single minute wavers. Count for longer and the line settles, until a change in the sky can show.</p>
+    </div>
+    <div class="turns" role="radiogroup" aria-label="How long to count"><button role="radio" aria-checked="true" data-m="1">1 minute</button><button role="radio" aria-checked="false" data-m="60">1 hour</button><button role="radio" aria-checked="false" data-m="720">12 hours</button></div>
+    <p class="err"><b id="err">± 8.3 %</b><span id="errText">Chance hides everything smaller than this.</span></p>
+    <p class="band">Between the stitches, a change of 1 %</p>
+  </section>
+
+  <section class="p e" id="network" data-dye="gold">
+    <p id="quito">USFQ, Quito</p>
+    <div class="copy">
+      <h2>One cord hangs in Quito. There is room for yours.</h2>
+      <p>At 2,400 m, close to the equator, the magnetic field of the Earth lets through only cosmic rays above 12–13 GV. Near the poles, about 1 GV is enough. Few detectors record from a place like this.</p>
+      <p id="tieNote"><b>Take the loose red cord</b> and tie it where your detector would be.</p>
+      <p class="acts"><button class="btn" id="tie">Tie it for me</button><a class="btn line" href="/network" data-site>Network map</a></p>
+    </div>
+  </section>
+
+  <section class="p f" id="join" data-dye="blue">
+    <h2>Tie yours</h2>
+    <ol>
+      <li><b>Open an account</b>Free, with your email.</li>
+      <li><b>Place your station</b>You choose how precisely others see where it is.</li>
+      <li><b>Plug in the detector</b>CosmicWatch v2, v3X or MuNRa today. More types are coming.</li>
+      <li><b>Run the agent</b>Your stream begins, minute by minute.</li>
+    </ol>
+    <p class="acts"><a class="btn" href="/signup" data-site>Create an account</a><a class="btn line" href="/join" data-site>Read the full guide</a></p>
+    <footer><p>MuonHub, open science for cosmic-ray detectors. Started at LEOPARD Lab, Universidad San Francisco de Quito (USFQ). Created by Alexander Kholodov.</p>
+    <nav aria-label="Footer"><a href="/live" data-site>Live</a><a href="/network" data-site>Network</a><a href="/science" data-site>Science</a><a href="/data" data-site>Data and citation</a><a href="/docs" data-site>Documentation</a><a href="/about" data-site>About</a><a href="/privacy" data-site>Privacy</a><a href="/terms" data-site>Terms</a><a href="https://github.com/alexanderkholodov1/muonhub">Source code</a></nav></footer>
+  </section>
+</main>
+</div>
+</div>
+<div id="toast" role="status"></div>
+<script src="latam.js"></script>
+<script src="physics.js"></script>
+<script src="yarn.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

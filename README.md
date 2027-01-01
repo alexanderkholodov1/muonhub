@@ -2,7 +2,7 @@
 
 # MuonHub
 
-### Turning cosmic-ray detectors across Latin America into one open, living observatory.
+### An international open-science tool for cosmic-ray detectors and related instruments.
 
 <img src="https://img.shields.io/badge/status-v6%20rebuild-5BD6A0" alt="Status: v6 rebuild">
 <img src="https://img.shields.io/github/v/tag/alexanderkholodov1/muonhub?include_prereleases&sort=semver&label=release&color=4CC9F0" alt="Latest release">
@@ -71,7 +71,7 @@ packages/physics       Pure scientific functions (no I/O, numerically tested)
 packages/data-provider Data-access interface + Firebase implementation
 packages/simulator     Synthetic event streams and a virtual detector, for tests
 packages/app-core      What an interface computes and reads, without drawing it
-packages/ui            Design system "Observatory Dark"
+packages/ui            Design system
 infra/firebase         Firebase configuration and security rules
 specs/                 Specifications (one per unit of work)
 docs/                  Product, decisions, architecture, science, operations, process, archive
@@ -120,7 +120,7 @@ pnpm typecheck   # strict type checking
 | [Decisions](docs/decisions/) | Architecture decision records and the historical decision log |
 | [Science](docs/science/) | Theoretical foundation, serial formats, research notes |
 | [Operations](docs/operations/) | Environments, Firebase setup, remote access |
-| [Design language](docs/design/DESIGN-LANGUAGE.md) | The "Observatory Dark" visual system |
+| [Design](docs/design/README.md) | The visual language, its pages and how to judge them |
 | [Changelog](CHANGELOG.md) | Notable changes |
 
 ---

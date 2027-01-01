@@ -47,8 +47,8 @@
 - **Defense-in-depth quality:** CI (typecheck · lint · build · test), Firebase emulator tests,
   gitleaks, the physics coverage gate, reviewer subagents (author ≠ reviewer), a protected `main`,
   and validation in real practice before a milestone's pull request opens.
-- **Accessibility (WCAG AA)** and the **anti-"AI-look" doctrine** of the design system
-  ([`docs/design/DESIGN-LANGUAGE.md`](../design/DESIGN-LANGUAGE.md)).
+- **Accessibility (WCAG AA)** and the **visual language** and criteria of the design
+  ([`docs/design/`](../design/README.md)).
 - **Observability:** structured logs, health status, and explicit states (connected / stale / no
   data / offline) designed in from the start — never a status that silently freezes.
 - **KISS / YAGNI** as the explicit counterweight to everything above: the simplest thing that is

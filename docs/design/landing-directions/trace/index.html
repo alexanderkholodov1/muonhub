@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuonHub</title>
+<meta name="description" content="MuonHub is the open platform for cosmic-ray detectors: from one particle to a result anyone can check. Started at USFQ in Quito, Ecuador.">
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/sofia-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="../vendor/three.js">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<header class="bar">
+  <a class="name" href="#top">MuonHub</a>
+  <nav aria-label="Site">
+    <a href="/live" data-site>Live</a><a href="/network" data-site>Network</a><a href="/science" data-site>Science</a><a href="/data" data-site>Data</a><a href="/about" data-site>About</a>
+    <a class="go" href="#join">Join</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="s hero">
+    <div class="copy">
+      <h1>From the sky to a result anyone can check</h1>
+      <p class="lead">Particles from space cross us day and night. MuonHub joins the detectors of laboratories, schools and homes, and keeps one unbroken line from each particle to what we learn.</p>
+      <p class="acts"><a class="btn" href="#crossing">Follow one particle</a><a class="btn thin" href="#join">Bring a detector</a></p>
+    </div>
+  </section>
+
+  <section class="s" id="crossing">
+    <div class="copy side">
+      <h2>It crosses a piece of plastic</h2>
+      <div><p>The plastic flashes for an instant, too faint to see. A sensor beside it turns that light into a pulse.</p>
+      <p class="fine">5 × 5 × 1 cm of scintillator. A straight crossing leaves about 2 MeV.</p></div>
+    </div>
+  </section>
+
+  <section class="s" id="written">
+    <div class="copy">
+      <h2>It is written down as it came</h2>
+      <div><p>The line the detector sends is saved right there, before anything else happens. Nobody changes it later, not even us.</p>
+      <p class="fine">An example line. The time, the size of the pulse, the air and the temperature.</p></div>
+    </div>
+  </section>
+
+  <section class="s" id="minute">
+    <div class="copy">
+      <h2>It joins the others of its minute</h2>
+      <div><p class="count"><b id="live">0</b><span>charged particles so far, <i id="secs">0</i> seconds into this minute</span></p>
+      <p>They come by chance. A usual minute brings 144, give or take 12.</p>
+      <p class="fine">Simulated at the pace of the first station, USFQ in Quito.</p></div>
+    </div>
+  </section>
+
+  <section class="s" id="over">
+    <div class="copy">
+      <h2>Corrections go over it, never in its place</h2>
+      <div><p>The original stays printed on the paper. What you add is a line above it, with its name.</p>
+      <div class="acts" role="group" aria-label="Corrections">
+        <button class="tog" aria-pressed="false">Add back the busy moments</button><button class="tog" aria-pressed="false">Average each hour</button>
+      </div>
+      <p class="fine" id="overSays" aria-live="polite">Simulated day, ten minutes a point.</p></div>
+    </div>
+  </section>
+
+  <section class="s" id="others">
+    <div class="copy">
+      <h2>Then other lines arrive</h2>
+      <div><p>From another laboratory, a school, another country. When they all dip together, something passed over all of them. Here, a storm on the Sun.</p>
+      <p class="fine">Simulated stations. The first real one is in Quito.</p></div>
+    </div>
+  </section>
+
+  <section class="s" id="back">
+    <div class="copy">
+      <h2>And you can always pull it back</h2>
+      <div><p>Every result names its station, its corrections and the original behind them. Anyone may use public data, and anyone can retrace it.</p>
+      <p class="acts"><button class="btn" id="pull">Pull the line</button><a class="btn thin" href="/data" data-site="Data and citation">How to cite</a></p>
+      <p class="fine">A simulated result. Public data are CC BY 4.0 and the code is MIT.</p></div>
+    </div>
+  </section>
+
+  <section class="s join" id="join">
+    <div class="copy">
+      <h2>Start your own line</h2>
+      <ol>
+        <li><b>Open an account</b>It is free.</li>
+        <li><b>Place your station</b>You choose how exactly others see where it is.</li>
+        <li><b>Plug in the detector</b>CosmicWatch v2, v3X or MuNRa, or describe your own.</li>
+        <li><b>Leave it running</b>It keeps writing through a network cut and catches up after.</li>
+      </ol>
+      <p class="acts"><a class="btn" href="/signup" data-site="the new account">Create an account</a><a class="btn thin" href="/join" data-site="the full guide">Read the guide</a></p>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>MuonHub, open science for cosmic-ray detectors. Started at LEOPARD Lab, Universidad San Francisco de Quito. Created by Alexander Kholodov.</p>
+  <nav aria-label="Footer"><a href="/docs" data-site>Documentation</a><a href="/data" data-site>Data and citation</a><a href="/privacy" data-site>Privacy</a><a href="/terms" data-site>Terms</a><a href="https://github.com/alexanderkholodov1/muonhub">Source code</a></nav>
+</footer>
+<noscript>This page needs JavaScript to draw its line.</noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>

@@ -42,8 +42,9 @@ suites. Details: [`product/plans/M1-core-agent.md`](product/plans/M1-core-agent.
 **Finished:** the review of the backend and the simulation with EcoMug and PUMAS, his order of 2026-12-22 (specs
 [0113](../specs/0113-backend-behaviour/spec.md) and [0114](../specs/0114-external-muon-tools/spec.md)).
 
-**Next:** his review on localhost, and the answers listed under "Waits for him". He will redo the visual
-design himself, so nothing is spent on the look.
+**Next:** his review on localhost, and the answers listed under "Waits for him". The visual design of
+the landing was approved on 2027-01-01 ([`design/`](design/README.md), ADR-011); its content is being improved, and
+`packages/ui` and `apps/web` are still to be rebuilt with it.
 
 **Largest open point of the science:** the opacity of a target depends on the muons below 1 GeV/c, where the
 flux model is extrapolated and EcoMug disagrees (`science/MUOGRAPHY.md`, "Against EcoMug and PUMAS"). Before

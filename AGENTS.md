@@ -8,10 +8,9 @@
 
 ## What MuonHub is
 
-**MuonHub** is an open-science platform for acquiring, storing, visualizing, comparing, and
-analysing data from cosmic-ray detectors (CosmicWatch-class and other devices), built to grow into a
-multi-university research network across Latin America. It started at the USFQ physics laboratory
-(Quito, Ecuador).
+MuonHub is an **international open-science tool for cosmic-ray detectors and related instruments**.
+Anyone, anywhere, can connect a detector, keep its original data unaltered, analyse it, compare it
+with others and share it. Its first station is in Quito, Ecuador; the project is not about that place.
 
 **Current state: v6 rebuild, toward the first beta (`v6.0.0-beta.1`).** Work advances release by
 release (ADR-010); production stays on v5 until v6 replaces it at `v6.0.0`. Live state:
@@ -136,7 +135,7 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
    | Architecture, packages, stack | `docs/architecture/` · README structure/stack · `CLAUDE.md` commands |
    | Data contracts or schema | the data-model document of the current milestone · migration notes |
    | Physics or scientific wording | `docs/science/THEORETICAL-FOUNDATION.md` (physicist-persona review) |
-   | UI / design | conformance with `docs/design/DESIGN-LANGUAGE.md` · screenshots in the PR |
+   | UI / design | conformance with `docs/design/identity.md` · the page's file in `docs/design/pages/` · screenshots in the PR |
    | Process or agent policy | `AGENTS.md`, `CLAUDE.md`, `docs/process/` — they must never drift |
    | Decisions | a new or amended ADR in `docs/decisions/` |
    | Milestone state | `docs/STATUS.md` |
@@ -160,7 +159,7 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
 | Physics, serial formats, research notes | [`docs/science/`](docs/science/) |
 | Environments, Firebase setup, remote access | [`docs/operations/`](docs/operations/) |
 | Workflow, templates, engineering standards | [`docs/process/`](docs/process/) |
-| Design language | [`docs/design/`](docs/design/) |
+| Design: visual language, pages, criteria (read before any screen) | [`docs/design/`](docs/design/README.md) |
 | Audits and session records | [`docs/audit/`](docs/audit/) |
 | Historical planning, first-attempt docs, v5 reference | [`docs/archive/`](docs/archive/) |
 

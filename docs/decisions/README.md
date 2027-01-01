@@ -31,6 +31,7 @@ This folder is the single place where MuonHub records **why** the project is bui
 | [008](adr/008-versioning-and-milestone-pr-policy.md) | Versioning and milestone PR policy | Superseded by ADR-010 (2026-12-05) |
 | [009](adr/009-security-baseline.md) | Security baseline | Accepted (2026-10-04, with the maintainer's correction: owners can share and transfer ownership) |
 | [010](adr/010-versioning-and-release-gated-validation.md) | Versioning, local development and release-gated validation | Accepted (2026-12-05) |
+| [011](adr/011-visual-identity-open-lab.md) | Visual identity: light sheets, blue and copper ("Open Lab") | Accepted (2027-01-01) |
 
 ## Historical decision log (D1–D46)
 
@@ -82,7 +83,7 @@ session ([session record](../audit/2026-10-02-V6-RESET-SESSION-RECORD.md)).
 | D33 | Multi-provider agent fleet | Retired (maintainer, 2026-10-02) | No other AI providers for now; one Claude Code session (the agent) working with parallel subagents. |
 | D34 | Defense-in-depth quality gates | Amended | CI (build, test, lint, typecheck, emulator tests, secret scan) plus independent reviewer subagents (code, security, silent-failure, docs); Bugbot and Copilot review are not used. |
 | D35 | Cross-review by a different provider | Amended | The author is never the only reviewer; independent reviewer subagents provide the second view. |
-| D36 | Design language "Observatory Dark" | Active | `docs/design/DESIGN-LANGUAGE.md`. |
+| D36 | Design language "Observatory Dark" | Superseded by ADR-011 | The visual language is `docs/design/identity.md`. |
 | D37 | Firebase-complete by default (Red Clara optional) | Superseded by ADR-005 | Firebase free plan only, indefinitely; Cloud Storage and Cloud Functions are not available on that plan. |
 | D38 | Integration philosophy (docs-as-code; Storybook, monitoring, CodeQL, Playwright, DOI) | Active (review in M1) | Each tool is confirmed when its milestone is planned; free tools only. |
 | D39 | Firebase Auth + roles via custom claims | Active | Reinforced by ADR-009: roles are set only by a trusted script, never from the browser. |

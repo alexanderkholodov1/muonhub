@@ -1,4 +1,8 @@
-# MuonHub — Design Language: "Observatory Dark"
+# MuonHub — Design Language: "Observatory Dark" (replaced)
+
+> **Replaced on 2027-01-01 by [`identity.md`](identity.md) (ADR-011). Do not design anything new with this document,
+> nor give it or its prompt kit (§8.1) to a design tool.** It stays only because `packages/ui` and `apps/web` still
+> contain this look until they are rebuilt. What is still in force is listed in `identity.md`, section 9.
 
 > **Implementation status:** token foundation and primitive set LANDED in `packages/ui` (spec 0008).
 > The full token set (CSS custom properties + Tailwind v4 `@theme`) lives in

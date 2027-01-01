@@ -5,10 +5,13 @@
 
 ## What MuonHub is
 
-MuonHub is an **open-science platform for cosmic-ray detectors and related instruments**. It
-acquires, stores, visualizes, compares, and analyzes data from low-cost detectors (CosmicWatch-class
-plastic scintillators with SiPMs today; other particle detectors, a muograph, and a seismic sensor
-tomorrow), and aims to grow into a **multi-university network across Latin America**.
+MuonHub is an **international open-science tool for cosmic-ray detectors and related instruments**.
+Anyone, anywhere, can connect a detector, keep its original data unaltered, analyse it, compare it
+with others and share it. Its first station is in Quito, Ecuador; the project is not about that place.
+
+It acquires, stores, visualizes, compares, and analyzes data from low-cost detectors
+(CosmicWatch-class plastic scintillators with SiPMs today; other particle detectors, a muograph, and
+a seismic sensor tomorrow).
 
 It was created by Alexander Kholodov (USFQ, Quito, Ecuador); its first detector is used by
 LEOPARD LAB, USFQ.
