@@ -26,7 +26,7 @@
 - [ ] Backend SDKs only inside `packages/data-provider`
 - [ ] Security baseline respected; no secrets in code or logs (ADR-009)
 - [ ] English everywhere; terminology per ADR-004
-- [ ] Docs updated per the AGENTS.md matrix; `docs/STATUS.md` updated; change notes compiled into
+- [ ] Docs updated per the AGENTS.md matrix; change notes compiled into
       `CHANGELOG.md`
 
 ## Known limitations and follow-ups

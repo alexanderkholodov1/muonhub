@@ -66,7 +66,6 @@ A change is not done until its documentation is updated **in the same PR**:
   `docs/` page (`product/`, `architecture/`, `science/`, `operations/`, `user-manual/`, `design/`)
   and the spec. The full matrix is in [`AGENTS.md`](AGENTS.md) (guardrail 9).
 - Add a change note for anything a user notices (see below).
-- Update [`docs/STATUS.md`](docs/STATUS.md) when a milestone or spec changes state.
 
 ## Change notes and the changelog
 Each branch writes its change note as its own file, [`changes/<branch short name>.md`](changes/):
@@ -89,4 +88,4 @@ Versioning (ADR-010), on [Semantic Versioning](https://semver.org/):
 ## Quality gates
 Every PR runs CI (typecheck · lint · build · test, the Firebase emulator tests, and a secret scan)
 and is reviewed by reviewer subagents (`.claude/agents/`) — the author is never the only reviewer —
-before the maintainer merges. Live state: [`docs/STATUS.md`](docs/STATUS.md).
+before the maintainer merges.

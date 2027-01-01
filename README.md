@@ -56,7 +56,7 @@ places, and external references such as neutron monitors and space-weather data.
 | **Controllable calibration** | Versioned calibrations and recipes defined by the user; automatic routines only propose. |
 | **Free by design** | Runs entirely on Firebase's no-cost plan, engineered around its quotas. |
 
-Plan and status: [roadmap](docs/product/ROADMAP.md) · [status](docs/STATUS.md).
+Plan: [roadmap](docs/product/ROADMAP.md). How its parts form one system: [map](docs/architecture/SYSTEM.md).
 
 ---
 

@@ -32,7 +32,7 @@ Given a diff, verify the documentation matrix in the repo's `AGENTS.md` was hono
 1. **Entry-point truth test** — read `AGENTS.md` and `CLAUDE.md` as if you were a new agent:
    does each claim match the repo *now* (build commands run? directories exist? policies
    current?). Every false claim is a finding with the line cited.
-2. **Staleness scan** — `docs/STATUS.md` last-updated vs. recent merge dates; specs whose
+2. **Staleness scan** — a fixed file that holds a progress, a claim or a next step; specs whose
    status contradicts merged PRs; READMEs describing removed features.
 3. **Contradiction scan** — same policy stated differently in two places (the casebook
    case: one file said "commit and PR", another said "leave changes uncommitted").
@@ -44,7 +44,7 @@ Given a diff, verify the documentation matrix in the repo's `AGENTS.md` was hono
 
 **CRITICAL:** an entry point (`AGENTS.md` or `CLAUDE.md`) states a policy that is false or
 self-contradictory — every new session starts misinformed. **HIGH:** matrix row skipped;
-entry-point drift; status board stale across a phase boundary. **MEDIUM:** spec status wrong;
+entry-point drift; a changing state kept in a fixed file. **MEDIUM:** spec status wrong;
 missing changelog fragment. **LOW:** broken links, formatting.
 
 ## Output format
@@ -57,7 +57,7 @@ code/PR that proves it) · the exact edit to make. End with a verdict: PASS / WA
 
 MuonHub:
 - **Documentation matrix:** `AGENTS.md`, guardrail 9.
-- **Entry points:** `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/README.md`, `docs/STATUS.md`,
+- **Entry points:** `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/README.md`, `docs/architecture/SYSTEM.md`,
   `docs/product/ROADMAP.md`, `docs/process/WORKFLOW.md`, the latest record in `docs/audit/`.
 - **Special truth requirements:** `docs/science/THEORETICAL-FOUNDATION.md` (code and wording must
   never contradict it; changes need the `physicist` reviewer); ADRs in `docs/decisions/adr/`

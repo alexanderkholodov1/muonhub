@@ -2,7 +2,6 @@
 
 | Section | What you find there |
 |---|---|
-| [`STATUS.md`](STATUS.md) | Where the project is right now: active milestone, progress, open questions |
 | [`product/`](product/) | Vision, roadmap (releases toward `v6.0.0`, parallel projects), backlog, public site plan |
 | [`decisions/`](decisions/) | Architecture decision records (ADRs) and the status of the historical decision log D1–D46 |
 | [`architecture/`](architecture/) | [The whole system and its parts](architecture/SYSTEM.md), and the architecture of this repository |

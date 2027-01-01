@@ -7,7 +7,7 @@ export default defineConfig({
     testTimeout: 60_000,
     // vitest 5 no longer excludes build output by default; compiled tests in dist/ must not run twice.
     exclude: [...configDefaults.exclude, "**/dist/**"],
-    // Coverage hard-gate (≥80%) — activated with spec 0005 (docs/STATUS.md quality gates).
+    // Coverage hard-gate (≥80%) — activated with spec 0005.
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],

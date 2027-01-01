@@ -13,8 +13,8 @@ Anyone, anywhere, can connect a detector, keep its original data unaltered, anal
 with others and share it. Its first station is in Quito, Ecuador; the project is not about that place.
 
 **Current state: v6 rebuild, toward the first beta (`v6.0.0-beta.1`).** Work advances release by
-release (ADR-010); production stays on v5 until v6 replaces it at `v6.0.0`. Live state:
-[`docs/STATUS.md`](docs/STATUS.md) · plan: [`docs/product/ROADMAP.md`](docs/product/ROADMAP.md) ·
+release (ADR-010); production stays on v5 until v6 replaces it at `v6.0.0`. Plan:
+[`docs/product/ROADMAP.md`](docs/product/ROADMAP.md) ·
 decisions: [`docs/decisions/`](docs/decisions/).
 
 **v5 is frozen.** The previous version runs in production from the `v5-production` branch (Firebase
@@ -39,8 +39,10 @@ integrates, and reports.
 3. **Nothing lives only in the chat.** Decisions, findings, and proposals are written down — in this
    repository, or in the git-ignored `private/` folder when they must not be public (e.g. credentials or
    security-sensitive operational details).
-4. **State lives in this repository.** Project state is written here (`private/` for what must not
-   be public), never in an agent's memory.
+4. **No file here holds a changing state.** Decisions, rules and plans are written in this
+   repository; what is being done is seen in its branches and pull requests. Never write a progress,
+   a claim or a next step in a fixed file, and never leave it only in an agent's memory: the
+   maintainer's work records hold it, one file per task.
 5. **Say how you know.** Label claims **[verified]** (checked first-hand: code or document read,
    data inspected, official docs), **[verified by running]** (confirmed by executing it), or
    **[reported]** (from a subagent or secondary source, not re-checked). Never relay a subagent's
@@ -138,7 +140,6 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
    | UI / design | conformance with `docs/design/identity.md` · the page's file in `docs/design/pages/` · screenshots in the PR |
    | Process or agent policy | `AGENTS.md`, `CLAUDE.md`, `docs/process/` — they must never drift |
    | Decisions | a new or amended ADR in `docs/decisions/` |
-   | Milestone state | `docs/STATUS.md` |
    | Anything a user notices | a line in `changes/<branch short name>.md` |
 
 10. **Commit and PR style.** State what the change delivers, for a reader of the history; never narrate
@@ -152,7 +153,7 @@ Data belongs to **streams**, never to a "detector". Comparisons are made between
 
 | Need | Go to |
 |---|---|
-| Current state, active milestone | [`docs/STATUS.md`](docs/STATUS.md) |
+| The whole system and its parts | [`docs/architecture/SYSTEM.md`](docs/architecture/SYSTEM.md) |
 | Vision, roadmap, backlog, public site plan | [`docs/product/`](docs/product/) |
 | Decisions (ADRs, historical D1–D46 log) | [`docs/decisions/`](docs/decisions/) |
 | Architecture | [`docs/architecture/`](docs/architecture/) |
