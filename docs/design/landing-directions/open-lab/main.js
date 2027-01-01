@@ -96,7 +96,7 @@ const hour = canvas(el("chart-hour"), (ctx, w, h) => {
     if (on) { const g = ctx.createLinearGradient(0, f.t, 0, f.t + f.H); g.addColorStop(0, "#b05a2600"); g.addColorStop(1, "#b05a2640"); ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x - 9, f.t, 18, f.H, 6); ctx.fill(); }
     mark(ctx, x, f.sy(m.c), root(m.c) * (f.sy(0) - f.sy(1)), { colour: on ? C.copper : C.blue, size: on ? 5.5 : 3.5, width: on ? 2 : 1.25 });
   });
-  note(ctx, `The band is the mean of the hour, ${mean.toFixed(0)}, and its chance`, f.l + 10, f.t + 16, { colour: C.blue, weight: 620 });
+  note(ctx, w < 600 ? `mean of the hour, ${mean.toFixed(0)}` : `The band is the mean of the hour, ${mean.toFixed(0)}, and its chance`, f.l + 10, f.t + 16, { colour: C.blue, weight: 620 });
   f.edge();
 });
 function read(i) {
@@ -153,8 +153,8 @@ const fold = canvas(el("fold"), (ctx, w, h) => {
     ctx.strokeStyle = C.blue; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath(); line.forEach((p) => ctx.lineTo(...p)); ctx.stroke();
     ctx.fillStyle = "#b05a2633"; ctx.beginPath(); [...lo, ...hi.slice().reverse()].forEach((p) => ctx.lineTo(...p)); ctx.fill();
     page.fold.forEach((p, i) => mark(ctx, b.sx(i + 0.5), b.sy(p.rate), p.sigma * (b.sy(0) - b.sy(1)), { colour: C.blue, size: i === at ? 6 : 4, width: 1.75 }));
-    if (at !== null) { const p = page.fold[at]; mark(ctx, line[at][0], line[at][1], 0, { colour: C.blue, size: 5 }); note(ctx, `${hundredths(at, 2)}:00   ${p.hpa.toFixed(1)} hPa   ${p.rate.toFixed(1)} ± ${p.sigma.toFixed(1)}`, w - 10, 12, { align: "right", colour: C.copper, weight: 640 }); }
-    else note(ctx, "expected from the pressure", b.l + b.W - 4, half + 24, { align: "right", colour: C.copper, weight: 640 });
+    if (at !== null) { const p = page.fold[at]; mark(ctx, line[at][0], line[at][1], 0, { colour: C.blue, size: 5 }); note(ctx, `${w < 520 ? "" : `${hundredths(at, 2)}:00   `}${p.hpa.toFixed(1)} hPa   ${p.rate.toFixed(1)} ± ${p.sigma.toFixed(1)}`, w - 10, 12, { align: "right", colour: C.copper, weight: 640 }); }
+    else note(ctx, w < 520 ? "expected" : "expected from the pressure", b.l + b.W - 4, half + 24, { align: "right", colour: C.copper, weight: 640 });
   }
   a.edge(); b.edge();
 });
