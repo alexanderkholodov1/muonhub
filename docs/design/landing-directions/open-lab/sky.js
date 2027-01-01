@@ -64,7 +64,7 @@ export function skyPanel(reached) {
     const t = clock % 6.4, fall = Math.min(1, t / 3.1), km = TOP + 3 - (TOP + 3 - FLOOR) * fall ** 1.15;
     const phase = still.matches ? -1 : t > 5.9 || km > HIT ? 0 : t < 3.1 ? 1 : t < 3.9 ? 2 : 3; if (phase !== step) { step = phase; reached(phase); }
     ctx.save(); ctx.globalCompositeOperation = "lighter";
-    for (const kind of KINDS) { const lag = -light.x * { light: 5, core: 2, muon: 8 }[kind], c = layers[kind]; ctx.globalAlpha = now[kind] * (still.matches ? 0.95 : 0.82); ctx.drawImage(c, lag, 0, w, h);
+    for (const kind of KINDS) { const lag = -light.x * { light: 5, core: 2, muon: 8 }[kind], c = layers[kind]; ctx.globalAlpha = now[kind] * (still.matches ? 0.95 : 0.5 + 0.38 * (fall < 1 ? fall ** 3 : Math.max(0, Math.cos(((t - 3.1) / 3.3) * 1.5708)))); ctx.drawImage(c, lag, 0, w, h);
     }
     // The front of the shower: the same tracks, brighter while it passes. It keeps its pace into the ground, so its light leaves and is never cut.
     if (!still.matches) {
@@ -86,6 +86,7 @@ export function skyPanel(reached) {
     const shift = light.x * -6;
     if (!still.matches && fall < 1) { const k = Math.sin(Math.PI * Math.min(1, fall * 1.04)) ** 0.4; shine(x(at) + shift, y(km), 26, "255,236,220", 0.95 * k); }
     const X = x(WAY[3][0]), Y = y(FLOOR) + 2; shine(X, Y, 130, "150,205,255", 0.25 + 0.75 * flash);
+    if (flash) { shine(X, Y, 62, "236,246,255", 0.95 * flash); shine(X, Y, 240, "120,185,255", 0.32 * flash); }
     const slab = ctx.createLinearGradient(0, Y - 9, 0, Y + 9); slab.addColorStop(0, `rgba(255,255,255,${0.75 + 0.25 * flash})`); slab.addColorStop(1, `rgba(150,205,255,${0.55 + 0.45 * flash})`);
     ctx.fillStyle = slab; ctx.beginPath(); ctx.roundRect(X - 30, Y - 8, 60, 16, 4); ctx.fill(); ctx.fillStyle = "#f0a070"; ctx.beginPath(); ctx.roundRect(X + 31, Y - 5, 7, 10, 2); ctx.fill();
     note(ctx, "Detector in Quito, 2,400 m", X, Y + 26, { colour: "#fff", align: "center", weight: 620 });
