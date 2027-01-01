@@ -19,7 +19,7 @@ It is a web page, not a deck: it scrolls as any page does, over one light ground
 
 - **Ground** (`ground.js`): one fixed canvas of sheets, moved a little by the scroll.
 - **Glass** (`style.css`, `earth.js`): only over something worth seeing through it: the Earth, the sky, the map and the bar. What is read at length sits on paper, nearly opaque.
-- **Movement:** nothing takes the wheel, nothing snaps and nothing waits invisible for its turn. The Earth turns with the scroll, a ring marks each detection when it happens, the minutes join into hours and days once, and the rest answers the reader. It all rests with "reduce motion".
+- **Movement:** nothing takes the wheel, nothing snaps and nothing waits invisible for its turn. The Earth turns with the scroll, a ring marks each detection when it happens, the front of the shower comes down to the detector, and the rest answers the reader. It all rests with "reduce motion".
 
 ## What is real, calculated and illustrative
 

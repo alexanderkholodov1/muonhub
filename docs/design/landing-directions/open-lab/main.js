@@ -50,10 +50,10 @@ el("rows").innerHTML = "<tr><td>…</td><td></td><td></td><td></td></tr>".repeat
 let newest = 0;
 function latest() {
   const now = shownNow(); if (now === null || document.hidden) return;
-  const i = feed.events.findLastIndex((v) => v.ts <= now), list = feed.events.slice(Math.max(0, i - 8), i + 1).reverse(), m = feed.minutes.at(-1);
+  const i = feed.events.findLastIndex((v) => v.ts <= now), list = feed.events.slice(Math.max(0, i - 8), i + 1).reverse(), own = (v, unit) => (v == null ? "—" : sent(v, unit)); // a detection shows only what came with it
   if (!list.length || list[0].ts === newest) return;
   const added = Math.max(1, list.findIndex((v) => v.ts === newest)); newest = list[0].ts;
-  const text = (e) => [moment(e.ts), sent(e.mv, "mV"), sent(e.hpa ?? m?.hpa, "hPa"), sent(e.temp ?? m?.temp, "°C")];
+  const text = (e) => [moment(e.ts), sent(e.mv, "mV"), own(e.hpa, "hPa"), own(e.temp, "°C")];
   list.forEach((e, r) => text(e).forEach((s, c) => { el("rows").rows[r].cells[c].textContent = s; }));
   // The list moves down by what arrived: the same rows, one place lower.
   if (!still.matches && el("w-keep").classList.contains("on")) el("rows").animate([{ transform: `translateY(${-el("rows").rows[0].offsetHeight * Math.min(3, added)}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.7,.2,1)" });
@@ -80,7 +80,7 @@ const WHO = { private: ["Only you, and whoever you invite by name.", "You", "Not
 const share = (k) => { set("who", WHO[k][0]); set("s-data", WHO[k][1]); set("s-place", WHO[k][2]); };
 choice($("#w-share .switch"), "who", share); share("public");
 
-choice($(".kinds"), "kind", skyPanel());
+choice($(".kinds"), "kind", skyPanel((n) => $$(".falls li").forEach((li, i) => li.classList.toggle("on", i === n))));
 
 /* The last hour. */
 let picked = null, hourFrame = null;
@@ -96,7 +96,7 @@ const hour = canvas(el("chart-hour"), (ctx, w, h) => {
     if (on) { const g = ctx.createLinearGradient(0, f.t, 0, f.t + f.H); g.addColorStop(0, "#b05a2600"); g.addColorStop(1, "#b05a2640"); ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x - 9, f.t, 18, f.H, 6); ctx.fill(); }
     mark(ctx, x, f.sy(m.c), root(m.c) * (f.sy(0) - f.sy(1)), { colour: on ? C.copper : C.blue, size: on ? 5.5 : 3.5, width: on ? 2 : 1.25 });
   });
-  note(ctx, w < 600 ? `mean of the hour, ${mean.toFixed(0)}` : `The band is the mean of the hour, ${mean.toFixed(0)}, and its chance`, f.l + 10, f.t + 16, { colour: C.blue, weight: 620 });
+  note(ctx, w < 600 ? "two of every three, about" : "About two of every three minutes fall in this band", f.l + 10, f.t + 16, { colour: C.blue, weight: 620 });
   f.edge();
 });
 function read(i) {
@@ -131,12 +131,6 @@ el("save-hour").addEventListener("click", () => {
 const SAY = [["± 8.3 %", "by chance in each minute"], ["± 1.1 %", "by chance in each hour"], ["± 0.2 %", "by chance in each day"]], join = longChart(recorded);
 const joinBy = (v) => { join(+v); set("j-err", SAY[v][0]); set("j-say", SAY[v][1]); }, byHand = $("#precision .switch");
 choice(byHand, "join", joinBy);
-/* The first time it is reached it joins them by itself, minute to hour to day; the first touch stops it. */
-if (!still.matches) {
-  const timers = [], stop = () => timers.forEach(clearTimeout), self = (v) => { byHand.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.join === v))); joinBy(v); };
-  byHand.addEventListener("pointerdown", stop); byHand.addEventListener("keydown", stop);
-  const o = new IntersectionObserver((e) => { if (e.at(-1).intersectionRatio >= 0.75) { o.disconnect(); if (byHand.querySelector("[aria-pressed=true]").dataset.join === "0") timers.push(setTimeout(self, 1100, "1"), setTimeout(self, 3600, "2")); } }, { threshold: [0.75] }); o.observe($(".long"));
-}
 
 /* The question: pressure and counts over the same mean day, read together. */
 let page = null, at = null, foldX = null;
@@ -197,7 +191,7 @@ const map = canvas(el("chart-map"), (ctx, w, h) => {
     const line = (from, to) => { ctx.beginPath(); for (let i = from; i <= to; i++) i > from && Math.abs(way[i][0] - way[i - 1][0]) < w / 2 ? ctx.lineTo(...way[i]) : ctx.moveTo(...way[i]); ctx.stroke(); };
     ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = "#ffffff26"; ctx.lineWidth = 7; line(0, 96); ctx.strokeStyle = "#ffd2b4"; ctx.lineWidth = 2; line(0, 96);
   }
-  const spotAt = (p, colour, label, ring) => { const x = sx(p.lon), y = sy(p.lat), g = ctx.createRadialGradient(x, y, 0, x, y, 34); g.addColorStop(0, `${ring}99`); g.addColorStop(1, `${ring}00`); ctx.fillStyle = g; ctx.fillRect(x - 34, y - 34, 68, 68); ctx.fillStyle = colour; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.stroke(); note(ctx, label, x, y + 24, { align: "center", colour: "#fff", ground: "#0b2a55", weight: 640 }); };
+  const spotAt = (p, colour, label, ring) => { const x = sx(p.lon), y = sy(p.lat), g = ctx.createRadialGradient(x, y, 0, x, y, 34); g.addColorStop(0, `${ring}99`); g.addColorStop(1, `${ring}00`); ctx.fillStyle = g; ctx.fillRect(x - 34, y - 34, 68, 68); ctx.fillStyle = colour; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.stroke(); note(ctx, label, Math.max(50, Math.min(w - 50, x)), y + 24, { align: "center", colour: "#fff", ground: "#0b2a55", weight: 640 }); };
   spotAt(QUITO, C.copper, "First station", "#ffb488"); if (angle > 0.02) spotAt(seen, "#2f82dc", "Yours", "#bfe0ff");
 });
 /** The least rigidity a cosmic ray needs to arrive, between the values calculated every five degrees. */
@@ -205,7 +199,7 @@ const rigidity = (lat, lon) => { const u = Math.max(0, Math.min(grid.rows.length
 function tell() {
   const far = 6371 * Math.acos(Math.min(1, Math.sin(spot.lat * RAD) * Math.sin(QUITO.lat * RAD) + Math.cos(spot.lat * RAD) * Math.cos(QUITO.lat * RAD) * Math.cos((spot.lon - QUITO.lon) * RAD)));
   set("j-name", spot.name ?? `${Math.abs(spot.lat).toFixed(1)}° ${spot.lat < 0 ? "S" : "N"}, ${Math.abs(spot.lon).toFixed(1)}° ${spot.lon < 0 ? "W" : "E"}`); set("j-far", fmt(Math.round(far / 10) * 10));
-  if (grid) { const gap = rigidity(spot.lat, spot.lon) - grid.quito; set("spot-say", far < 300 ? "Close enough for the two to check each other." : Math.abs(gap) < 1 ? "Almost the same cosmic rays arrive as in Quito, so each can check the other." : gap < 0 ? "Weaker cosmic rays arrive here that the Earth’s magnetic field keeps away from Quito." : "Only stronger cosmic rays arrive here than in Quito: the Earth’s magnetic field turns the rest away."); }
+  if (grid) { const gap = rigidity(spot.lat, spot.lon) - grid.quito; set("spot-say", far < 300 ? "Close enough for the two to check each other." : Math.abs(gap) < 1 ? "Almost the same cosmic rays arrive as in Quito, so each can check the other." : gap < 0 ? "Weaker cosmic rays arrive here that the Earth’s magnetic field keeps away from Quito." : "Fewer cosmic rays arrive here than in Quito: the Earth’s magnetic field turns the weaker ones away."); }
   $$(".places button").forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === spot.name)));
 }
 const go = (lat, lon, name) => { spot = { name, lat: Math.max(-58, Math.min(70, lat)), lon: ((lon + 540) % 360) - 180 }; tell(); if (still.matches) { seen = { ...spot }; map.draw(); } };
@@ -216,7 +210,7 @@ el("chart-map").addEventListener("keydown", (e) => { const d = { ArrowUp: [1, 0]
 fetch("../figure/data/cutoff.json").then((r) => r.json()).then((g) => { grid = g; tell(); }); tell();
 
 /* The lens lies under what is chosen; in the bar it says which part is being read. */
-const links = $$(".bar nav a:not(.button)"), here = new IntersectionObserver((e) => { for (const v of e) if (v.isIntersecting) links.forEach((a) => (a.hash === `#${v.target.id}` ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"))); }, { rootMargin: "-45% 0px -54% 0px" });
+const links = $$(".bar nav a:not(.button)"), here = new IntersectionObserver((e) => { for (const v of e) if (v.isIntersecting) { document.body.dataset.part = v.target.id; links.forEach((a) => (a.hash === `#${v.target.id}` ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"))); } }, { rootMargin: "-45% 0px -54% 0px" });
 $$("main > section").forEach((s) => here.observe(s));
 lens($(".bar nav"), "[aria-current]"); lens($(".steps"), "[aria-selected=true]"); $$(".switch").forEach((s) => lens(s, "[aria-pressed=true]"));
 $$("[data-page]").forEach((b) => b.addEventListener("click", () => toast(`In the finished site this opens ${b.dataset.page}.`)));

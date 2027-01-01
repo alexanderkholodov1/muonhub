@@ -67,7 +67,7 @@
   <section id="sky" aria-labelledby="t-sky">
     <div class="pane dark">
       <canvas id="c-sky" role="img" aria-label="A cosmic ray strikes the air some 18 km up. A shower of particles spreads below it, and one of them crosses the detector in Quito, at 2,400 m. Illustrative."></canvas>
-      <h2 id="t-sky">From the sky to&nbsp;a&nbsp;number</h2>
+      <h2 id="t-sky">What it&nbsp;detects</h2>
       <ol class="falls glass">
         <li><h3>A cosmic ray meets the air</h3><p>Most are protons that have crossed the galaxy.</p></li>
         <li><h3>Part of its shower reaches the ground</h3><p>At sea level, most of the charged particles left are muons. Higher up, more of the others arrive too.</p></li>
@@ -89,8 +89,7 @@
         <p class="value"><b id="r-value">…</b><span id="r-err"></span></p>
         <dl>
           <div><dt>Counts from <span id="r-time">…</span></dt><dd>Every pulse the detector registered in that minute.</dd></div>
-          <div><dt id="r-e">±</dt><dd>How much a minute varies by chance. About two of every three fall inside the band.</dd></div>
-          <div><dt>As recorded</dt><dd>The original. MuonHub never writes over it.</dd></div>
+          <div><dt id="r-e">±</dt><dd>How much one minute varies by chance.</dd></div>
         </dl>
         <button class="button quiet" id="save-hour">Download this hour</button>
       </aside>
@@ -105,7 +104,7 @@
       <div class="tools"><div class="switch" role="group" aria-label="Join the counts by"><button aria-pressed="true" data-join="0">Minute</button><button aria-pressed="false" data-join="1">Hour</button><button aria-pressed="false" data-join="2">Day</button></div>
         <p class="big"><b id="j-err">± 8.3 %</b> <span id="j-say">by chance in each minute</span></p></div>
       <figure class="long"><canvas id="long-dots" aria-hidden="true"></canvas><canvas id="long-over" role="img" aria-label="Counts per minute from 13 November to 29 December 2026, joined by minute, hour or day."></canvas></figure>
-      <p class="under">46 days of the detector in Quito, as recorded. A storm on the Sun can lower the flow of cosmic rays by a few percent for days: the dashed line shows how small 3 % is. This detector has not shown one yet.</p>
+      <p class="under">46 days in Quito, as recorded. A storm on the Sun can lower the flow of cosmic rays by a few percent. The dashed line is 3 % lower: lost among minutes, clear among days.</p>
     </div>
   </section>
 

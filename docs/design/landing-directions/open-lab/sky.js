@@ -5,34 +5,44 @@ import { light } from "./ground.js";
 
 const el = (id) => document.getElementById(id), TOP = 25, HIT = 18, FLOOR = 2.4;
 const KINDS = ["light", "core", "muon"];
-// A shower is not a tree: it is thousands of fine tracks that start all along its axis, thickest some way down, and open as they fall.
+// A shower is thousands of fine tracks that start along its axis, thickest some way down, and open as they fall. It comes in at a slant, and
+// in strands: each early collision sends its own small shower a little to one side, so no two sides are alike.
+const SLANT = 0.0155, lean = (km) => SLANT * (km - FLOOR); // x in heights of the panel, from where the axis meets the ground
 const tracks = (() => {
-  let s = 20261; const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647), g = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(6.2832 * rnd());
-  const out = { light: [], core: [], muon: [] }, axis = (km) => 0.0011 * (HIT - km); // each track: strength, then x and km of its points; x in heights of the panel
-  const birth = (mean) => { let km; do km = HIT - mean * (-Math.log(rnd() * rnd() * rnd()) / 3); while (km < FLOOR + 0.2); return km; }; // from the first collision down
-  for (let i = 0; i < 5200; i++) {
-    let y = birth(7.2), deep = HIT - y, x = axis(y) + g() * 0.0052 * deep, slope = g() * (0.007 + 0.0008 * deep) + (x - axis(y)) * 0.05, left = -Math.log(rnd()) * 1.5 + 0.35; const t = [0.35 + 0.65 * rnd(), x, y];
-    while (left > 0 && y > FLOOR) { const step = Math.min(0.55, left, y - FLOOR); x += slope * step; y -= step; slope += g() * 0.0045; left -= 0.55; t.push(x, y); }
+  let s = 48213; const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647), g = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(6.2832 * rnd());
+  const out = { light: [], core: [], muon: [] }; // each track: strength, then x and km of its points
+  const strands = [{ from: HIT, x: 0, go: 0, much: 1 }];
+  for (let i = 0; i < 13; i++) { const on = strands[Math.floor(rnd() * Math.min(strands.length, 5))], from = Math.max(6, on.from - 0.8 - rnd() * 3.4); strands.push({ from, x: on.x + on.go * (on.from - from), go: on.go + g() * 0.0068, much: 0.25 + 0.75 * rnd() }); }
+  const total = strands.reduce((a, v) => a + v.much, 0), pick = () => { let r = rnd() * total; return strands.find((v) => (r -= v.much) <= 0) ?? strands[0]; };
+  const birth = (v, mean) => { let km, n = 0; do km = v.from + 0.2 * rnd() - mean * (-Math.log(rnd() * rnd() * rnd()) / 3); while (km < FLOOR + 0.2 && ++n < 50); return Math.max(FLOOR + 0.2, km); };
+  const put = (t, x, y) => t.push(x + lean(y), y);
+  for (let i = 0; i < 4200; i++) {
+    const v = pick(); let y = birth(v, 5.6), deep = v.from - y, off = g() * (0.0016 + 0.0034 * Math.max(0, deep)), x = v.x + v.go * deep + off, slope = v.go + g() * (0.006 + 0.0006 * deep) + off * 0.05, left = -Math.log(rnd()) * 1.4 + 0.3; const t = [0.3 + 0.7 * rnd()]; put(t, x, y);
+    while (left > 0 && y > FLOOR) { const step = Math.min(0.5, left, y - FLOOR); x += slope * step; y -= step; slope += g() * 0.0045; left -= 0.5; put(t, x, y); }
     out.light.push(t);
   }
-  for (let i = 0; i < 420; i++) { let y = birth(4.6), deep = HIT - y, x = axis(y) + g() * 0.0026 * deep; const slope = g() * 0.011, long = 0.5 + rnd() * 2.2, end = Math.max(FLOOR, y - long); out.core.push([0.4 + 0.6 * rnd(), x, y, x + slope * (y - end), end]); }
-  for (let i = 0; i < 130; i++) { const y = birth(4.8), x = axis(y) + g() * 0.001 * (HIT - y), slope = g() * 0.0105, end = rnd() < 0.85 ? FLOOR : FLOOR + rnd() * 6; out.muon.push([0.35 + 0.65 * rnd(), x, y, x + slope * (y - end), Math.min(y, end)]); }
+  const straight = (v, mean, wide, long) => { const y = birth(v, mean), x = v.x + v.go * (v.from - y), slope = v.go + g() * wide, end = Math.max(FLOOR, y - long), t = [0.35 + 0.65 * rnd()]; put(t, x, y); put(t, x + slope * (y - end), end); return t; };
+  { const t = [1.6]; put(t, 0, HIT); put(t, 0, HIT - 5); out.core.push(t); }
+  for (const v of strands.slice(1)) { const t = [1.5]; put(t, v.x, v.from); put(t, v.x + v.go * 2, v.from - 2); out.core.push(t); }
+  for (let i = 0; i < 260; i++) out.core.push(straight(pick(), 4, 0.008, 0.5 + rnd() * 2));
+  for (let i = 0; i < 95; i++) out.muon.push(straight(pick(), 4, 0.0085, rnd() < 0.85 ? 99 : 3 + rnd() * 6));
   return out;
 })();
-const INK = { light: ["112,176,255", 0.6, 0.075], core: ["255,150,88", 0.8, 0.2], muon: ["236,246,255", 0.8, 0.26] };
-const WAY = [[0.085, TOP + 3], [0, HIT], [0.002, 16.4], [0.062, FLOOR]]; // the ray, and the particle that is detected
+const INK = { light: ["96,164,255", 0.6, 0.085], core: ["255,150,88", 0.8, 0.26], muon: ["232,243,255", 0.8, 0.3] };
+const WAY = [[lean(TOP + 3), TOP + 3], [lean(HIT), HIT], [lean(16.4), 16.4], [0.03, FLOOR]]; // the ray, and the particle that is detected
 
-export function skyPanel() {
+/** Draws the shower and says which of the four steps the light has reached. */
+export function skyPanel(reached) {
   const layers = {}, now = { light: 1, core: 1, muon: 1 }, want = { ...now };
-  let size = "", clock = 1.2, last = 0;
-  const place = (w, h) => { const floor = h - (w > 900 ? 128 : 150), top = 26, unit = h * (w > 900 ? 1.5 : 0.9), X = w > 900 ? w * 0.36 : w * 0.5; return { floor, x: (v) => X + v * unit, y: (km) => floor - ((km - FLOOR) / (TOP - FLOOR)) * (floor - top) }; };
+  let size = "", clock = 1.2, last = 0, step = -1;
+  const place = (w, h) => { const floor = h - (w > 900 ? 128 : 150), top = 26, unit = h * (w > 900 ? 1.5 : 0.85), X = w > 900 ? w * 0.29 : w * 0.34; return { floor, x: (v) => X + v * unit, y: (km) => floor - ((km - FLOOR) / (TOP - FLOOR)) * (floor - top) }; };
   function build(w, h, d) {
     const { x, y } = place(w, h);
     for (const kind of KINDS) {
       const c = document.createElement("canvas"); c.width = Math.round(w * d); c.height = Math.round(h * d);
       const ctx = c.getContext("2d"), [rgb, width, alpha] = INK[kind]; ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineCap = "round"; ctx.globalCompositeOperation = "lighter"; ctx.lineWidth = width;
-      const all = kind === "core" ? [[1.8, WAY[0][0], WAY[0][1], 0, HIT], ...tracks.core] : kind === "muon" ? [[2, WAY[2][0], WAY[2][1], WAY[3][0], FLOOR], ...tracks.muon] : tracks.light;
-      for (const t of all) { ctx.strokeStyle = `rgba(${rgb},${Math.min(1, alpha * t[0])})`; ctx.beginPath(); for (let p = 1; p < t.length; p += 2) ctx.lineTo(x(t[p]), y(t[p + 1])); ctx.stroke(); }
+      const all = kind === "core" ? [[2.4, ...WAY[0], ...WAY[1]], ...tracks.core] : kind === "muon" ? [[2, WAY[2][0], WAY[2][1], WAY[3][0], FLOOR], ...tracks.muon] : tracks.light;
+      all.forEach((t, n) => { ctx.lineWidth = n ? width : kind === "light" ? width : 1.5; ctx.strokeStyle = `rgba(${rgb},${Math.min(1, alpha * t[0])})`; ctx.beginPath(); for (let p = 1; p < t.length; p += 2) ctx.lineTo(x(t[p]), y(t[p + 1])); ctx.stroke(); });
       // The same light again, out of focus: it is what makes the tracks shine.
       const glow = document.createElement("canvas"); glow.width = c.width; glow.height = c.height; const q = glow.getContext("2d"); q.filter = `blur(${10 * d}px)`; q.drawImage(c, 0, 0);
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.4; ctx.drawImage(glow, 0, 0);
@@ -47,12 +57,16 @@ export function skyPanel() {
     // The ground: the Earth's own curve, with the air shining over it.
     const R = w * 3.4, cy = floor + R, rim = ctx.createRadialGradient(w * 0.42, cy, R - 4, w * 0.42, cy, R + 150); rim.addColorStop(0, "#9fd0ff99"); rim.addColorStop(0.1, "#5fa8ee59"); rim.addColorStop(1, "#4b9cf000"); ctx.fillStyle = rim; ctx.fillRect(0, 0, w, h);
     const soil = ctx.createLinearGradient(0, floor, 0, h + 60); soil.addColorStop(0, "#0e3f80"); soil.addColorStop(0.5, "#06214c"); soil.addColorStop(1, "#031230");
+    const t = clock % 6.4, fall = Math.min(1, t / 3.1), km = TOP + 3 - (TOP + 3 - FLOOR) * fall ** 1.15;
+    const phase = still.matches ? -1 : t > 5.9 || km > HIT ? 0 : t < 3.1 ? 1 : t < 3.9 ? 2 : 3; if (phase !== step) { step = phase; reached(phase); }
     ctx.save(); ctx.globalCompositeOperation = "lighter";
-    for (const kind of KINDS) { ctx.globalAlpha = now[kind]; const lag = { light: 5, core: 2, muon: 8 }[kind]; ctx.drawImage(layers[kind], -light.x * lag, 0, w, h); }
+    for (const kind of KINDS) { const lag = -light.x * { light: 5, core: 2, muon: 8 }[kind], c = layers[kind]; ctx.globalAlpha = now[kind] * (still.matches ? 0.95 : 0.82); ctx.drawImage(c, lag, 0, w, h);
+      // The front of the shower: the same tracks, brighter for the moment it passes.
+      if (!still.matches && fall < 1) for (let k = -14; k < 4; k++) { const top = Math.round(y(km)) + k * 9, a = k < 0 ? (1 + k / 14) ** 2 : 1 - k / 4; if (top < 0 || top + 9 > floor) continue; ctx.globalAlpha = now[kind] * 0.9 * a; ctx.drawImage(c, 0, top * d, c.width, 9 * d, lag, top, w, 9); } }
     ctx.restore();
     ctx.fillStyle = soil; ctx.beginPath(); ctx.arc(w * 0.42, cy, R, Math.PI, 0); ctx.fill();
     // The glint: it slows where the ray strikes, and is gone when the plastic has shone.
-    const t = clock % 6.4, fall = Math.min(1, t / 3.1), km = TOP + 3 - (TOP + 3 - FLOOR) * fall ** 1.15, i = WAY.findIndex((v) => v[1] <= km + 1e-6), b = WAY[Math.max(1, i)], a = WAY[Math.max(1, i) - 1];
+    const i = WAY.findIndex((v) => v[1] <= km + 1e-6), b = WAY[Math.max(1, i)], a = WAY[Math.max(1, i) - 1];
     const at = a[0] + ((b[0] - a[0]) * (a[1] - km)) / (a[1] - b[1]), flash = still.matches ? 0.6 : t < 3.1 ? 0 : Math.exp(-(t - 3.1) * 1.5) * Math.min(1, (t - 3.1) * 14), shine = (px, py, r, rgb, k) => { const g = ctx.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(${rgb},${k})`); g.addColorStop(0.3, `rgba(${rgb},${k * 0.35})`); g.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2); };
     const shift = light.x * -6;
     if (!still.matches && fall < 1) { const k = Math.sin(Math.PI * Math.min(1, fall * 1.04)) ** 0.4; shine(x(at) + shift, y(km), 26, "255,236,220", 0.95 * k); }
@@ -60,7 +74,7 @@ export function skyPanel() {
     const slab = ctx.createLinearGradient(0, Y - 9, 0, Y + 9); slab.addColorStop(0, `rgba(255,255,255,${0.75 + 0.25 * flash})`); slab.addColorStop(1, `rgba(150,205,255,${0.55 + 0.45 * flash})`);
     ctx.fillStyle = slab; ctx.beginPath(); ctx.roundRect(X - 30, Y - 8, 60, 16, 4); ctx.fill(); ctx.fillStyle = "#f0a070"; ctx.beginPath(); ctx.roundRect(X + 31, Y - 5, 7, 10, 2); ctx.fill();
     note(ctx, "Detector in Quito, 2,400 m", X, Y + 26, { colour: "#fff", align: "center", weight: 620 });
-    if (w > 900) for (const [v, s] of [[20, "20 km up"], [11, "airliners, 11 km"]]) note(ctx, s, w - 466, y(v), { colour: "#c5daf2", align: "right" });
+    note(ctx, w > 900 ? "First collision, some 18 km up" : "18 km up", x(WAY[1][0]) + 14, y(HIT) + 4, { colour: "#c5daf2" });
   });
   let moving = true;
   whileSeen(el("c-sky"), (t) => {

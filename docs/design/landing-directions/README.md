@@ -3,7 +3,14 @@
 Working prototypes of the public landing page. They replace nothing yet: the maintainer picks or corrects one before
 anything reaches `apps/web`.
 
+## Round 7, the final proposal
+
+[`open-lab/`](open-lab/README.md), Open Lab: the body of The Live Figure (round 3), which the maintainer prefers, with what was right in round 6: glass, sheets of light and no ruler marks.
+It waits for his approval.
+
 ## Round 6
+
+Rejected, for its animations and because it read as slides; its glass and its figures without rulers were kept in round 7.
 
 One proposal, whole: [`measurement/`](measurement/README.md), An open laboratory for cosmic rays. Six screens on one continuous ground: what MuonHub is,
 how it works, what it detects, the first station live, working with the data, and connecting yours. MuonHub is international: the detector in Quito is its first station, not its subject.
