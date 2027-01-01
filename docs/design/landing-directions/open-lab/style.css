@@ -70,10 +70,10 @@ table{border-collapse:collapse;width:100%;flex:1}#w-keep{overflow:clip}th{font-w
 #w-share .switch{align-self:flex-start}.who{font-size:clamp(1.5rem,2.3vw,2.1rem);font-weight:600;font-stretch:106%;letter-spacing:-.025em;line-height:1.18;margin:auto 0;max-width:20ch}
 #w-share dl div{display:flex;justify-content:space-between;gap:1rem;border-top:1px solid #154a8c1f;padding:.65rem 0}#w-share dt{color:var(--soft)}#w-share dd{font-weight:620;text-align:right}
 
-#sky .pane{height:min(42rem,calc(100svh - 96px));min-height:39rem}#c-sky{position:absolute;inset:0;height:100%}
+#sky .pane{height:min(42rem,calc(100svh - 96px));min-height:37rem}#c-sky{position:absolute;inset:0;height:100%}
 #sky h2{position:absolute;left:2.5rem;top:2.2rem;max-width:8.5em}
 .pane .falls{position:absolute;right:1.6rem;top:1.6rem;bottom:1.6rem;width:25.5rem;padding:1.5rem 1.7rem;display:flex;flex-direction:column;justify-content:space-between;gap:.7rem}
-.falls li{transition:opacity .5s}.falls li h3{transition:color .5s}.falls .on h3{color:#ffc9a3}body[data-part=live] .now{opacity:0;visibility:hidden}.falls h3{font-size:1.25rem;letter-spacing:-.015em}.falls p{color:#e0ecf9;line-height:1.42;margin-top:.25rem;font-size:1.0313rem}.falls .record{display:flex;justify-content:space-between;gap:.8rem;margin-top:.6rem;padding:.6rem .95rem;border-radius:15px;background:#fff;color:var(--ink);white-space:nowrap}.record b{font-weight:640}.record b:first-child{color:var(--copper)}
+.falls li{transition:opacity .5s}.falls li h3{transition:color .5s}.falls .on h3{color:#ffc9a3}body:not(.is-live) :is(#row-hpa,#w-keep :is(th,td):nth-child(n+3)){display:none}body[data-part=live] .now{opacity:0;visibility:hidden}.falls h3{font-size:1.25rem;letter-spacing:-.015em}.falls p{color:#e0ecf9;line-height:1.42;margin-top:.25rem;font-size:1.0313rem}.falls .record{display:flex;justify-content:space-between;gap:.8rem;margin-top:.6rem;padding:.6rem .95rem;border-radius:15px;background:#fff;color:var(--ink);white-space:nowrap}.record b{font-weight:640}.record b:first-child{color:var(--copper)}
 .kinds{position:absolute!important;left:1.6rem;bottom:1.5rem;z-index:1}.kinds button{font-size:.9375rem!important;padding:.3rem .95rem!important}#sky .fine{position:absolute;left:43rem;bottom:1.65rem;max-width:10.5rem;color:#c5daf2}
 
 #live .two{display:grid;grid-template-columns:minmax(0,1fr) 19rem;gap:2.2rem;padding:1.6rem 1.8rem 1.4rem}#chart-hour{height:min(25rem,calc(100svh - 360px));min-height:20rem;cursor:crosshair}
@@ -105,7 +105,7 @@ footer{background:linear-gradient(200deg,#0d3673,#061a3a 60%);color:#c3d6ec;padd
 /* Going down the page, each sheet comes up to its place a little after the words above it. It is always whole and always visible. */
 @supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference) and (min-width:1000px){
 @keyframes up{from{transform:translateY(56px)}to{transform:none}}
-#how .window,#sky .pane,#live .two,#screen,#precision .sheet,.ask .sheet,#data .sheet,.map{animation:up cubic-bezier(.2,.7,.3,1) both;animation-timeline:view();animation-range:entry 0% entry 70%}
+#sky .pane,#live .two,#screen,#precision .sheet,.ask .sheet,#data .sheet,.map{animation:up cubic-bezier(.2,.7,.3,1) both;animation-timeline:view();animation-range:entry 0% entry 70%}
 }}
 @media(max-width:1240px){.bar nav a:not(.button){display:none}.pane .falls{width:22rem}.kinds{flex-wrap:wrap;max-width:26rem}}
 @media(max-width:1000px){

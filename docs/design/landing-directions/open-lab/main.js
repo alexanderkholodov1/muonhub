@@ -210,7 +210,7 @@ el("chart-map").addEventListener("keydown", (e) => { const d = { ArrowUp: [1, 0]
 fetch("../figure/data/cutoff.json").then((r) => r.json()).then((g) => { grid = g; tell(); }); tell();
 
 /* The lens lies under what is chosen; in the bar it says which part is being read. */
-const links = $$(".bar nav a:not(.button)"), here = new IntersectionObserver((e) => { for (const v of e) if (v.isIntersecting) { document.body.dataset.part = v.target.id; links.forEach((a) => (a.hash === `#${v.target.id}` ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"))); } }, { rootMargin: "-45% 0px -54% 0px" });
+const links = $$(".bar nav a:not(.button)"), here = new IntersectionObserver((e) => { for (const v of e) if (v.isIntersecting) { document.body.dataset.part = v.target.id; links.forEach((a) => (a.hash === `#${v.target.id === "question" ? "precision" : v.target.id}` ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"))); } }, { rootMargin: "-45% 0px -54% 0px" });
 $$("main > section").forEach((s) => here.observe(s));
 lens($(".bar nav"), "[aria-current]"); lens($(".steps"), "[aria-selected=true]"); $$(".switch").forEach((s) => lens(s, "[aria-pressed=true]"));
 $$("[data-page]").forEach((b) => b.addEventListener("click", () => toast(`In the finished site this opens ${b.dataset.page}.`)));

@@ -13,6 +13,9 @@ const tracks = (() => {
   const out = { light: [], core: [], muon: [] }; // each track: strength, then x and km of its points
   const strands = [{ from: HIT, x: 0, go: 0, much: 1 }];
   for (let i = 0; i < 13; i++) { const on = strands[Math.floor(rnd() * Math.min(strands.length, 5))], from = Math.max(6, on.from - 0.8 - rnd() * 3.4); strands.push({ from, x: on.x + on.go * (on.from - from), go: on.go + g() * 0.0068, much: 0.25 + 0.75 * rnd() }); }
+  // The strands lean to both sides of the axis alike, so the shower stays around the particle that is detected.
+  const aside = strands.reduce((a, v) => a + v.much * (v.x + v.go * (v.from - FLOOR)), 0) / strands.reduce((a, v) => a + v.much, 0) / (HIT - FLOOR);
+  for (const v of strands) { v.x -= aside * (HIT - v.from); v.go -= aside; }
   const total = strands.reduce((a, v) => a + v.much, 0), pick = () => { let r = rnd() * total; return strands.find((v) => (r -= v.much) <= 0) ?? strands[0]; };
   const birth = (v, mean) => { let km, n = 0; do km = v.from + 0.2 * rnd() - mean * (-Math.log(rnd() * rnd() * rnd()) / 3); while (km < FLOOR + 0.2 && ++n < 50); return Math.max(FLOOR + 0.2, km); };
   const put = (t, x, y) => t.push(x + lean(y), y);
@@ -21,11 +24,12 @@ const tracks = (() => {
     while (left > 0 && y > FLOOR) { const step = Math.min(0.5, left, y - FLOOR); x += slope * step; y -= step; slope += g() * 0.0045; left -= 0.5; put(t, x, y); }
     out.light.push(t);
   }
-  const straight = (v, mean, wide, long) => { const y = birth(v, mean), x = v.x + v.go * (v.from - y), slope = v.go + g() * wide, end = Math.max(FLOOR, y - long), t = [0.35 + 0.65 * rnd()]; put(t, x, y); put(t, x + slope * (y - end), end); return t; };
+  const straight = (v, mean, wide, long) => { const y = birth(v, mean), x = v.x + v.go * (v.from - y), slope = v.go + Math.max(-1.7, Math.min(1.7, g())) * wide, end = Math.max(FLOOR, y - long), t = [0.35 + 0.65 * rnd()]; put(t, x, y); put(t, x + slope * (y - end), end); return t; };
   { const t = [1.6]; put(t, 0, HIT); put(t, 0, HIT - 5); out.core.push(t); }
   for (const v of strands.slice(1)) { const t = [1.5]; put(t, v.x, v.from); put(t, v.x + v.go * 2, v.from - 2); out.core.push(t); }
   for (let i = 0; i < 260; i++) out.core.push(straight(pick(), 4, 0.008, 0.5 + rnd() * 2));
   for (let i = 0; i < 95; i++) out.muon.push(straight(pick(), 4, 0.0085, rnd() < 0.85 ? 99 : 3 + rnd() * 6));
+  out.muon = out.muon.filter((t) => t.at(-2) < 0.16); // none strays alone
   return out;
 })();
 const INK = { light: ["96,164,255", 0.6, 0.085], core: ["255,150,88", 0.8, 0.26], muon: ["232,243,255", 0.8, 0.3] };
@@ -33,7 +37,7 @@ const WAY = [[lean(TOP + 3), TOP + 3], [lean(HIT), HIT], [lean(16.4), 16.4], [0.
 
 /** Draws the shower and says which of the four steps the light has reached. */
 export function skyPanel(reached) {
-  const layers = {}, now = { light: 1, core: 1, muon: 1 }, want = { ...now };
+  const layers = {}, front = document.createElement("canvas"), now = { light: 1, core: 1, muon: 1 }, want = { ...now };
   let size = "", clock = 1.2, last = 0, step = -1;
   const place = (w, h) => { const floor = h - (w > 900 ? 128 : 150), top = 26, unit = h * (w > 900 ? 1.5 : 0.85), X = w > 900 ? w * 0.29 : w * 0.34; return { floor, x: (v) => X + v * unit, y: (km) => floor - ((km - FLOOR) / (TOP - FLOOR)) * (floor - top) }; };
   function build(w, h, d) {
@@ -61,8 +65,19 @@ export function skyPanel(reached) {
     const phase = still.matches ? -1 : t > 5.9 || km > HIT ? 0 : t < 3.1 ? 1 : t < 3.9 ? 2 : 3; if (phase !== step) { step = phase; reached(phase); }
     ctx.save(); ctx.globalCompositeOperation = "lighter";
     for (const kind of KINDS) { const lag = -light.x * { light: 5, core: 2, muon: 8 }[kind], c = layers[kind]; ctx.globalAlpha = now[kind] * (still.matches ? 0.95 : 0.82); ctx.drawImage(c, lag, 0, w, h);
-      // The front of the shower: the same tracks, brighter for the moment it passes.
-      if (!still.matches && fall < 1) for (let k = -14; k < 4; k++) { const top = Math.round(y(km)) + k * 9, a = k < 0 ? (1 + k / 14) ** 2 : 1 - k / 4; if (top < 0 || top + 9 > floor) continue; ctx.globalAlpha = now[kind] * 0.9 * a; ctx.drawImage(c, 0, top * d, c.width, 9 * d, lag, top, w, 9); } }
+    }
+    // The front of the shower: the same tracks, brighter while it passes. It keeps its pace into the ground, so its light leaves and is never cut.
+    if (!still.matches) {
+      const head = y(km) + Math.max(0, t - 3.1) * 215, from = Math.max(0, Math.round((head - 170) * d)), to = Math.min(Math.round((floor + 12) * d), Math.round((head + 40) * d)), tall = to - from;
+      if (tall > 1) {
+        const q = front.getContext("2d"); if (front.width !== Math.round(w * d)) { front.width = Math.round(w * d); front.height = Math.round(210 * d) + 2; }
+        q.globalCompositeOperation = "source-over"; q.globalAlpha = 1; q.clearRect(0, 0, front.width, front.height); q.globalCompositeOperation = "lighter";
+        for (const kind of KINDS) { q.globalAlpha = now[kind]; q.drawImage(layers[kind], 0, from, front.width, tall, 0, 0, front.width, tall); }
+        const veil = q.createLinearGradient(0, (head - 170) * d - from, 0, (head + 40) * d - from); for (const [at, v] of [[0, 0], [0.3, 0.1], [0.55, 0.38], [0.74, 0.8], [0.8, 0.85], [0.88, 0.5], [0.95, 0.12], [1, 0]]) veil.addColorStop(at, `rgba(0,0,0,${v})`);
+        q.globalAlpha = 1; q.globalCompositeOperation = "destination-in"; q.fillStyle = veil; q.fillRect(0, 0, front.width, front.height);
+        ctx.globalAlpha = 1; ctx.drawImage(front, 0, 0, front.width, tall, -light.x * 5, from / d, w, tall / d);
+      }
+    }
     ctx.restore();
     ctx.fillStyle = soil; ctx.beginPath(); ctx.arc(w * 0.42, cy, R, Math.PI, 0); ctx.fill();
     // The glint: it slows where the ray strikes, and is gone when the plastic has shone.
